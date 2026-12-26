@@ -1,9 +1,14 @@
 import { app } from './app.js';
 import { connectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { startAlerts } from './modules/operations/alerts.js';
+import { startWorkflows } from './modules/automation/workflowManager.js';
+import { closeStreams } from './modules/automation/stream.js';
 import mongoose from 'mongoose';
 try {
   await connectDatabase();
+  const stopAlerts = startAlerts();
+  const stopWorkflows = startWorkflows();
   const server = app.listen(env.PORT, '127.0.0.1', () =>
     console.log(`Agri API listening at http://127.0.0.1:${env.PORT}`),
   );
@@ -12,7 +17,11 @@ try {
     process.exit(1);
   });
   const shutdown = () => {
+    stopAlerts();
+    // Open event streams would keep the server from closing.
+    closeStreams();
     server.close(async () => {
+      await stopWorkflows();
       await mongoose.disconnect();
       process.exit(0);
     });
