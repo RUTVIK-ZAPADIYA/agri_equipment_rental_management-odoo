@@ -5,6 +5,8 @@ import {
   verifyOtpSchema,
   resendOtpSchema,
   registerSchema,
+  forgotPasswordSchema,
+  resetPasswordSchema,
 } from '../modules/auth/validation.js';
 const body = (schema) => ({
   required: true,
@@ -310,19 +312,9 @@ paths['/bookings/{id}/transition'] = {
 const publicPost = (schema, tag) => ({
   post: { tags: [tag], requestBody: body(jsonSchema(schema)), responses },
 });
-paths['/auth/forgot-password'] = publicPost(
-  z.object({ email: z.email() }),
-  'auth',
-);
+paths['/auth/forgot-password'] = publicPost(forgotPasswordSchema, 'auth');
 paths['/auth/forgot-password'].post.responses = { ...responses, 202: success };
-paths['/auth/reset-password'] = publicPost(
-  z.object({
-    email: z.email(),
-    code: z.string().length(43),
-    password: schemas.users.shape.password,
-  }),
-  'auth',
-);
+paths['/auth/reset-password'] = publicPost(resetPasswordSchema, 'auth');
 paths['/field-confirmation/preview'] = publicPost(
   z.object({ token: z.string().length(43) }),
   'jobs',

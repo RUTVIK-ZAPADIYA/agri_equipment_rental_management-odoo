@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { FieldInput } from '../common';
 import { ReferenceSelect } from '../ReferenceSelect';
 import { blank, needs, numeric, visibleFields } from './rules';
@@ -70,13 +71,20 @@ export function FormFields({ fields, values, errors = {}, onChange }) {
     const title = field.section || '';
     let group = sections.find((s) => s.title === title);
     if (!group) sections.push((group = { title, fields: [] }));
-    group.fields.push(field);
+    if (!field.inline) group.fields.push(field);
   }
   return sections.map(({ title, fields: list }) => (
     <fieldset className="form-section" key={title}>
       {title && <legend>{title}</legend>}
       <div className="form-grid">
         {list.map((field) => {
+          // Fields such as locations draw their own labelled controls.
+          if (field.render)
+            return (
+              <Fragment key={field.key}>
+                {field.render({ values, errors, onChange })}
+              </Fragment>
+            );
           const props = {
             label: field.label,
             required: needs(field, values),

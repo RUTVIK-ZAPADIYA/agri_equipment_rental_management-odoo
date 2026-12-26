@@ -15,7 +15,7 @@ const send = (agent, path, body) =>
     .send(body);
 async function login(role) {
   const email = role.toLowerCase() + '@ops.test',
-    password = 'Operations-test-password';
+    password = 'Operations-test-password-2026';
   const user = await M.User.create({
     name: role,
     email,
@@ -428,7 +428,7 @@ replica(
   'linked operators see only their work and acre billing uses fractional verified area and discount',
   async () => {
     const email = 'assigned@ops.test',
-      password = 'Operations-test-password';
+      password = 'Operations-test-password-2026';
     const user = await M.User.create({
       name: 'Assigned',
       email,

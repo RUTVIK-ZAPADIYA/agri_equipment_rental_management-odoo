@@ -28,6 +28,10 @@ import { usePreferences } from '../store/preferences';
 import { api } from '../services/api';
 import { errorMessage } from '../utils/format';
 import { currentYear, yearLabel } from '../utils/period';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy';
 const months = Array.from({ length: 12 }, (_, i) =>
   new Date(2000, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
 );
@@ -296,6 +300,7 @@ function Security() {
   const user = useAuth((s) => s.user);
   const clear = useAuth((s) => s.clear);
   const toast = useToasts((s) => s.add);
+  const [challenge, setChallenge] = useState(null);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -312,17 +317,32 @@ function Security() {
   }
   const send = () =>
     run(async () => {
-      await api.post('/auth/forgot-password', { email: user.email });
+      // Within the waiting time the last code still applies; no new one is sent.
+      if (
+        !challenge ||
+        new Date(challenge.resendAvailableAt).getTime() <= Date.now()
+      ) {
+        const { data } = await api.post('/auth/forgot-password', {
+          email: user.email,
+        });
+        setChallenge(data.data);
+      }
       setSent(true);
     });
   function change(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
+    const password = form.get('password');
+    const confirmPassword = form.get('confirmPassword');
+    if (!isStrongPassword(password)) return setError(passwordRequirement);
+    if (password !== confirmPassword)
+      return setError('Passwords do not match.');
     run(async () => {
       await api.post('/auth/reset-password', {
-        email: user.email,
-        code: form.get('code').trim(),
-        password: form.get('password'),
+        challengeId: challenge.challengeId,
+        otp: form.get('code').trim(),
+        password,
+        confirmPassword,
       });
       toast('Password changed. Sign in with your new password.');
       clear();
@@ -350,18 +370,34 @@ function Security() {
         <form onSubmit={change}>
           <div className="form-grid">
             <FieldInput label="Code from the email" required>
-              <input name="code" required autoComplete="one-time-code" />
+              <input
+                name="code"
+                required
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                title="Enter the six digits from the email."
+                autoComplete="one-time-code"
+              />
             </FieldInput>
             <FieldInput
               label="New password"
               required
-              hint="12 to 72 characters."
+              hint={passwordRequirement}
             >
               <input
                 name="password"
                 type="password"
                 required
-                minLength={12}
+                maxLength={72}
+                autoComplete="new-password"
+              />
+            </FieldInput>
+            <FieldInput label="Confirm new password" required>
+              <input
+                name="confirmPassword"
+                type="password"
+                required
                 maxLength={72}
                 autoComplete="new-password"
               />

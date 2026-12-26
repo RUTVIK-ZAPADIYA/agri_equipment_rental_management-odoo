@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FieldInput } from './common';
 import { ReferenceSelect } from './ReferenceSelect';
 
@@ -27,6 +27,7 @@ function Choice({ label, value = '', options, onChange, error }) {
         <input
           required
           aria-label={label}
+          aria-invalid={Boolean(error) || undefined}
           maxLength={500}
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -44,6 +45,7 @@ function Choice({ label, value = '', options, onChange, error }) {
           <select
             required
             aria-label={label}
+            aria-invalid={Boolean(error) || undefined}
             value={value}
             onChange={(e) => {
               const custom = e.target.value === '__manual';
@@ -64,6 +66,7 @@ function Choice({ label, value = '', options, onChange, error }) {
       {manual && options.length > 0 && (
         <button
           type="button"
+          className="text-link justify-self-start text-left"
           onClick={() => {
             setManual(false);
             onChange('');
@@ -141,17 +144,17 @@ export function VillagePicker({ value, initial, onChange, error }) {
           <ReferenceSelect
             resource="villages"
             label="Village"
-            required
+            invalid={Boolean(error)}
             value={value}
             initial={initial}
             onChange={onChange}
           />
         </FieldInput>
       )}
-      <div className="form-field">
+      <div className="form-field wide">
         <button
           type="button"
-          className="underline"
+          className="text-link justify-self-start text-left"
           onClick={() =>
             onChange(
               choosing

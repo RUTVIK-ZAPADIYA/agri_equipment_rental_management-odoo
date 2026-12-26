@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { app } from '../src/app.js';
-import { User } from '../src/models/index.js';
+import { User, AuditLog } from '../src/models/index.js';
 import { PasswordReset } from '../src/modules/auth/password-reset-model.js';
 import { connectDatabase } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
@@ -80,6 +80,12 @@ test('resets a password, revokes the current session, sends confirmation and req
   const updated = await User.findById(user._id).select('+passwordHash');
   expect(await bcrypt.compare(password, updated.passwordHash)).toBe(true);
   expect(updated.tokenVersion).toBe(1);
+  expect(
+    await AuditLog.countDocuments({
+      action: 'password reset',
+      resourceId: user._id,
+    }),
+  ).toBe(1);
   expect(mailbox.messages.at(-1).raw).toContain('password was changed');
   await agent.get('/api/v1/auth/me').expect(401);
   await post('login', { email: user.email, password: original }).expect(401);

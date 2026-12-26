@@ -4,8 +4,11 @@ import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 import { Button } from '../components/ui/button';
 import { FieldInput } from '../components/common';
-<<<<<<< HEAD
-import { Recovery } from './Recovery';
+import { ForgotPassword } from '../components/ForgotPassword';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy';
 const rememberedEmailKey = 'agridesk.rememberedEmail';
 function readEmail() {
   try {
@@ -22,13 +25,6 @@ function saveEmail(value) {
     /* Restricted storage must not block sign-in. */
   }
 }
-=======
-import { ForgotPassword } from '../components/ForgotPassword';
-import {
-  isStrongPassword,
-  passwordRequirement,
-} from '../../../shared/password-policy';
->>>>>>> 6fbf801dc220552f29146a514cf582902b9d7d12
 export function Login() {
   const [email, setEmail] = useState(readEmail);
   const [remember, setRemember] = useState(Boolean(email));
@@ -83,17 +79,26 @@ export function Login() {
           setOtp('');
         }
       } else {
-        if (!isStrongPassword(password)) {
-          setError(passwordRequirement);
-          return;
-        }
         if (mode === 'register') {
+          if (!isStrongPassword(password)) {
+            setError(passwordRequirement);
+            return;
+          }
           if (password !== confirmPassword) {
             setError('Passwords do not match.');
             return;
           }
           await register({ name, email, password, confirmPassword });
-        } else await login({ email, password });
+        } else {
+          // The API rejects these before checking the account.
+          if (!isStrongPassword(password)) {
+            setError(
+              'Check your password. If it is an older, shorter one, choose “Forgot password?” to set a new one.',
+            );
+            return;
+          }
+          await login({ email, password });
+        }
         setPassword('');
         setConfirmPassword('');
         setNow(Date.now());
@@ -131,11 +136,13 @@ export function Login() {
     }
   }
   return (
-<<<<<<< HEAD
     <div className="login-form-wrap">
       <span className="team-label">Team login</span>
       {mode === 'recovery' ? (
-        <Recovery onBack={() => switchMode('login')} />
+        <ForgotPassword
+          initialEmail={email}
+          onBack={() => switchMode('login')}
+        />
       ) : (
         <>
           <h2>
@@ -216,6 +223,16 @@ export function Login() {
                     </div>
                   </FieldInput>
                   {mode === 'register' && (
+                    <p
+                      className={`password-feedback ${password && !isStrongPassword(password) ? 'password-warning' : ''}`}
+                      role="status"
+                    >
+                      {isStrongPassword(password)
+                        ? 'Strong password.'
+                        : passwordRequirement}
+                    </p>
+                  )}
+                  {mode === 'register' && (
                     <FieldInput label="Confirm password" required>
                       <input
                         type={show ? 'text' : 'password'}
@@ -226,10 +243,7 @@ export function Login() {
                         maxLength={72}
                         required
                       />
-                      <small>
-                        Use 12–72 characters. Roles are assigned by the business
-                        owner.
-                      </small>
+                      <small>Roles are assigned by the business owner.</small>
                     </FieldInput>
                   )}
                 </>
@@ -299,294 +313,66 @@ export function Login() {
               >
                 {busy
                   ? 'Please wait…'
-=======
-    <div className="login-page">
-      <aside className="login-story">
-        <div className="brand">
-          <span className="brand-icon">
-            <Tractor size={25} />
-          </span>
-          <div>
-            AgriDesk<small>RENTAL MANAGEMENT</small>
-          </div>
-        </div>
-        <div className="login-story-content">
-          <span className="banner-tag">
-            <span />
-            BUILT FOR THE WAY YOU WORK
-          </span>
-          <h1>
-            Rooted in farming.
-            <br />
-            Ready for growth.
-          </h1>
-          <p>
-            Bring your farmers, equipment, and services together. Spend less
-            time on paperwork and more time moving your business forward.
-          </p>
-          <div className="login-tractor" aria-hidden="true">
-            <Tractor strokeWidth={0.8} />
-          </div>
-        </div>
-        <span className="login-footer">
-          A better season starts with a well-run business.
-        </span>
-      </aside>
-      <main className="login-main">
-        <div className="login-form-wrap">
-          <div className="mobile-brand">
-            <Tractor />
-            AgriDesk
-          </div>
-          {mode === 'forgot' ? (
-            <ForgotPassword
-              initialEmail={email}
-              onBack={() => switchMode('login')}
-            />
-          ) : (
-            <>
-              <span className="eyebrow">YOUR DAILY WORKSPACE</span>
-              <h2>
-                {registered
-                  ? 'Registration submitted'
->>>>>>> 6fbf801dc220552f29146a514cf582902b9d7d12
                   : pendingChallenge
-                    ? 'Verify your email'
+                    ? pendingChallenge.purpose === 'registration'
+                      ? 'Verify and register'
+                      : 'Verify and sign in'
                     : mode === 'register'
-<<<<<<< HEAD
                       ? 'Register and send code'
                       : 'Login'}
                 <ArrowRight size={17} />
               </Button>
               {pendingChallenge && (
                 <div className="otp-actions">
-=======
-                      ? 'Create your account'
-                      : 'Welcome back'}
-              </h2>
-              <p>
-                {registered
-                  ? 'Your email is verified. The business owner must approve your account before you can sign in.'
-                  : pendingChallenge
-                    ? `Enter the six-digit code sent to ${email}.`
-                    : mode === 'register'
-                      ? 'Register for team access. Email verification and owner approval are required.'
-                      : 'Sign in to manage your rental business.'}
-              </p>
-              {registered ? (
-                <Button
-                  className="login-submit"
-                  onClick={() => switchMode('login')}
-                >
-                  Back to sign in
-                  <ArrowRight size={17} />
-                </Button>
-              ) : (
-                <form onSubmit={submit}>
-                  {!pendingChallenge ? (
-                    <>
-                      {mode === 'register' && (
-                        <FieldInput label="Full name" required>
-                          <input
-                            autoComplete="name"
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            minLength={2}
-                            maxLength={100}
-                            required
-                          />
-                        </FieldInput>
-                      )}
-                      <FieldInput label="Email address" required>
-                        <input
-                          type="email"
-                          autoComplete="username"
-                          placeholder="you@company.com"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          required
-                        />
-                      </FieldInput>
-                      <FieldInput label="Password" required>
-                        <div className="password-input">
-                          <input
-                            type={show ? 'text' : 'password'}
-                            autoComplete={
-                              mode === 'register'
-                                ? 'new-password'
-                                : 'current-password'
-                            }
-                            placeholder="Enter your password"
-                            value={password}
-                            aria-invalid={
-                              password.length > 0 && !isStrongPassword(password)
-                            }
-                            aria-describedby="password-feedback"
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                            maxLength={72}
-                          />
-                          <button
-                            type="button"
-                            aria-label={
-                              show ? 'Hide password' : 'Show password'
-                            }
-                            onClick={() => setShow((s) => !s)}
-                          >
-                            {show ? <EyeOff size={18} /> : <Eye size={18} />}
-                          </button>
-                        </div>
-                        <small
-                          id="password-feedback"
-                          role="status"
-                          className={
-                            password && !isStrongPassword(password)
-                              ? 'password-warning'
-                              : undefined
-                          }
-                        >
-                          {password && isStrongPassword(password)
-                            ? 'Strong password.'
-                            : passwordRequirement}
-                        </small>
-                      </FieldInput>
-                      {mode === 'register' && (
-                        <FieldInput label="Confirm password" required>
-                          <input
-                            type={show ? 'text' : 'password'}
-                            autoComplete="new-password"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            maxLength={72}
-                            required
-                          />
-                          <small>
-                            Use 12–72 characters. Roles are assigned by the
-                            business owner.
-                          </small>
-                        </FieldInput>
-                      )}
-                    </>
-                  ) : (
-                    <>
-                      <FieldInput label="Verification code" required>
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="one-time-code"
-                          pattern="[0-9]{6}"
-                          minLength={6}
-                          maxLength={6}
-                          value={otp}
-                          onChange={(e) =>
-                            setOtp(
-                              e.target.value.replace(/\D/g, '').slice(0, 6),
-                            )
-                          }
-                          placeholder="000000"
-                          autoFocus
-                          required
-                          className="otp-input"
-                        />
-                      </FieldInput>
-                      <p className="otp-hint" role="status">
-                        {expired
-                          ? 'This code has expired. Request a new code below.'
-                          : `Code expires at ${new Date(pendingChallenge.expiresAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}. Check spam if the email is missing.`}
-                      </p>
-                    </>
-                  )}
-                  {notice && (
-                    <p className="otp-hint" role="status">
-                      {notice}
-                    </p>
-                  )}
-                  {error && (
-                    <p className="form-error" role="alert">
-                      {error}
-                    </p>
-                  )}
->>>>>>> 6fbf801dc220552f29146a514cf582902b9d7d12
                   <Button
-                    className="login-submit"
-                    disabled={busy || Boolean(expired)}
+                    type="button"
+                    variant="outline"
+                    onClick={resend}
+                    disabled={busy || resendSeconds > 0}
                   >
-                    {busy
-                      ? 'Please wait…'
-                      : pendingChallenge
-                        ? pendingChallenge.purpose === 'registration'
-                          ? 'Verify and register'
-                          : 'Verify and sign in'
-                        : mode === 'register'
-                          ? 'Register and send code'
-                          : 'Send verification code'}
-                    <ArrowRight size={17} />
+                    {resendSeconds > 0
+                      ? `Resend in ${resendSeconds}s`
+                      : 'Resend code'}
                   </Button>
-                  {pendingChallenge && (
-                    <div className="otp-actions">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={resend}
-                        disabled={busy || resendSeconds > 0}
-                      >
-                        {resendSeconds > 0
-                          ? `Resend in ${resendSeconds}s`
-                          : 'Resend code'}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() => {
-                          cancelOtp();
-                          setOtp('');
-                          setError('');
-                          setNotice('');
-                        }}
-                      >
-                        {mode === 'register'
-                          ? 'Back to registration'
-                          : 'Back to sign in'}
-                      </Button>
-                    </div>
-                  )}
-                </form>
-              )}
-              {!pendingChallenge && mode === 'login' && !registered && (
-                <div className="login-help">
-                  <button
+                  <Button
                     type="button"
-                    className="auth-mode-switch"
+                    variant="ghost"
                     disabled={busy}
-                    onClick={() => switchMode('forgot')}
+                    onClick={() => {
+                      cancelOtp();
+                      setOtp('');
+                      setError('');
+                      setNotice('');
+                    }}
                   >
-                    Forgot password?
-                  </button>
+                    {mode === 'register'
+                      ? 'Back to registration'
+                      : 'Back to sign in'}
+                  </Button>
                 </div>
               )}
-              <div className="login-security">
-                <ShieldCheck size={16} />
-                <span>Secure access for your internal team</span>
-              </div>
-              {!pendingChallenge && !registered && (
-                <div className="login-help">
-                  {mode === 'register'
-                    ? 'Already have an account?'
-                    : 'Need an account?'}{' '}
-                  <button
-                    type="button"
-                    className="auth-mode-switch"
-                    disabled={busy}
-                    onClick={() =>
-                      switchMode(mode === 'register' ? 'login' : 'register')
-                    }
-                  >
-                    {mode === 'register' ? 'Sign in' : 'Register'}
-                  </button>
-                </div>
-              )}
-            </>
+            </form>
+          )}
+          <div className="login-security">
+            <ShieldCheck size={16} />
+            <span>Secure access for your internal team</span>
+          </div>
+          {!pendingChallenge && !registered && (
+            <div className="login-help">
+              {mode === 'register'
+                ? 'Already have an account?'
+                : 'Need an account?'}{' '}
+              <button
+                type="button"
+                className="auth-mode-switch"
+                disabled={busy}
+                onClick={() =>
+                  switchMode(mode === 'register' ? 'login' : 'register')
+                }
+              >
+                {mode === 'register' ? 'Sign in' : 'Register'}
+              </button>
+            </div>
           )}
         </>
       )}

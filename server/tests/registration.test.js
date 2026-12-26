@@ -64,24 +64,6 @@ afterAll(async () => {
   await mongoose.disconnect();
   await closeMailbox();
 });
-test('email recovery is single-use and revokes the existing session', async () => {
-  const email = 'recovery@agri.test';
-  const user = await User.create({
-    name: 'Recovery',
-    email,
-    role: 'Staff',
-    passwordHash: await bcrypt.hash(password, 4),
-  });
-  expect((await post('forgot-password', { email })).status).toBe(202);
-  const raw = mailbox.messages.findLast((m) => m.to === email).raw;
-  const code = raw.match(/(?:^|\r?\n)([\w-]{43})(?:\r?\n|$)/)[1];
-  const input = { email, code, password: 'Replacement-password-2026' };
-  expect((await post('reset-password', input)).status).toBe(200);
-  expect((await post('reset-password', input)).status).toBe(410);
-  const updated = await User.findById(user._id).select('+passwordHash');
-  expect(updated.tokenVersion).toBe(1);
-  expect(await bcrypt.compare(input.password, updated.passwordHash)).toBe(true);
-});
 describe('Public team registration with email verification and owner approval', () => {
   test('accepts valid registration, sends email and creates no internal account or session before verification', async () => {
     const input = details();

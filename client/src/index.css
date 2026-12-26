@@ -21,6 +21,11 @@
   --color-input: var(--line-strong);
   --color-ring: var(--focus);
 }
+.login-form-wrap .password-feedback {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.login-form-wrap .password-feedback.password-warning,
 .form-field small.password-warning {
-  color: #b42318;
+  color: var(--danger-ink);
 }

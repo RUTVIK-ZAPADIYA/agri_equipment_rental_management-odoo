@@ -9,6 +9,7 @@ import {
 import { User } from '../../models/index.js';
 import { env } from '../../config/env.js';
 import { ApiError, assert } from '../../utils/errors.js';
+import { audit } from '../../services/audit.js';
 import { emailTransport, sendLoginOtp } from '../../services/email.js';
 import { PasswordReset } from './password-reset-model.js';
 
@@ -109,7 +110,7 @@ async function deliverReset(reset, tokenHash, email, code) {
   }
 }
 
-export async function resetPassword({ challengeId, otp, password }) {
+export async function resetPassword(req, { challengeId, otp, password }) {
   const reset = await PasswordReset.findOneAndUpdate(
     {
       tokenHash: hash(challengeId),
@@ -142,7 +143,7 @@ export async function resetPassword({ challengeId, otp, password }) {
   );
   if (!consumed) throw invalid();
   // The version comparison makes concurrent submissions single-use and revokes sessions.
-  const changed = await User.updateOne(
+  const user = await User.findOneAndUpdate(
     {
       _id: reset.user,
       email: reset.email,
@@ -153,7 +154,8 @@ export async function resetPassword({ challengeId, otp, password }) {
     },
     { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
   );
-  if (changed.modifiedCount !== 1) throw invalid();
+  if (!user) throw invalid();
+  await audit(req, 'password reset', 'users', user);
   try {
     await sendLoginOtp(reset.email, '', 'password changed');
   } catch {

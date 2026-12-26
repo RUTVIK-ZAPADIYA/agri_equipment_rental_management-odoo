@@ -6,7 +6,7 @@ Use `npm.cmd run dev:replica` from the repository root for a local single-node M
 
 Set `LOCAL_REPLICA_OWNER_EMAIL` in `server/.env` to choose a separate local replica seed account. It overrides `SEED_OWNER_EMAIL` only in the replica launcher. The initial password comes from `SEED_OWNER_PASSWORD`. For an existing account use the password recovery form to change it.
 
-The replica launcher uses a separate data directory. Existing records on port 27017 stay there. For an existing replica set, use `npm.cmd run dev` with its connection string in `server/.env`. Configure SMTP and the owner email before first setup. See [email setup](email-otp.md). Password recovery uses a single-use email code valid for 15 minutes. Resetting the password revokes prior sessions.
+The replica launcher uses a separate data directory. Existing records on port 27017 stay there. For an existing replica set, use `npm.cmd run dev` with its connection string in `server/.env`. Configure SMTP and the owner email before first setup. See [email setup](email-otp.md). Password recovery uses a single-use six-digit email code that expires after `OTP_EXPIRES_MINUTES`. Resetting the password revokes prior sessions.
 
 For deployment, provision a transaction-capable MongoDB cluster with backups. Configure `NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, the HTTPS `CLIENT_ORIGIN`, and SMTP and Cloudinary settings through the deployment environment. Run `npm ci`, `npm run build`, seed the owner and catalog once with `npm run seed`, then use `npm start`. The Express process serves the built client with SPA fallback and binds to loopback. Route the public HTTPS origin through a local reverse proxy to port 5000 or the configured `PORT`. Check `/api/health` and test a real email and photo upload on the deployment. Review existing duplicate UPI references, employee account links, and job invoice references before introducing the new unique indexes.
 
@@ -28,7 +28,7 @@ For deployment, provision a transaction-capable MongoDB cluster with backups. Co
 
 All paths below are relative to `/api/v1`. Use the existing HTTP-only session cookie and send the configured Origin on every mutation. See `/api/docs` for operation payloads.
 
-- POST `/auth/forgot-password` takes email. POST `/auth/reset-password` takes email, code and password.
+- POST `/auth/forgot-password` takes email. POST `/auth/reset-password` takes challengeId (returned by the first call), otp, password and confirmPassword.
 - POST `/bookings/:id/transition` accepts confirm, cancel and reschedule. GET `/bookings` supports farmer, status, season, from, to and queue.
 - GET `/operations/available` takes booking, travelMinutes and kind (operator or equipment). POST `/operations/allocate` rechecks availability inside the transaction.
 - POST `/operations/jobs/:id/confirmation-link` returns a token. Public POST `/field-confirmation/preview` and `/field-confirmation/confirm` use the token in the body. Confirm also requires name and accepted set to true.
