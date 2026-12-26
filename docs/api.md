@@ -49,6 +49,7 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 | `/equipment/:id/image`         | POST               | Multipart `image` field to Cloudinary                                                        |
 | `/dashboard`                   | GET                | Live statistics, six-month payment trend, fleet status, upcoming bookings and audit activity |
 | `/bookings`                    | GET, POST          | Paginated reads / standard or negotiated-rate booking creation                               |
+| `/attention`                   | GET                | Counts of waiting work, limited to what the user may do                                      |
 | `/notifications`               | GET                | Current user’s latest 30 notifications                                                       |
 | `/notifications/:id/read`      | PATCH              | Mark own notification as read                                                                |
 | `/notifications/read-all`      | POST               | Mark all own notifications as read                                                           |
@@ -63,6 +64,13 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 | `/automation/stream`           | GET                | Server-sent events: the caller's new notifications                                           |
 | `/automation/<kind>/:id/retry` | POST               | Run a failed one of `events` or `deliveries` again                                           |
 | `/public/requests`             | POST               | Website request; `/preview` and `/confirm` take the emailed token                            |
+| `/users/me`                    | PATCH              | Own profile: name, phone, bio, address and similar                                           |
+| `/users/me/photo`              | POST, DELETE       | Own picture as multipart `image`; `GET /users/:id/photo` returns it                          |
+| `/business`                    | GET, PUT           | Company details on bills; changing them needs `accounts:write`                               |
+| `/operations/invoices/:id/pdf` | GET                | The bill as PDF; `/link` returns its private payment page                                    |
+| `/operations/emailInvoice`     | POST               | Email a bill with its PDF                                                                    |
+| `/public/bills/<step>`         | POST               | `view`, `pdf`, `pay` and `paid` for the farmer; all take the `token` of the link             |
+| `/payments/razorpay/webhook`   | POST               | Signed reports from Razorpay                                                                 |
 
 Every `/operations/<command>` request and job photograph accepts an `X-Operation-Id` header with a UUID. Repeating a request with the same ID returns the first result instead of applying it again. See [employee portals](portals.md#working-without-a-connection).
 

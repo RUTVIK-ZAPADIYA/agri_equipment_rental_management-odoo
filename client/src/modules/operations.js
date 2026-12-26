@@ -52,6 +52,40 @@ export const taskForm = command('task', 'New task or inquiry', [
   ['dueAt', 'Due', 'datetime-local', null, true],
   ['details', 'Details', 'textarea', null, true],
 ]);
+/** Absence and rain change which machines and people can be planned. */
+export const absenceForm = command(
+  'absence',
+  'Record operator absence',
+  [
+    ref('employee', 'Operator', 'operations/employees'),
+    ['startAt', 'From', 'datetime-local'],
+    ['endAt', 'Until', 'datetime-local'],
+    ['reason', 'Reason'],
+  ],
+  {
+    description:
+      'The operator gets no new duties for this time. Planned duties are given to someone else or proposed for a new time.',
+    success: 'Absence recorded.',
+  },
+);
+export const rainForm = command(
+  'rain',
+  'Stop field work for rain',
+  [
+    [
+      ...ref('village', 'Village', 'villages', true),
+      { hint: 'Leave empty for the whole service area.' },
+    ],
+    ['startAt', 'From', 'datetime-local'],
+    ['endAt', 'Until', 'datetime-local'],
+    ['reason', 'What is expected'],
+  ],
+  {
+    description:
+      'No field work is planned in this time. Affected bookings get a proposed new time.',
+    success: 'Rain recorded.',
+  },
+);
 export const breakdownForm = (fields, data) =>
   command(
     'reportBreakdown',
@@ -67,6 +101,78 @@ export const breakdownForm = (fields, data) =>
       success: 'Breakdown reported to the workshop and the office.',
     },
   );
+const emailInvoice = (row) =>
+  command('emailInvoice', 'Email invoice', [], {
+    data: { invoice: row._id },
+    description: `Send ${row.number} as a PDF, with a link to view or pay it, to the email on the farmer profile.`,
+    success: 'Invoice emailed.',
+  });
+/** What can be done with the field work of booking `b`. */
+export function jobActions(j, b) {
+  const instruct = command(
+    'instruct',
+    'Send instruction',
+    [['message', 'Instruction for the operator']],
+    { data: { job: j._id }, permission: 'dispatch:write' },
+  );
+  const measure = [
+    num('endReading', 'Ending engine hours'),
+    // Work agreed per acre before hourly charging still needs its area.
+    ...(b.rateUnit === 'Acre'
+      ? [num('areaAcres', 'Area covered (acres)')]
+      : []),
+    ['fuelLitres', 'Fuel consumed (litres)', 'number', null, true],
+    ['notes', 'Notes', 'text', null, true],
+  ];
+  if (j.status === 'Awaiting verification') {
+    const { approve, back } = review(
+      'verifyJob',
+      'Verify and issue invoice',
+      { job: j._id },
+      'jobs:verify',
+    );
+    approve.fields = [
+      [
+        ...cash('chargesPaise', 'Extra charge (₹)', true),
+        { when: (_v, can) => can('rates:write') },
+      ],
+      [
+        'chargesNote',
+        'What the charge is for',
+        'text',
+        null,
+        false,
+        { when: (v) => Number(v.chargesPaise) > 0 },
+      ],
+      ...approve.fields,
+    ];
+    return [approve, back];
+  }
+  if (j.status === 'Returned')
+    return [
+      command('resubmit', 'Correct measurements', measure, {
+        data: { job: j._id },
+      }),
+    ];
+  return j.status === 'Scheduled'
+    ? [
+        command(
+          'start',
+          'Start job',
+          [num('startReading', 'Starting engine hours')],
+          { data: { job: j._id } },
+        ),
+        instruct,
+      ]
+    : j.status === 'In Progress'
+      ? [
+          command('finish', 'Complete fieldwork', measure, {
+            data: { job: j._id },
+          }),
+          instruct,
+        ]
+      : [];
+}
 export const areas = {
   tasks: {
     title: 'Tasks & inquiries',
@@ -178,7 +284,7 @@ export const areas = {
     actions: [
       command(
         'maintenance',
-        'Schedule service or report breakdown',
+        'Schedule service',
         [
           ref('equipment', 'Equipment', 'equipment'),
           ref('mechanic', 'Mechanic', 'operations/employees'),
@@ -369,6 +475,7 @@ export const areas = {
               ],
               {
                 data: { deposit: row._id },
+                short: 'Return',
                 description:
                   'Confirm after refunding the deposit less charges. Damaged equipment goes out of service.',
               },
@@ -399,8 +506,13 @@ export const areas = {
                   { when: (v) => v.method === 'UPI' },
                 ],
               ],
-              { data: { invoice: row._id }, idempotent: true },
+              {
+                data: { invoice: row._id },
+                idempotent: true,
+                short: 'Collect',
+              },
             ),
+            emailInvoice(row),
             command('emailReminder', 'Email reminder', [], {
               data: { invoice: row._id },
               description:
@@ -412,74 +524,9 @@ export const areas = {
               data: { invoice: row._id },
             }),
           ]
-        : [],
-  },
-  jobs: {
-    title: 'Field jobs',
-    permission: 'jobs:work',
-    tabs: ['jobs', 'measurements'],
-    rowActions: (tab, j) => {
-      const instruct = command(
-        'instruct',
-        'Send instruction',
-        [['message', 'Instruction for the operator']],
-        { data: { job: j._id }, permission: 'dispatch:write' },
-      );
-      const measure = [
-        num('endReading', 'Ending engine hours'),
-        num('areaAcres', 'Area covered (acres)'),
-        ['fuelLitres', 'Fuel consumed (litres)', 'number', null, true],
-        ['notes', 'Notes', 'text', null, true],
-      ];
-      if (j.status === 'Awaiting verification') {
-        const { approve, back } = review(
-          'verifyJob',
-          'Verify and issue invoice',
-          { job: j._id },
-          'jobs:verify',
-        );
-        approve.fields = [
-          [
-            ...cash('chargesPaise', 'Extra charge (₹)', true),
-            { when: (_v, can) => can('rates:write') },
-          ],
-          [
-            'chargesNote',
-            'What the charge is for',
-            'text',
-            null,
-            false,
-            { when: (v) => Number(v.chargesPaise) > 0 },
-          ],
-          ...approve.fields,
-        ];
-        return [approve, back];
-      }
-      if (j.status === 'Returned')
-        return [
-          command('resubmit', 'Correct measurements', measure, {
-            data: { job: j._id },
-          }),
-        ];
-      return j.status === 'Scheduled'
-        ? [
-            command(
-              'start',
-              'Start job',
-              [num('startReading', 'Starting engine hours')],
-              { data: { job: j._id } },
-            ),
-            instruct,
-          ]
-        : j.status === 'In Progress'
-          ? [
-              command('finish', 'Complete fieldwork', measure, {
-                data: { job: j._id },
-              }),
-              instruct,
-            ]
-          : [];
-    },
+        : tab === 'invoices' && row.status === 'Paid'
+          ? [emailInvoice(row)]
+          : [],
   },
   dispatch: {
     title: 'Dispatch & scheduling',
@@ -509,6 +556,8 @@ export const areas = {
           ]
         : [],
     actions: [
+      rainForm,
+      absenceForm,
       command('employee', 'Add employee', [
         ['name', 'Full name'],
         ['phone', 'Phone'],

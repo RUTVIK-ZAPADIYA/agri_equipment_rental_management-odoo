@@ -1,25 +1,29 @@
 import { useState } from 'react';
 import { FieldInput } from './common';
 import { ReferenceSelect } from './ReferenceSelect';
-/** Connects a sign-in to a person: a new employee record, an existing one, or neither yet. */
+/** Operators and mechanics get an employee record by themselves; one can be chosen instead. */
 export function EmployeeLink({ value, role, error, onChange }) {
-  const [choice, setChoice] = useState(value === 'new' ? 'new' : 'later');
+  const automatic = ['Operator', 'Mechanic'].includes(role);
+  const [choice, setChoice] = useState('auto');
   return (
     <>
       <FieldInput
         label="Employee record"
-        hint="Operators and mechanics need one before work can be assigned to them."
+        hint={
+          automatic
+            ? 'Work is assigned through this record. The one with the same phone number is used, or a new one is made.'
+            : 'Only needed for attendance and wages.'
+        }
       >
         <select
           value={choice}
           onChange={(e) => {
             setChoice(e.target.value);
-            onChange(e.target.value === 'new' ? 'new' : '');
+            onChange('');
           }}
         >
-          <option value="later">Leave unlinked</option>
+          <option value="auto">{automatic ? 'Automatic' : 'None'}</option>
           <option value="existing">Link an existing employee</option>
-          <option value="new">Create one from these details</option>
         </select>
       </FieldInput>
       {choice === 'existing' && (

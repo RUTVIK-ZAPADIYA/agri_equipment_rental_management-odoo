@@ -1,12 +1,14 @@
 import * as M from '../../models/index.js';
 import { env } from '../../config/env.js';
-import { emailTransport } from '../../services/email.js';
+import { canReceive, emailTransport } from '../../services/email.js';
 import { Delivery } from './models.js';
 import { fill, messages } from './messages.js';
 import { about, reference } from './auditManager.js';
 import { claim, fail } from './retryManager.js';
 import { available, getSettings } from './settings.js';
 import { render } from './templates.js';
+import { billPath } from '../billing/bill.js';
+import { invoicePdf } from '../billing/pdf.js';
 const hour = 3600000;
 export const rupees = (paise) =>
   '₹' +
@@ -23,6 +25,7 @@ const sends = (settings, event) =>
 async function enqueue(rows, session, key) {
   for (const row of rows) {
     const address = row.recipient.address;
+    if (!canReceive(address)) continue;
     const values = {
       number: reference('NT'),
       status: 'Queued',
@@ -87,7 +90,7 @@ export async function emailFarmer(
   { session, values = {}, facts, record, key, secret, expiresAt },
 ) {
   const settings = await getSettings(session);
-  if (!farmer?.email || !sends(settings, event)) return false;
+  if (!canReceive(farmer?.email) || !sends(settings, event)) return false;
   const language = farmer.language || 'English';
   const words =
     settings.templates[event]?.[language] || messages[event][language];
@@ -120,7 +123,15 @@ const permanent = (error) =>
   (error.responseCode >= 550 && error.responseCode <= 554);
 async function send(row, settings) {
   const { secret } = await Delivery.findById(row._id).select('+secret').lean();
-  const mail = render({ ...row.toObject(), secret }, settings.contact);
+  const message = { ...row.toObject(), secret };
+  const bill =
+    row.entity?.model === 'Invoice' &&
+    row.recipient.farmer &&
+    (await M.Invoice.findById(row.entity.id));
+  // The bill travels with its message, as it stands when the message leaves.
+  if (bill) message.payload = { ...message.payload, path: billPath(bill) };
+  const mail = render(message, settings.contact);
+  if (bill) mail.attachments.push(await invoicePdf(bill._id));
   const result = await emailTransport().sendMail({
     from: { name: env.SMTP_FROM_NAME, address: env.SMTP_FROM_EMAIL },
     to: { name: row.recipient.name || '', address: row.recipient.address },

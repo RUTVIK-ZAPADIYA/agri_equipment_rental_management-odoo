@@ -2,10 +2,10 @@ import { z } from 'zod';
 import * as M from '../../models/index.js';
 import { id, label, form, one, create, amount } from './shared.js';
 import { assert } from '../../utils/errors.js';
-import { releaseAssignments, reserve } from './reservations.js';
+import { reserve, withdraw } from './reservations.js';
 import { emit } from '../automation/eventDispatcher.js';
 import { allows } from '../../config/permissions.js';
-import { indiaTime, notify, notifyHolders } from '../../services/notify.js';
+import { notifyHolders } from '../../services/notify.js';
 export const scheduleCommands = {
   updateEmployee: {
     permission: 'dispatch:write',
@@ -138,20 +138,7 @@ export const scheduleCommands = {
         { _id: d.booking, status: 'Confirmed', allocated: true },
         s,
       );
-      await releaseAssignments(b, s, 'Cancelled', d.reason);
-      const job = await M.Job.findOneAndUpdate(
-        { booking: b._id, status: 'Scheduled' },
-        { $set: { status: 'Cancelled' }, $inc: { revision: 1 } },
-        { session: s },
-      ).populate('employee', 'user');
-      if (job?.employee?.user)
-        await notify(
-          [job.employee.user],
-          'Job cancelled',
-          `${b.number} · ${indiaTime(b.startAt)} · ${d.reason}`,
-          { session: s, event: 'duty.cancelled', record: b },
-        );
-      b.allocated = false;
+      await withdraw(b, s, d.reason);
       // Whoever released it decides what happens next.
       if (b.queue?.state) {
         b.set('queue.state', 'Manual');

@@ -183,6 +183,16 @@ export const views = {
       ['progress.recordedBy', 'name'],
       ['verifiedBy', 'name'],
     ],
+    // What was measured and who confirmed it belong to the same story.
+    extend: async (jobs) => {
+      const measured = await M.JobMeasurement.find({
+        job: { $in: jobs.map((j) => j._id) },
+      })
+        .select('job quantity unit confirmedAt confirmedByName')
+        .lean();
+      const byJob = new Map(measured.map((m) => [String(m.job), m]));
+      return jobs.map((j) => ({ ...j.toJSON(), measured: byJob.get(j.id) }));
+    },
   },
   employees: {
     model: M.Employee,
@@ -214,7 +224,10 @@ import { photoUpload, storePhoto } from '../../services/photos.js';
 import { id } from './shared.js';
 import { assert } from '../../utils/errors.js';
 import { reports } from './reports.js';
-import { emailReminder } from './reminders.js';
+import { emailInvoice, emailReminder } from '../billing/email.js';
+import { billPath } from '../billing/bill.js';
+import { invoicePdf } from '../billing/pdf.js';
+import { sendPdf } from '../billing/routes.js';
 import { availability } from './availability.js';
 operations.use(authenticate);
 operations.get('/available', authorize('dispatch:write'), async (req, res) =>
@@ -225,6 +238,29 @@ operations.post(
   authorize('billing:write'),
   async (req, res) =>
     res.json({ success: true, data: await emailReminder(req) }),
+);
+operations.post('/emailInvoice', authorize('billing:write'), async (req, res) =>
+  res.json({ success: true, data: await emailInvoice(req) }),
+);
+operations.get(
+  '/invoices/:id/pdf',
+  authorize('billing:write'),
+  async (req, res) => sendPdf(res, await invoicePdf(id.parse(req.params.id))),
+);
+/** The private page where the farmer sees, downloads and pays this bill. */
+operations.get(
+  '/invoices/:id/link',
+  authorize('billing:write'),
+  async (req, res) => {
+    const invoice = await M.Invoice.findOne({
+      _id: id.parse(req.params.id),
+      status: { $ne: 'Draft' },
+    });
+    assert(invoice, 404, 'Invoice not found.');
+    res
+      .set('Cache-Control', 'no-store')
+      .json({ success: true, data: { path: billPath(invoice) } });
+  },
 );
 operations.get('/reports', authorize('reports:read'), async (req, res) =>
   res.json({
@@ -412,7 +448,7 @@ for (const [name, view] of Object.entries(views))
     res.json({
       success: true,
       data: {
-        items,
+        items: view.extend ? await view.extend(items) : items,
         pagination: {
           page,
           limit,

@@ -15,15 +15,15 @@ const flow = [
   ],
   [
     'Do the work',
-    'The operator starts and completes the job with engine hours, area and fuel.',
+    'The operator starts and completes the job with the engine hours and fuel. Open the booking to follow it.',
   ],
   [
     'Farmer confirms',
-    'Share the confirmation link. When the farmer accepts, the invoice is issued automatically.',
+    'Share the confirmation link. When the farmer accepts, the invoice is issued and emailed as a PDF.',
   ],
   [
     'Collect payment',
-    'Record cash or UPI against the invoice, in full or in parts.',
+    'The farmer pays online from the bill, or you record cash or UPI, in full or in parts.',
   ],
 ];
 export function Help({ onClose }) {

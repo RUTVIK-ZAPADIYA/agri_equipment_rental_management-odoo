@@ -8,11 +8,7 @@ import { allows } from '../../config/permissions.js';
 import { audit } from '../../services/audit.js';
 import { indiaTime, notifyHolders } from '../../services/notify.js';
 import { emit } from '../automation/eventDispatcher.js';
-import {
-  estimate,
-  needsOperator,
-  workHours,
-} from '../automation/allocationEngine.js';
+import { estimate, needsOperator } from '../automation/allocationEngine.js';
 import { bookingValues, farmerFacts, related } from '../automation/describe.js';
 import { emailFarmer } from '../automation/notificationEngine.js';
 import { available } from '../automation/settings.js';
@@ -73,6 +69,11 @@ export async function placeRequest(req, data, session) {
     active: true,
   }).session(session);
   assert(service, 422, 'Rental service is unavailable.');
+  assert(
+    service.unit === 'Hour',
+    409,
+    'Set an hourly rate for this service first.',
+  );
   if (data.discountPaise)
     assert(
       req.user && allows(req.user, 'rates:write'),
@@ -104,8 +105,9 @@ export async function placeRequest(req, data, session) {
           agreedRatePaise,
           data.discountPaise,
         ),
-        estimatedHours: workHours(service, data.quantity),
-        rateUnit: service.unit,
+        estimatedHours: data.quantity,
+        rateUnit: 'Hour',
+        toolHire: !needsOperator(service),
         rateVersion: service.rateVersion,
         createdBy: req.user?._id,
         requestedAt: new Date(),

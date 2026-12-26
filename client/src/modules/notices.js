@@ -26,10 +26,10 @@ const kinds = [
   },
   {
     id: 'jobs',
-    label: 'Jobs',
+    label: 'Work',
     match: /job|operator/i,
     icon: ClipboardList,
-    to: '/jobs',
+    to: '/bookings',
   },
   {
     id: 'payments',
@@ -60,7 +60,7 @@ const kinds = [
     to: '/bookings',
   },
 ];
-// Messages from automation say what they are.
+// Newer messages say what they are.
 const byEvent = [
   [/^(request|booking)\./, 'bookings'],
   [/^(duty|manager\.(delayed|completed|verify|operator))/, 'jobs'],
@@ -71,6 +71,11 @@ const byEvent = [
 ];
 const other = { id: 'general', label: 'General', icon: Bell, to: null };
 export const noticeKinds = [...kinds, other];
+/** Older messages may name a page that has moved. */
+export const placeOf = (notice) =>
+  notice.path
+    ?.replace(/^\/automation\?tab=(proposals|disruptions)$/, '/dispatch')
+    .replace(/^\/(automation|jobs)\b.*/, '/bookings') || kindOf(notice).to;
 export const kindOf = (notice) => {
   const id = byEvent.find(([match]) => match.test(notice.event))?.[1];
   return (

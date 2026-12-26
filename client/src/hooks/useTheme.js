@@ -17,16 +17,13 @@ export function useMedia(query) {
 // The theme belongs to the workspace; the public website keeps its own colours.
 export function useWorkspaceTheme() {
   const applied = useAppliedTheme();
-  const density = usePreferences((s) => s.density);
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = applied;
-    root.dataset.density = density;
     return () => {
       delete root.dataset.theme;
-      delete root.dataset.density;
     };
-  }, [applied, density]);
+  }, [applied]);
 }
 export function useAppliedTheme() {
   const theme = usePreferences((s) => s.theme);

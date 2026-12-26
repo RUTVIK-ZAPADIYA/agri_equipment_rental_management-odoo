@@ -3,7 +3,7 @@ import { z } from 'zod';
 import * as M from '../../models/index.js';
 import { assert } from '../../utils/errors.js';
 import { indiaTime, notifyHolders } from '../../services/notify.js';
-import { bookingValues, related } from '../automation/describe.js';
+import { bookingValues, related, units } from '../automation/describe.js';
 import { emailFarmer, rupees } from '../automation/notificationEngine.js';
 import { getSettings } from '../automation/settings.js';
 import { amount, id, label, form, create, one, safeMoney } from './shared.js';
@@ -46,7 +46,7 @@ export async function issueInvoice(booking, details, s) {
     facts: [
       ['Invoice', invoice.number],
       ['Booking', booking.number],
-      ['Quantity', `${invoice.quantity} ${invoice.unit.toLowerCase()}`],
+      ['Quantity', units(invoice.quantity, invoice.unit)],
       [
         'Rate',
         `${rupees(invoice.agreedRatePaise)} / ${invoice.unit.toLowerCase()}`,
@@ -68,6 +68,34 @@ export async function issueInvoice(booking, details, s) {
     record: invoice,
   });
   return invoice;
+}
+/** Adds one payment to a bill the caller has locked and checked. */
+export async function recordPayment(invoice, details, s) {
+  const payment = await create(
+    M.Payment,
+    { ...details, invoice: invoice._id, farmer: invoice.farmer },
+    s,
+  );
+  invoice.paidPaise += details.amountPaise;
+  invoice.status =
+    invoice.paidPaise === invoice.totalPaise ? 'Paid' : 'Partially Paid';
+  await invoice.save({ session: s });
+  const farmer = await M.Farmer.findById(invoice.farmer).session(s);
+  await emailFarmer(farmer, 'payment.received', {
+    session: s,
+    values: { invoice: invoice.number },
+    facts: [
+      ['Invoice', invoice.number],
+      ['Received', rupees(details.amountPaise)],
+      ['Method', details.method],
+      ...(details.reference ? [['Reference', details.reference]] : []),
+      ['Paid', rupees(invoice.paidPaise)],
+      ['Balance', rupees(invoice.totalPaise - invoice.paidPaise)],
+    ],
+    record: invoice,
+    key: 'payment:' + payment._id,
+  });
+  return { payment, farmer };
 }
 export const day = (value) => indiaTime(value).split(',')[0];
 export const billingCommands = {
@@ -113,30 +141,11 @@ export const billingCommands = {
         'Payment exceeds the outstanding balance or the invoice is closed.',
       );
       const before = { paidPaise: invoice.paidPaise, status: invoice.status };
-      const payment = await create(
-        M.Payment,
-        { ...d, farmer: invoice.farmer, receivedBy: req.user._id },
+      const { payment, farmer } = await recordPayment(
+        invoice,
+        { ...d, receivedBy: req.user._id },
         s,
       );
-      invoice.paidPaise += d.amountPaise;
-      invoice.status =
-        invoice.paidPaise === invoice.totalPaise ? 'Paid' : 'Partially Paid';
-      await invoice.save({ session: s });
-      const farmer = await M.Farmer.findById(invoice.farmer).session(s);
-      await emailFarmer(farmer, 'payment.received', {
-        session: s,
-        values: { invoice: invoice.number },
-        facts: [
-          ['Invoice', invoice.number],
-          ['Received', rupees(d.amountPaise)],
-          ['Method', d.method],
-          ...(d.reference ? [['Reference', d.reference]] : []),
-          ['Paid', rupees(invoice.paidPaise)],
-          ['Balance', rupees(invoice.totalPaise - invoice.paidPaise)],
-        ],
-        record: invoice,
-        key: 'payment:' + payment._id,
-      });
       if (invoice.status === 'Paid')
         await notifyHolders(
           'billing:write',

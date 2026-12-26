@@ -11,16 +11,13 @@ export function Figures({ items, counts }) {
     <section className="kpis portal-kpis" aria-label="Key figures">
       {items
         .filter((i) => counts[i.key] !== undefined)
-        .map(({ key, label, to, icon: Icon, alert }) => (
+        .map(({ key, label, to, alert }) => (
           <Link
             key={key}
             to={to}
             className={`kpi ${alert && counts[key] ? 'alert' : ''}`}
           >
-            <span className="kpi-label">
-              <Icon size={15} />
-              {label}
-            </span>
+            <span className="kpi-label">{label}</span>
             <strong>{counts[key]}</strong>
           </Link>
         ))}
@@ -36,7 +33,7 @@ export function PortalPage({ path, title, description, actions, children }) {
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) reload();
-    }, 30000);
+    }, 60000);
     return () => clearInterval(timer);
   }, [reload]);
   if (!data)

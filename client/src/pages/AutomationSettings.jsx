@@ -40,13 +40,70 @@ const moves = [
 ];
 const sections = [
   {
-    title: 'Booking and queue',
+    title: 'Bookings',
     fields: [
       toggle(
         'confirmation.auto',
         'Confirm bookings automatically',
         'Only when a machine, an operator and the travel time are reserved.',
       ),
+      toggle(
+        'allocation.assignOperators',
+        'Assign operators automatically',
+        'Off sends work that needs an operator to the dispatcher.',
+      ),
+      choice(
+        'allocation.dayStartHour',
+        'Working day starts',
+        hours(0, 23),
+        'Used when a new time is suggested.',
+      ),
+      choice('allocation.dayEndHour', 'Working day ends', hours(1, 24)),
+      choice(
+        'rescheduling.newTime',
+        'If a breakdown, absence or rain needs a new time',
+        moves,
+        'Automatic changes a confirmed appointment without asking.',
+      ),
+    ],
+  },
+  {
+    title: 'Bills and reminders',
+    fields: [
+      toggle(
+        'billing.autoInvoice',
+        'Bill after the farmer confirms',
+        'Off sends every job to a manager first.',
+      ),
+      toggle('reminders.payments', 'Payment reminders'),
+      toggle('reminders.tools', 'Overdue tool reminders'),
+      whole('billing.dueDays', 'Days to pay', 0, 180),
+      {
+        path: 'reminders.paymentDays',
+        label: 'Remind after the due date (days)',
+        type: 'days',
+        hint: 'Separated by commas. The last one also goes to the office.',
+      },
+    ],
+  },
+  {
+    title: 'Email',
+    fields: [
+      toggle(
+        'email.enabled',
+        'Send emails',
+        'In-app notifications continue either way.',
+      ),
+      { path: 'contact.name', label: 'Name for questions', type: 'text' },
+      { path: 'contact.phone', label: 'Phone for questions', type: 'text' },
+    ],
+  },
+];
+/** Sensible as they are; most businesses never open these. */
+const advanced = [
+  {
+    title: 'Queue',
+    fields: [
       toggle(
         'queue.strict',
         'Strict order of arrival',
@@ -64,11 +121,6 @@ const sections = [
   {
     title: 'Machines and operators',
     fields: [
-      toggle(
-        'allocation.assignOperators',
-        'Assign operators automatically',
-        'Off sends work that needs an operator to the dispatcher.',
-      ),
       choice('allocation.machineRule', 'Preferred machine', [
         ['leastUsed', 'Fewest engine hours'],
         ['nearest', 'Shortest travel'],
@@ -83,13 +135,6 @@ const sections = [
         1,
         24,
       ),
-      choice(
-        'allocation.dayStartHour',
-        'Working day starts',
-        hours(0, 23),
-        'Used when a new time is suggested.',
-      ),
-      choice('allocation.dayEndHour', 'Working day ends', hours(1, 24)),
       whole('allocation.searchDays', 'Days searched for a free time', 1, 30),
     ],
   },
@@ -134,23 +179,12 @@ const sections = [
         'Other machine or operator, same time',
         moves,
       ),
-      choice(
-        'rescheduling.newTime',
-        'New time for the farmer',
-        moves,
-        'Automatic changes a confirmed appointment without asking.',
-      ),
       whole('rescheduling.horizonHours', 'Hours looked ahead', 1, 336),
     ],
   },
   {
     title: 'Billing',
     fields: [
-      toggle(
-        'billing.autoInvoice',
-        'Bill after the farmer confirms',
-        'Off sends every job to a manager first.',
-      ),
       whole(
         'billing.tolerancePercent',
         'Allowed difference from the booking (%)',
@@ -158,7 +192,6 @@ const sections = [
         200,
         'A larger difference waits for a manager.',
       ),
-      whole('billing.dueDays', 'Days to pay', 0, 180),
     ],
   },
   {
@@ -171,14 +204,6 @@ const sections = [
         5,
         1440,
       ),
-      toggle('reminders.payments', 'Payment reminders'),
-      {
-        path: 'reminders.paymentDays',
-        label: 'Days after the due date',
-        type: 'days',
-        hint: 'Separated by commas. The last one also goes to the office.',
-      },
-      toggle('reminders.tools', 'Overdue tool reminders'),
       toggle(
         'reminders.service',
         'Plan services from engine hours',
@@ -211,16 +236,7 @@ const sections = [
   },
   {
     title: 'Email',
-    fields: [
-      toggle(
-        'email.enabled',
-        'Send emails',
-        'In-app notifications continue either way.',
-      ),
-      whole('email.maxAttempts', 'Attempts per message', 1, 15),
-      { path: 'contact.name', label: 'Name for questions', type: 'text' },
-      { path: 'contact.phone', label: 'Phone for questions', type: 'text' },
-    ],
+    fields: [whole('email.maxAttempts', 'Attempts per message', 1, 15)],
   },
 ];
 const at = (values, path) => path.split('.').reduce((v, k) => v?.[k], values);
@@ -477,6 +493,14 @@ function Rules({ data, reload }) {
     setError('');
     setValues((v) => put(v, path.split('.'), next));
   };
+  const panel = (section) => (
+    <Section
+      key={section.title}
+      section={section}
+      values={values}
+      change={change}
+    />
+  );
   async function save(event) {
     event.preventDefault();
     setBusy(true);
@@ -508,16 +532,15 @@ function Rules({ data, reload }) {
           />
         </ul>
       </Panel>
-      {sections.map((section) => (
-        <Section
-          key={section.title}
-          section={section}
-          values={values}
-          change={change}
-        />
-      ))}
-      <Messages messages={data.messages} values={values} change={change} />
-      <Templates messages={data.messages} values={values} change={change} />
+      {sections.map(panel)}
+      <details className="more-fields" open={Boolean(error) || undefined}>
+        <summary>Advanced rules, messages and wording</summary>
+        <div className="auto-rules">
+          {advanced.map(panel)}
+          <Messages messages={data.messages} values={values} change={change} />
+          <Templates messages={data.messages} values={values} change={change} />
+        </div>
+      </details>
       <div className="auto-save">
         {error ? (
           <p className="form-error" role="alert">
@@ -548,7 +571,11 @@ function Rules({ data, reload }) {
   );
 }
 export function AutomationSettings() {
-  const { data, error, reload } = useApi('/automation/settings');
+  const { data, error, reload } = useApi(
+    '/automation/settings',
+    {},
+    { fresh: true },
+  );
   return (
     <>
       <PageHeader

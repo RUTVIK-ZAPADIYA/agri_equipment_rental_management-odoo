@@ -299,7 +299,7 @@ async function repair(booking, settings, now) {
           event: 'manager.allocation',
           record: booking,
           facts: farmerFacts(booking, parts),
-          path: '/automation?tab=proposals',
+          path: `/bookings?find=${booking.number}`,
         },
       );
     return 'escalated';
@@ -395,7 +395,7 @@ async function repair(booking, settings, now) {
         event: 'manager.reschedule',
         record: booking,
         facts: farmerFacts(booking, parts),
-        path: '/automation?tab=proposals',
+        path: '/dispatch',
       },
     );
   });

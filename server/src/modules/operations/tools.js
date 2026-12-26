@@ -21,7 +21,7 @@ export const toolsCommands = {
         {
           _id: d.booking,
           status: 'Confirmed',
-          rateUnit: 'Day',
+          toolHire: true,
         },
         s,
       );
@@ -108,9 +108,11 @@ export const toolsCommands = {
       );
       const chargesPaise = d.damagePaise + d.latePaise;
       const deductionPaise = Math.min(chargesPaise, deposit.amountPaise);
+      // Started hours count in full. Hires agreed by the day stay by the day.
+      const period = b.rateUnit === 'Day' ? 86400000 : 3600000;
       const quantity = Math.max(
         1,
-        Math.ceil((now - deposit.checkedOutAt) / 86400000),
+        Math.ceil((now - deposit.checkedOutAt) / period),
       );
       const invoice = await issueInvoice(
         b,

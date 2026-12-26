@@ -16,13 +16,12 @@
     "server"
   ],
   "scripts": {
-    "dev:replica": "node server/scripts/dev-replica.js",
     "test:client": "npm run test -w client",
     "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
-    "seed:demo": "node server/src/seed-demo.js",
+    "seed:demo": "npm run seed:demo -w server",
     "setup": "node server/scripts/setup-local.js",
     "email:verify": "node server/scripts/check-email.js",
     "test": "npm run test -w server",

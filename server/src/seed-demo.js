@@ -290,7 +290,6 @@ async function seedRentals(farms, fleet, { manager, operators }) {
     const acres = field.areaAcres;
     const hours = tool ? 24 : [3 + (i % 3), acres, acres / 2][kind];
     const area = kind === 0 ? hours : acres;
-    const quantity = { Hour: hours, Acre: area, Day: 1 }[service.unit];
     const startAt = days(start);
     const endAt = new Date(+startAt + hours * hour);
     const worked = ['Completed', 'Awaiting confirmation'].includes(status);
@@ -323,7 +322,8 @@ async function seedRentals(farms, fleet, { manager, operators }) {
       agreedRatePaise: service.currentRatePaise,
       rateUnit: service.unit,
       rateVersion: service.rateVersion,
-      quantity,
+      quantity: hours,
+      toolHire: tool,
       discountPaise,
       source: ['Phone', 'WhatsApp', 'Walk-in', 'Missed call'][(i >> 1) % 4],
       priority: 1 + (i % 3),
@@ -352,7 +352,7 @@ async function seedRentals(farms, fleet, { manager, operators }) {
       equipment,
       agreedRatePaise: booking.agreedRatePaise,
       unit: service.unit,
-      quantity,
+      quantity: hours,
       discountPaise,
     };
     let chargesPaise = 0;
@@ -412,7 +412,7 @@ async function seedRentals(farms, fleet, { manager, operators }) {
       if (!worked) continue;
       const measurement = await add(M.JobMeasurement, i, {
         job,
-        quantity,
+        quantity: hours,
         unit: service.unit,
         recordedBy: manager,
         recordedAt: endAt,
@@ -435,7 +435,7 @@ async function seedRentals(farms, fleet, { manager, operators }) {
     }
     if (status !== 'Completed') continue;
 
-    const subtotalPaise = Math.round(quantity * booking.agreedRatePaise);
+    const subtotalPaise = Math.round(hours * booking.agreedRatePaise);
     const totalPaise = subtotalPaise - discountPaise + chargesPaise;
     const issuedAt = new Date(+endAt + hour);
     const partly = [9, 14].includes(i);

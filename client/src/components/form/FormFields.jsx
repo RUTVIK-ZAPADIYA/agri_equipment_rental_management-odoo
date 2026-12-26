@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useState } from 'react';
 import { FieldInput } from '../common';
 import { ReferenceSelect } from '../ReferenceSelect';
 import { blank, needs, numeric, visibleFields } from './rules';
@@ -37,7 +37,7 @@ function Control({ field, value, values, onChange, error }) {
     return (
       <textarea
         rows={3}
-        maxLength={500}
+        maxLength={field.max || 500}
         value={value ?? ''}
         onChange={(e) => onChange(e.target.value)}
       />
@@ -58,16 +58,42 @@ function Control({ field, value, values, onChange, error }) {
       value={value ?? ''}
       min={numeric(type) ? (field.min ?? 0) : undefined}
       step={type === 'money' ? '0.01' : numeric(type) ? 'any' : undefined}
-      maxLength={type === 'password' ? 72 : 500}
+      maxLength={type === 'password' ? 72 : field.max || 500}
       placeholder={field.placeholder}
       autoComplete={type === 'password' ? 'new-password' : 'off'}
       onChange={(e) => onChange(e.target.value)}
     />
   );
 }
+/** Rarely needed fields (`more: true`) wait behind one line below the form. */
 export function FormFields({ fields, values, errors = {}, onChange }) {
+  const shown = visibleFields(fields, values);
+  const extra = shown.filter((f) => f.more);
+  const usual = (f) => (f.type === 'checkbox' ? false : (f.default ?? ''));
+  const [filled] = useState(() =>
+    extra.some((f) => !blank(values[f.key]) && values[f.key] !== usual(f)),
+  );
+  const show = (list) => (
+    <Sections {...{ values, errors, onChange }} fields={list} />
+  );
+  return (
+    <>
+      {show(shown.filter((f) => !f.more))}
+      {extra.length > 0 && (
+        <details
+          className="more-fields"
+          open={filled || extra.some((f) => errors[f.key])}
+        >
+          <summary>More details (optional)</summary>
+          {show(extra)}
+        </details>
+      )}
+    </>
+  );
+}
+function Sections({ fields, values, errors, onChange }) {
   const sections = [];
-  for (const field of visibleFields(fields, values)) {
+  for (const field of fields) {
     const title = field.section || '';
     let group = sections.find((s) => s.title === title);
     if (!group) sections.push((group = { title, fields: [] }));

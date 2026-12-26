@@ -9,6 +9,7 @@ import {
   EquipmentCategory,
   Equipment,
   Booking,
+  Job,
   Notification,
 } from '../models/index.js';
 import { id, listSchema } from '../validators/resources.js';
@@ -18,6 +19,9 @@ import { createBooking } from '../modules/bookings/service.js';
 import { changeBooking } from '../modules/bookings/lifecycle.js';
 import { z } from 'zod';
 import { userRouter } from '../modules/users/routes.js';
+import { profileRouter } from '../modules/users/profile.js';
+import { businessRouter, publicBills } from '../modules/billing/routes.js';
+import { attention } from '../modules/portals/attention.js';
 import { portals } from '../modules/portals/routes.js';
 import { siteCatalog } from '../modules/public/service.js';
 import { publicRequests } from '../modules/public/requests.js';
@@ -46,7 +50,9 @@ api.use('/operations', operations);
 api.use('/automation', automation);
 api.use('/auth', authRouter);
 api.use('/portal', portals);
-api.use('/users', userRouter);
+api.use('/users', profileRouter, userRouter);
+api.use('/public/bills', publicBills);
+api.use('/business', businessRouter);
 for (const resource of resources)
   api.use(`/${resource}`, resourceRouter(resource));
 api.get(
@@ -81,11 +87,14 @@ api.get(
       to,
       queue,
       checkout,
+      work,
     } = listSchema
       .extend({
         queue: z.literal('true').optional(),
         // Confirmed tool hires, whether or not a tool was reserved already.
         checkout: z.literal('true').optional(),
+        // Bookings by the state of their field work.
+        work: z.string().max(40).optional(),
         season: z.string().max(100).optional(),
         from: z.iso.datetime().optional(),
         to: z.iso.datetime().optional(),
@@ -100,7 +109,9 @@ api.get(
         $options: 'i',
       };
     if (checkout)
-      Object.assign(filter, { status: 'Confirmed', rateUnit: 'Day' });
+      Object.assign(filter, { status: 'Confirmed', toolHire: true });
+    if (work)
+      filter._id = { $in: await Job.distinct('booking', { status: work }) };
     if (queue) {
       filter.status = 'Confirmed';
       filter.allocated = { $ne: true };
@@ -115,22 +126,42 @@ api.get(
     if (to) filter.startAt = { $lt: new Date(to) };
     const [items, total] = await Promise.all([
       Booking.find(filter)
-        .populate('farmer', 'name')
+        .populate({
+          path: 'farmer',
+          select: 'name village',
+          populate: { path: 'village', select: 'name' },
+        })
         .populate('service', 'name')
         .populate('field', 'identifier location')
         .sort(
           queue
             ? { priority: 1, startAt: 1, _id: 1 }
-            : { startAt: 1, priority: 1, _id: 1 },
+            : // Work still to come is read forwards; the whole history, newest first.
+              {
+                startAt: status || work || from || to ? 1 : -1,
+                priority: 1,
+                _id: 1,
+              },
         )
         .skip((page - 1) * limit)
         .limit(limit),
       Booking.countDocuments(filter),
     ]);
+    // The field work of a booking is shown with it, so its state comes along.
+    const jobs = new Map(
+      (
+        await Job.find({
+          booking: { $in: items.map((b) => b._id) },
+          status: { $ne: 'Cancelled' },
+        })
+          .select('booking status')
+          .lean()
+      ).map((j) => [String(j.booking), j.status]),
+    );
     res.json({
       success: true,
       data: {
-        items,
+        items: items.map((b) => ({ ...b.toJSON(), work: jobs.get(b.id) })),
         pagination: {
           page,
           limit,
@@ -155,6 +186,11 @@ api.post(
   authorize('bookings:read'),
   async (req, res) =>
     res.json({ success: true, data: await changeBooking(req) }),
+);
+api.get('/attention', authenticate, async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .json({ success: true, data: await attention(req) }),
 );
 api.get('/notifications', authenticate, async (req, res) =>
   res.json({

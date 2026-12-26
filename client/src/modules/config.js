@@ -19,7 +19,7 @@ export const modules = {
       col('phone', 'Contact'),
       col('village.name', 'Village'),
       col('village.district', 'District'),
-      col('groupName', 'Group'),
+      col('groupName', 'Group', null, { optional: true }),
       col('email', 'Email', null, { optional: true }),
       col('createdAt', 'Registered', 'date'),
     ],
@@ -56,7 +56,7 @@ export const modules = {
       },
       {
         key: 'alternatePhone',
-        section: 'Farmer',
+        more: true,
         label: 'Alternate phone',
         type: 'tel',
       },
@@ -78,20 +78,20 @@ export const modules = {
       },
       {
         key: 'village',
-        section: 'Location and group',
+        section: 'Farmer',
         label: 'Village',
         required: true,
         reference: 'villages',
       },
       {
         key: 'groupName',
-        section: 'Location and group',
+        more: true,
         label: 'Farmer group',
       },
-      { key: 'address', section: 'Location and group', label: 'Address' },
+      { key: 'address', more: true, label: 'Address' },
       {
         key: 'notes',
-        section: 'Location and group',
+        more: true,
         label: 'Notes',
         type: 'textarea',
       },
@@ -145,14 +145,14 @@ export const modules = {
       { key: 'state', section: 'Village', label: 'State', required: true },
       {
         key: 'distanceKm',
-        section: 'Service details',
+        section: 'Village',
         label: 'Distance from base (km)',
         type: 'number',
         default: 0,
       },
       {
         key: 'acresPerBigha',
-        section: 'Service details',
+        more: true,
         label: 'Local acres per bigha',
         type: 'number',
         nullable: true,
@@ -160,7 +160,7 @@ export const modules = {
       },
       {
         key: 'latitude',
-        section: 'Service details',
+        more: true,
         min: -90,
         label: 'Latitude',
         type: 'number',
@@ -169,7 +169,7 @@ export const modules = {
       },
       {
         key: 'longitude',
-        section: 'Service details',
+        more: true,
         min: -180,
         label: 'Longitude',
         type: 'number',
@@ -178,7 +178,7 @@ export const modules = {
       },
       {
         key: 'notes',
-        section: 'Service details',
+        more: true,
         label: 'Notes',
         type: 'textarea',
       },
@@ -195,7 +195,7 @@ export const modules = {
       col('village.name', 'Village'),
       col('areaAcres', 'Area', 'acres'),
       col('crop', 'Crop'),
-      col('soilType', 'Soil type'),
+      col('soilType', 'Soil type', null, { optional: true }),
       col('location', 'Location', null, { optional: true }),
     ],
     filters: [
@@ -262,11 +262,11 @@ export const modules = {
         section: 'Area and land',
         label: 'Location / landmark',
       },
-      { key: 'crop', section: 'Area and land', label: 'Crop' },
-      { key: 'soilType', section: 'Area and land', label: 'Soil type' },
+      { key: 'crop', more: true, label: 'Crop' },
+      { key: 'soilType', more: true, label: 'Soil type' },
       {
         key: 'notes',
-        section: 'Area and land',
+        more: true,
         label: 'Notes',
         type: 'textarea',
       },
@@ -333,20 +333,20 @@ export const modules = {
       },
       {
         key: 'registrationNumber',
-        section: 'Machine',
+        more: true,
         label: 'Registration number',
         nullable: true,
       },
       {
         key: 'purchaseDate',
-        section: 'Purchase and notes',
+        more: true,
         label: 'Purchase date',
         type: 'date',
         nullable: true,
       },
       {
         key: 'purchaseCostPaise',
-        section: 'Purchase and notes',
+        more: true,
         label: 'Purchase cost (₹)',
         type: 'money',
         nullable: true,
@@ -362,7 +362,7 @@ export const modules = {
       },
       {
         key: 'currentLocation',
-        section: 'Operation',
+        more: true,
         label: 'Current location',
       },
       {
@@ -383,7 +383,7 @@ export const modules = {
       },
       {
         key: 'notes',
-        section: 'Purchase and notes',
+        more: true,
         label: 'Notes',
         type: 'textarea',
       },
@@ -399,9 +399,11 @@ export const modules = {
       col('categories', 'Equipment', null, {
         value: (r) => (r.categories || []).map((c) => c.name).join(', '),
       }),
-      col('unit', 'Billing unit', 'badge'),
-      col('currentRatePaise', 'Standard rate', 'money'),
-      col('rateVersion', 'Rate version', 'number'),
+      col('currentRatePaise', 'Rate per hour', 'money'),
+      col('withOperator', 'Operator', null, {
+        value: (r) => (r.withOperator === false ? 'Not included' : 'Included'),
+      }),
+      col('rateVersion', 'Rate version', 'number', { optional: true }),
       col('active', 'Status', 'active'),
     ],
     filters: [
@@ -415,12 +417,6 @@ export const modules = {
         ],
         toParams: (active) => ({ active }),
       },
-      {
-        key: 'unit',
-        label: 'Billing unit',
-        options: ['Hour', 'Acre', 'Day'],
-        value: (r) => r.unit,
-      },
     ],
     fields: [
       {
@@ -431,7 +427,7 @@ export const modules = {
       },
       {
         key: 'description',
-        section: 'Service',
+        more: true,
         label: 'Description',
         type: 'textarea',
       },
@@ -441,79 +437,12 @@ export const modules = {
         label: 'Equipment categories',
         reference: 'equipment-categories',
         type: 'multiselect',
-        hint: 'Needed for automatic allocation.',
-      },
-      {
-        key: 'equipmentMode',
-        section: 'Service',
-        label: 'Equipment for one job',
-        type: 'select',
-        required: true,
-        when: (v) => v.categories?.length > 1,
-        options: [
-          ['one', 'Any one of these categories'],
-          ['pair', 'A main machine and an implement'],
-        ],
-        read: (r) =>
-          r?.implementCategories
-            ? r.implementCategories.length
-              ? 'pair'
-              : 'one'
-            : '',
-        write: (mode, values) =>
-          mode === 'one' || !(values.categories?.length > 1)
-            ? { implementCategories: [] }
-            : {},
-      },
-      {
-        key: 'implementCategories',
-        section: 'Service',
-        label: 'Which of them are implements',
-        reference: 'equipment-categories',
-        type: 'multiselect',
-        required: true,
-        when: (v) => v.categories?.length > 1 && v.equipmentMode === 'pair',
-        write: (list, values) =>
-          values.categories?.length > 1 && values.equipmentMode === 'pair'
-            ? { implementCategories: list }
-            : {},
-      },
-      {
-        key: 'withOperator',
-        section: 'Service',
-        label: 'Operator',
-        type: 'select',
-        required: true,
-        options: [
-          ['yes', 'Comes with an operator'],
-          ['no', 'The farmer uses it alone'],
-        ],
-        read: (r) => ((r?.withOperator ?? r?.unit !== 'Day') ? 'yes' : 'no'),
-        write: (v) => ({ withOperator: v === 'yes' }),
-      },
-      {
-        key: 'unit',
-        section: 'Pricing',
-        label: 'Billing unit',
-        type: 'select',
-        options: ['Hour', 'Acre', 'Day'],
-        required: true,
-        default: 'Hour',
-      },
-      {
-        key: 'acresPerHour',
-        section: 'Pricing',
-        label: 'Acres per hour',
-        type: 'number',
-        min: 0.01,
-        nullable: true,
-        when: (v) => v.unit === 'Acre',
-        hint: 'Optional. Used to check that the booked time is long enough.',
+        hint: 'A tractor listed with other equipment is sent together with it. Otherwise any one of these is used.',
       },
       {
         key: 'currentRatePaise',
         section: 'Pricing',
-        label: 'Standard rate (₹)',
+        label: 'Rate per hour (₹)',
         type: 'money',
         required: true,
       },
@@ -521,12 +450,20 @@ export const modules = {
         key: 'rateReason',
         section: 'Pricing',
         label: 'Reason for rate change',
-        hint: 'Required when changing a saved rate or billing unit.',
+        hint: 'Kept in the rate history.',
+      },
+      {
+        key: 'withOperator',
+        section: 'Pricing',
+        label: 'Comes with an operator',
+        type: 'checkbox',
+        default: true,
+        hint: 'Turn off for small tools that farmers collect against a deposit.',
       },
       {
         key: 'active',
         section: 'Pricing',
-        label: 'Service active',
+        label: 'Offer this service',
         type: 'checkbox',
         default: true,
       },
@@ -585,7 +522,7 @@ export const modules = {
         key: 'phone',
         label: 'Phone',
         type: 'tel',
-        hint: 'Needed to create an employee record.',
+        hint: 'Used to find an existing employee record.',
       },
       {
         key: 'password',

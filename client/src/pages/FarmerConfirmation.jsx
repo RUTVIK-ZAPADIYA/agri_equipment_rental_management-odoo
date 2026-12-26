@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { Button } from '../components/ui/button';
 import { FieldInput, Loading } from '../components/common';
-import { errorMessage } from '../utils/format';
+import { acres, errorMessage, plural } from '../utils/format';
 export function FarmerConfirmation() {
   const [data, setData] = useState(null),
     [error, setError] = useState(''),
@@ -46,13 +46,14 @@ export function FarmerConfirmation() {
               <form onSubmit={submit}>
                 <h2>{data.booking}</h2>
                 <p>
-                  Engine readings {data.startReading} – {data.endReading}. Area
-                  covered {data.areaAcres} acres.
+                  Engine readings {data.startReading} – {data.endReading}.
+                  {data.areaAcres > 0 &&
+                    ` Area covered ${acres(data.areaAcres)}.`}
                 </p>
                 <p>
                   Measured work{' '}
                   <strong>
-                    {data.quantity} {data.unit}
+                    {plural(data.quantity, data.unit.toLowerCase())}
                   </strong>
                 </p>
                 <FieldInput label="Farmer or representative name">

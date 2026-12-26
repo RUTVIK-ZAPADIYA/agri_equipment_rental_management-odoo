@@ -1,5 +1,5 @@
 import { col } from '../components/table/columns';
-import { command, ref } from './operations';
+import { command } from './operations';
 const statuses = (options) => ({
   key: 'status',
   label: 'Statuses',
@@ -7,46 +7,6 @@ const statuses = (options) => ({
   options,
   toParams: (status) => ({ status }),
 });
-export const queueStates = {
-  Queued: 'In line',
-  Waiting: 'Waiting for resources',
-  Attention: 'Needs a decision',
-  Allocated: 'Allocated automatically',
-  Manual: 'Handled by the office',
-};
-export const absenceForm = command(
-  'absence',
-  'Record operator absence',
-  [
-    ref('employee', 'Operator', 'operations/employees'),
-    ['startAt', 'From', 'datetime-local'],
-    ['endAt', 'Until', 'datetime-local'],
-    ['reason', 'Reason'],
-  ],
-  {
-    description:
-      'The operator gets no new duties for this time. Planned duties are given to someone else or proposed for a new time.',
-    success: 'Absence recorded. Affected duties are being checked.',
-  },
-);
-export const rainForm = command(
-  'rain',
-  'Stop field work for rain',
-  [
-    [
-      ...ref('village', 'Village', 'villages', true),
-      { hint: 'Leave empty for the whole service area.' },
-    ],
-    ['startAt', 'From', 'datetime-local'],
-    ['endAt', 'Until', 'datetime-local'],
-    ['reason', 'What is expected'],
-  ],
-  {
-    description:
-      'No field work is allocated in this time. Affected bookings get a proposed new time.',
-    success: 'Rain recorded. Affected bookings are being checked.',
-  },
-);
 const retry = (kind, row, title, description) => ({
   title,
   description,

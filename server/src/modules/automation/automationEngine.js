@@ -12,15 +12,15 @@ const failed = (kind, text) => (row) =>
     text(row) + (row.error ? ' ' + row.error : ''),
     {
       event: 'automation.failed',
-      path: '/automation',
       key: `failure:${kind}:${row.type || row.event}:${Math.floor(Date.now() / day)}`,
     },
   );
 export const runEvents = () =>
   dispatch({
     onFailed: failed(
-      'Automation step failed',
-      (e) => `${e.type} · ${e.entity?.label || ''} needs a manual retry.`,
+      'Background step failed',
+      (e) =>
+        `${e.type} · ${e.entity?.label || ''} could not be completed. The next pass tries again.`,
     ),
   });
 export const runDeliveries = () =>

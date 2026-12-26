@@ -40,6 +40,9 @@ const hindi = {
   'Pay by': 'भुगतान की तारीख',
 };
 const buttons = {
+  'invoice.issued': ['View and pay your bill', 'बिल देखें और भुगतान करें'],
+  'payment.reminder': ['View and pay your bill', 'बिल देखें और भुगतान करें'],
+  'payment.received': ['View your bill', 'अपना बिल देखें'],
   'job.confirm': ['Check and confirm', 'देखें और पुष्टि करें'],
   'request.link': ['Choose field and confirm', 'खेत चुनें और पुष्टि करें'],
 };

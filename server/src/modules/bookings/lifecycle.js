@@ -5,6 +5,7 @@ import { id } from '../../validators/resources.js';
 import { assert } from '../../utils/errors.js';
 import { audit } from '../../services/audit.js';
 import { indiaTime, notify } from '../../services/notify.js';
+import { withdraw } from '../operations/reservations.js';
 import { emit } from '../automation/eventDispatcher.js';
 import { bookingValues, farmerFacts, related } from '../automation/describe.js';
 import { emailFarmer } from '../automation/notificationEngine.js';
@@ -48,9 +49,16 @@ export async function changeBooking(req) {
     const b = await Booking.findById(bookingId).session(session);
     assert(b, 404, 'Booking not found.');
     assert(
-      ['Pending', 'Confirmed'].includes(b.status) && !b.allocated,
+      ['Pending', 'Confirmed'].includes(b.status),
       409,
-      'Release any allocation and use an open booking.',
+      b.status === 'In Progress'
+        ? 'Work has started, so this booking can no longer be changed.'
+        : 'This booking is already closed.',
+    );
+    assert(
+      !b.allocated || data.action === 'cancel',
+      409,
+      'Release the machine and operator first, or use “Move to a new time”.',
     );
     const before = { status: b.status, startAt: b.startAt, endAt: b.endAt };
     const event = {
@@ -72,6 +80,8 @@ export async function changeBooking(req) {
       if (b.queue?.state) b.set('queue.state', 'Manual');
     }
     if (data.action === 'cancel') {
+      // The machine and operator become free in the same step.
+      if (b.allocated) await withdraw(b, session, data.reason);
       b.status = 'Cancelled';
       b.set('queue.state', undefined);
     }

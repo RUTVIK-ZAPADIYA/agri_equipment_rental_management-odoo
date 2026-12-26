@@ -11,7 +11,6 @@ import {
   UserX,
 } from 'lucide-react';
 import { ActionForm } from '../components/ActionForm';
-import { BookingSheet } from '../components/BookingSheet';
 import {
   Badge,
   Details,
@@ -26,12 +25,12 @@ import { Button } from '../components/ui/button';
 import { Sheet } from '../components/ui/sheet';
 import { Tabs } from '../components/ui/tabs';
 import { useApi } from '../hooks/useApi';
+import { useBookingSheet } from '../hooks/useBookingSheet';
 import { useLive } from '../hooks/useLive';
-import { absenceForm, automationTabs, rainForm } from '../modules/automation';
-import { api } from '../services/api';
+import { automationTabs } from '../modules/automation';
+import { absenceForm, rainForm } from '../modules/operations';
 import { useAuth } from '../store/auth';
-import { useToasts } from '../store/toasts';
-import { ago, datetime, errorMessage } from '../utils/format';
+import { ago, datetime } from '../utils/format';
 import { Figures } from './portalParts';
 const figures = [
   ['waiting', 'Waiting in the queue', '/automation?tab=queue', Inbox],
@@ -81,29 +80,6 @@ const waitingColumns = [
   ...queueColumns.slice(1),
   col('queue.suggestedStart', 'Next free time', 'datetime'),
 ];
-/** Queue rows are short; the sheet and its actions need the whole booking. */
-export function useBookingSheet(onSaved) {
-  const [booking, setBooking] = useState(null);
-  const toast = useToasts((s) => s.add);
-  const open = async ({ number }) => {
-    try {
-      const { data } = await api.get('/bookings', {
-        params: { search: number, limit: 1 },
-      });
-      if (data.data.items[0]) setBooking(data.data.items[0]);
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    }
-  };
-  const sheet = booking && (
-    <BookingSheet
-      booking={booking}
-      onClose={() => setBooking(null)}
-      onSaved={onSaved}
-    />
-  );
-  return [open, sheet];
-}
 function Queue({ revision, onChange }) {
   const { data, error, reload } = useApi('/automation/queue', undefined, {
     revision,
@@ -254,19 +230,24 @@ export function Automation() {
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) refresh();
-    }, 30000);
+    }, 60000);
     return () => clearInterval(timer);
   }, []);
+  const state = overview.data;
+  // Internal steps matter only when one of them failed.
+  const shown = (key) =>
+    key !== 'events' || state?.failedEvents > 0 || params.get('tab') === key;
   const tabs = {
     queue: { label: 'Queue' },
     ...Object.fromEntries(
-      Object.entries(automationTabs).filter(([, t]) => can(t.permission)),
+      Object.entries(automationTabs).filter(
+        ([key, t]) => can(t.permission) && shown(key),
+      ),
     ),
   };
   const id = tabs[params.get('tab')] ? params.get('tab') : 'queue';
   const tab = tabs[id];
   const status = params.get('status');
-  const state = overview.data;
   return (
     <>
       <PageHeader

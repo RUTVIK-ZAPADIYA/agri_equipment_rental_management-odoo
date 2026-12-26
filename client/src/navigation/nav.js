@@ -1,7 +1,6 @@
 import {
   Banknote,
   Bell,
-  Bot,
   Boxes,
   Briefcase,
   CalendarDays,
@@ -24,7 +23,6 @@ import {
   Shield,
   ShieldCheck,
   SlidersHorizontal,
-  Sprout,
   Tags,
   Tractor,
   Users,
@@ -32,144 +30,34 @@ import {
   Wrench,
 } from 'lucide-react';
 const item = (to, label, icon, permission) => ({ to, label, icon, permission });
-// Views of one module share its route and differ only by query, so no page is duplicated.
+// One entry per page; views of a page are tabs or filters on it.
+const dispatchLabel = 'Dispatch & operators';
 export const groups = [
   {
     id: 'workspace',
     label: 'Workspace',
     icon: LayoutDashboard,
     items: [
-      item('/', 'Overview', LayoutDashboard, 'dashboard:read'),
-      item('/operations', 'Operations dashboard', Gauge),
+      item('/', 'Dashboard', LayoutDashboard, 'dashboard:read'),
       item('/tasks', 'Tasks & inquiries', ListTodo, 'tasks:work'),
-    ],
-  },
-  {
-    id: 'master',
-    label: 'Master data',
-    icon: Users,
-    items: [
-      item('/farmers', 'Farmers', Users, 'farmers:read'),
-      item('/villages', 'Villages', MapPin, 'villages:read'),
-      item('/fields', 'Fields', Sprout, 'fields:read'),
-      item('/equipment', 'Equipment', Tractor, 'equipment:read'),
-      item('/rental-services', 'Rental services', Tags, 'rental-services:read'),
     ],
   },
   {
     id: 'operations',
-    label: 'Operations',
-    icon: CalendarDays,
-    items: [
-      item(
-        '/bookings?view=requests',
-        'Rental requests',
-        Inbox,
-        'bookings:read',
-      ),
-      item('/bookings', 'Bookings', CalendarDays, 'bookings:read'),
-      item('/automation', 'Automation', Bot, 'bookings:read'),
-      item('/dispatch', 'Dispatch & scheduling', Route, 'dispatch:write'),
-      item('/jobs', 'Field jobs', ClipboardList, 'jobs:work'),
-      item(
-        '/dispatch?tab=employees',
-        'Operator management',
-        HardHat,
-        'dispatch:write',
-      ),
-    ],
-  },
-  {
-    id: 'financials',
-    label: 'Financials',
-    icon: Wallet,
-    items: [
-      item('/billing', 'Billing & invoices', Receipt, 'billing:write'),
-      item(
-        '/billing?tab=payments',
-        'Payments & collections',
-        HandCoins,
-        'billing:write',
-      ),
-      item('/accounts', 'Accounts & payroll', Wallet, 'accounts:write'),
-      item('/accounts?tab=expenses', 'Expenses', Banknote, 'accounts:write'),
-    ],
-  },
-  {
-    id: 'assets',
-    label: 'Asset management',
-    icon: Wrench,
-    items: [
-      item('/maintenance', 'Maintenance', Wrench, 'maintenance:work'),
-      item('/inventory?tab=fuelLog', 'Fuel management', Fuel, 'stock:write'),
-      item('/inventory', 'Inventory', Boxes, 'stock:write'),
-      item('/tools', 'Tools & deposits', Briefcase, 'billing:write'),
-    ],
-  },
-  {
-    id: 'analytics',
-    label: 'Analytics',
-    icon: ChartColumn,
-    items: [
-      item('/reports', 'Reports', ChartColumn, 'reports:read'),
-      item('/analytics', 'Business analytics', ChartPie, 'accounts:write'),
-    ],
-  },
-  {
-    id: 'administration',
-    label: 'Administration',
-    icon: Settings,
-    items: [
-      item('/users', 'Team members', Shield, 'users:read'),
-      item('/roles', 'Roles & permissions', ShieldCheck, 'users:read'),
-      item(
-        '/automation/settings',
-        'Automation rules',
-        SlidersHorizontal,
-        'automation:manage',
-      ),
-      item('/audit', 'Audit trail', FileClock, 'audit:read'),
-      item('/notifications', 'Notifications', Bell),
-      item('/settings', 'Settings', Settings),
-    ],
-  },
-];
-const manager = [
-  {
-    id: 'overview',
-    label: 'Overview',
-    icon: LayoutDashboard,
-    items: [
-      item('/dashboard', 'Dashboard', LayoutDashboard),
-      item('/tasks', 'Tasks & inquiries', ListTodo, 'tasks:work'),
-    ],
-  },
-  {
-    id: 'rentals',
     label: 'Rentals',
     icon: CalendarDays,
     items: [
-      item(
-        '/bookings?view=requests',
-        'Rental requests',
-        Inbox,
-        'bookings:read',
-      ),
       item('/bookings', 'Bookings', CalendarDays, 'bookings:read'),
-      item('/automation', 'Automation', Bot, 'bookings:read'),
-      item('/dispatch', 'Dispatch & scheduling', Route, 'dispatch:write'),
-      item('/dispatch?tab=employees', 'Operators', HardHat, 'dispatch:write'),
-      item('/jobs', 'Job monitoring', ClipboardList, 'jobs:work'),
+      item('/dispatch', dispatchLabel, Route, 'dispatch:write'),
     ],
   },
   {
     id: 'customers',
-    label: 'Customers and land',
+    label: 'Customers',
     icon: Users,
     items: [
       item('/farmers', 'Farmers', Users, 'farmers:read'),
       item('/villages', 'Villages', MapPin, 'villages:read'),
-      item('/fields', 'Fields', Sprout, 'fields:read'),
     ],
   },
   {
@@ -178,31 +66,42 @@ const manager = [
     icon: Tractor,
     items: [
       item('/equipment', 'Equipment', Tractor, 'equipment:read'),
-      item('/maintenance', 'Maintenance', Wrench, 'maintenance:work'),
-      item('/inventory', 'Fuel & inventory', Boxes, 'stock:write'),
       item('/rental-services', 'Rental services', Tags, 'rental-services:read'),
+      item('/maintenance', 'Maintenance', Wrench, 'maintenance:work'),
+      item('/inventory', 'Inventory & fuel', Boxes, 'stock:write'),
+      item('/tools', 'Tools & deposits', Briefcase, 'billing:write'),
     ],
   },
   {
-    id: 'collections',
-    label: 'Collections and reports',
-    icon: Receipt,
+    id: 'financials',
+    label: 'Money',
+    icon: Wallet,
     items: [
       item('/billing', 'Billing & payments', Receipt, 'billing:write'),
-      item('/tools', 'Tools & deposits', Briefcase, 'billing:write'),
-      item('/reports', 'Operational reports', ChartColumn, 'reports:read'),
+      item('/accounts', 'Accounts & expenses', Wallet, 'accounts:write'),
+      item('/reports', 'Reports', ChartColumn, 'reports:read'),
     ],
   },
   {
-    id: 'team',
-    label: 'Team',
-    icon: Shield,
+    id: 'administration',
+    label: 'Administration',
+    icon: Settings,
     items: [
       item('/users', 'Team members', Shield, 'users:read'),
-      item('/notifications', 'Notifications', Bell),
+      item('/audit', 'Audit trail', FileClock, 'audit:read'),
       item('/settings', 'Settings', Settings),
     ],
   },
+];
+const manager = [
+  {
+    ...groups[0],
+    items: [
+      item('/dashboard', 'Dashboard', LayoutDashboard),
+      groups[0].items[1],
+    ],
+  },
+  ...groups.slice(1),
 ];
 // Short lists for people who work through one queue at a time.
 const flat = (label, items) => [
@@ -211,11 +110,8 @@ const flat = (label, items) => [
 const staff = flat('Workspace', [
   item('/dashboard', 'My day', LayoutDashboard),
   item('/tasks', 'Tasks', ListTodo, 'tasks:work'),
-  item('/bookings?view=requests', 'Requests', Inbox, 'bookings:read'),
-  item('/automation', 'Waiting queue', Bot, 'bookings:read'),
   item('/bookings', 'Bookings', CalendarDays, 'bookings:read'),
   item('/farmers', 'Farmers', Users, 'farmers:read'),
-  item('/fields', 'Fields', Sprout, 'fields:read'),
   item('/billing?status=open', 'Collect payment', HandCoins, 'billing:write'),
 ]);
 const mechanic = flat('Workshop', [
@@ -304,7 +200,7 @@ export const quickActions = [
     permission: 'tasks:work',
   },
   {
-    label: 'Allocate a field job',
+    label: 'Allocate a machine',
     to: '/dispatch',
     icon: ClipboardList,
     permission: 'dispatch:write',

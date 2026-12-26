@@ -5,7 +5,7 @@ import { initialStats, photo } from '../catalog';
 const points = [
   ['Reliable agricultural machinery', 'serviced by date and engine hours'],
   ['Experienced operators', 'assigned with the machine for fieldwork'],
-  ['Transparent pricing', 'by the hour, acre or day, agreed up front'],
+  ['Transparent pricing', 'by the hour, agreed up front'],
   ['Convenient booking', 'around your crop calendar and the weather'],
   ['Multiple agricultural services', 'from the first pass to the harvest'],
   ['Operational support', 'from scheduling through to the final bill'],

@@ -5,9 +5,23 @@ import { useApi } from '../hooks/useApi';
 import { useAuth } from '../store/auth';
 import { useToasts } from '../store/toasts';
 import { api } from '../services/api';
-import { money } from '../utils/format';
+import { money, plural } from '../utils/format';
 const later = (value) =>
   new Date(value) > new Date() ? '' : 'Choose a time in the future.';
+const pad = (n) => String(n).padStart(2, '0');
+/** When the work should be finished, in the format of the date input. */
+export function suggestEnd(service, { startAt, quantity }) {
+  const amount = Number(quantity);
+  const start = new Date(startAt).getTime();
+  if (!service || !(amount > 0) || Number.isNaN(start)) return '';
+  // Whole quarters of an hour, never shorter than the work.
+  const quarter = 900000;
+  const end = new Date(
+    start + Math.ceil((amount * 3600000) / quarter) * quarter,
+  );
+  if (Number.isNaN(end.getTime()) || end.getFullYear() > 9999) return '';
+  return `${end.getFullYear()}-${pad(end.getMonth() + 1)}-${pad(end.getDate())}T${pad(end.getHours())}:${pad(end.getMinutes())}`;
+}
 /** New bookings start as rental requests (Pending). Pass a service to preselect it. */
 export function BookingForm({ service, farmer, onClose, onSaved }) {
   const { data, error, reload } = useApi(service ? null : '/rental-services', {
@@ -35,7 +49,7 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
       section: 'Service and customer',
       options: services.map((s) => [
         s._id,
-        `${s.name} · ${money(s.currentRatePaise)} / ${s.unit.toLowerCase()}`,
+        `${s.name} · ${money(s.currentRatePaise)} / hour`,
       ]),
     },
     {
@@ -66,6 +80,15 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
       section: 'Service and customer',
     },
     {
+      key: 'quantity',
+      label: 'Estimated hours',
+      type: 'number',
+      required: true,
+      section: 'Schedule',
+      hint: 'The invoice uses the measured hours.',
+      check: (v) => (Number(v) > 0 ? '' : 'Enter more than zero.'),
+    },
+    {
       key: 'startAt',
       label: 'Start',
       type: 'datetime-local',
@@ -79,17 +102,9 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
       type: 'datetime-local',
       required: true,
       section: 'Schedule',
+      hint: 'Filled in from the hours. Change it if the work needs longer.',
       check: (v, all) =>
         all.startAt && v <= all.startAt ? 'End must be after the start.' : '',
-    },
-    {
-      key: 'quantity',
-      label: 'Estimated quantity',
-      type: 'number',
-      required: true,
-      section: 'Schedule',
-      hint: 'In the billing unit of the service. The invoice uses the measured quantity.',
-      check: (v) => (Number(v) > 0 ? '' : 'Enter more than zero.'),
     },
     {
       key: 'priority',
@@ -101,19 +116,20 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
         ['2', 'Normal'],
         ['3', 'Low'],
       ],
-      section: 'Schedule',
+      default: '2',
+      more: true,
     },
     {
       key: 'season',
       label: 'Season',
-      section: 'Schedule',
+      more: true,
       placeholder: 'For example Rabi 2026',
     },
     {
       key: 'groupReference',
       label: 'Group reference',
       required: negotiated,
-      section: 'Pricing and group',
+      more: true,
       hint: 'Use the same reference for farmers booking together.',
     },
     ...(canPrice
@@ -122,7 +138,7 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
             key: 'negotiatedRate',
             label: 'Negotiated group rate (₹)',
             type: 'money',
-            section: 'Pricing and group',
+            more: true,
             placeholder: 'Standard rate',
           },
           {
@@ -131,13 +147,13 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
             required: true,
             minLength: 3,
             when: negotiated,
-            section: 'Pricing and group',
+            more: true,
           },
           {
             key: 'discount',
             label: 'Agreed discount (₹)',
             type: 'money',
-            section: 'Pricing and group',
+            more: true,
           },
         ]
       : []),
@@ -167,13 +183,13 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
         : {}),
     };
     await api.post('/bookings', payload);
-    toast('Request registered in order of arrival. The rate is saved with it.');
+    toast('Booking saved with today’s rate.');
     onSaved?.();
   }
   return (
     <FormSheet
       title={service ? `Book ${service.name}` : 'New booking'}
-      description="With automation on, it is confirmed as soon as a machine and an operator are reserved."
+      description="The booking is confirmed once a machine is reserved for it."
       fields={fields}
       initial={{
         service: service?._id || '',
@@ -189,10 +205,16 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
         negotiatedRate: '',
         pricingReason: '',
         discount: '',
+        suggestedEnd: '',
       }}
-      onChange={(next, key) =>
-        key === 'farmer' ? { ...next, field: '' } : next
-      }
+      onChange={(next, key) => {
+        if (key === 'farmer') return { ...next, field: '' };
+        if (!['service', 'startAt', 'quantity'].includes(key)) return next;
+        // An end the person typed is theirs; only our own suggestion moves.
+        if (next.endAt && next.endAt !== next.suggestedEnd) return next;
+        const end = suggestEnd(chosen(next), next);
+        return end ? { ...next, endAt: end, suggestedEnd: end } : next;
+      }}
       submitLabel="Create booking"
       onSubmit={save}
       onClose={onClose}
@@ -211,8 +233,8 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
         return (
           <p className="booking-total">
             <span>
-              Estimate · {values.quantity || 0} {item.unit.toLowerCase()}
-              {Number(values.quantity) === 1 ? '' : 's'} at {money(rate)}
+              Estimate · {plural(Number(values.quantity) || 0, 'hour')} at{' '}
+              {money(rate)}
               {discount > 0 && `, less ${money(discount)}`}
             </span>
             <strong>{money(total - discount)}</strong>

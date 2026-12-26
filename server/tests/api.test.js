@@ -715,7 +715,7 @@ describe('CRUD deactivation and schema integrity', () => {
         'rental-services': {
           name: 'Temporary service',
           currentRatePaise: 30000,
-          unit: 'Day',
+          unit: 'Hour',
         },
         users: {
           name: 'Temporary user',
@@ -738,6 +738,9 @@ describe('CRUD deactivation and schema integrity', () => {
   test('all requested domain collections have timestamped schemas', () => {
     expect(Object.keys(M).sort()).toEqual(
       [
+        'Business',
+        'PaymentOrder',
+        'UserPhoto',
         'User',
         'Employee',
         'Farmer',
@@ -1142,7 +1145,7 @@ describe('Every Phase 1 CRUD resource after OTP authentication', () => {
       'rental-services': {
         name,
         currentRatePaise: 30000,
-        unit: 'Day',
+        unit: 'Hour',
         active: false,
       },
       users: {

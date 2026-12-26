@@ -23,29 +23,39 @@ import { Tabs } from '../components/ui/tabs';
 import { Button } from '../components/ui/button';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
+import { FarmerFields } from '../components/FarmerFields';
 const sum = (rows, key) =>
   (rows || []).reduce((total, r) => total + (r[key] || 0), 0);
 const link = (path, key) => ({
   render: (r) => <Link to={`/${path}/${r._id}`}>{r[key]}</Link>,
 });
+const booking = (b) => (
+  <Link to={`/bookings?find=${b.number}&open=${b._id}`}>{b.number}</Link>
+);
+const rate = (paise, unit) => `${money(paise)} / ${unit.toLowerCase()}`;
 const tables = {
   bookings: [
-    col('number', 'Booking', null, {
-      render: (r) => (
-        <Link to={`/bookings?find=${r.number}&open=${r._id}`}>{r.number}</Link>
-      ),
-    }),
+    col('number', 'Booking', null, { render: booking }),
     col('service.name', 'Service'),
     col('startAt', 'Start', 'datetime'),
     col('agreedRatePaise', 'Agreed rate', null, {
       align: 'right',
-      render: (r) => `${money(r.agreedRatePaise)} / ${r.rateUnit}`,
+      render: (r) => rate(r.agreedRatePaise, r.rateUnit),
     }),
     col('status', 'Status', 'badge'),
   ],
   fields: [
-    col('identifier', 'Field', null, link('fields', 'identifier')),
-    col('village.name', 'Village'),
+    col('identifier', 'Field'),
+    col('farmer.name', 'Farmer', null, {
+      render: (f) =>
+        f.farmer?._id ? (
+          <Link to={`/farmers/${f.farmer._id}?tab=fields`}>
+            {f.farmer.name}
+          </Link>
+        ) : (
+          '—'
+        ),
+    }),
     col('crop', 'Crop'),
     col('areaAcres', 'Area', 'acres'),
   ],
@@ -68,11 +78,12 @@ const tables = {
     col('status', 'Status', 'badge'),
   ],
   jobs: [
-    col('booking.number', 'Booking'),
+    col('booking.number', 'Booking', null, {
+      render: (j) => (j.booking ? booking(j.booking) : '—'),
+    }),
     col('startedAt', 'Started', 'datetime'),
     col('completedAt', 'Completed', 'datetime'),
     col('workingHours', 'Hours', 'hours'),
-    col('areaAcres', 'Area', 'acres'),
     col('status', 'Status', 'badge'),
   ],
   maintenance: [
@@ -100,7 +111,7 @@ const tables = {
     col('version', 'Version'),
     col('ratePaise', 'Rate', null, {
       align: 'right',
-      render: (r) => `${money(r.ratePaise)} / ${r.unit}`,
+      render: (r) => rate(r.ratePaise, r.unit),
     }),
     col('effectiveFrom', 'Effective from', 'datetime'),
     col('changedBy.name', 'Changed by'),
@@ -118,7 +129,7 @@ const names = {
   fields: ['Fields', 'No fields yet'],
   payments: ['Payments received', 'No payments yet'],
   invoices: ['Invoices', 'No invoices yet'],
-  jobs: ['Jobs', 'No jobs yet'],
+  jobs: ['Field work', 'No field work yet'],
   maintenance: ['Maintenance', 'No maintenance recorded'],
   fuel: ['Fuel', 'No diesel recorded'],
   machineExpenses: ['Expenses', 'No expenses recorded'],
@@ -179,7 +190,7 @@ function MachineJobs({ id }) {
     <Related
       name="jobs"
       rows={rows}
-      description={`${number(sum(rows, 'workingHours'))} hours and ${acres(sum(rows, 'areaAcres'))} recorded`}
+      description={`${number(sum(rows, 'workingHours'))} hours recorded`}
     />
   );
 }
@@ -197,7 +208,7 @@ function VillageFields({ id }) {
   );
 }
 /** Tabs and headline figures for each kind of record, limited to what the API returned. */
-function sections(resource, record, h, can) {
+function sections(resource, record, h, can, refresh) {
   const tab = (id, label, render) => ({ id, label, render });
   if (resource === 'farmers')
     return {
@@ -213,7 +224,7 @@ function sections(resource, record, h, can) {
       ],
       tabs: [
         tab('fields', 'Fields', () => (
-          <Related name="fields" rows={h.fields} />
+          <FarmerFields farmer={record} rows={h.fields} onChange={refresh} />
         )),
         tab('bookings', 'Bookings', () => (
           <Related name="bookings" rows={h.bookings} />
@@ -256,23 +267,6 @@ function sections(resource, record, h, can) {
           : []),
       ],
     };
-  if (resource === 'fields')
-    return {
-      figures: [
-        ['Area', acres(record.areaAcres)],
-        ['Crop', record.crop || 'Not recorded'],
-        ['Jobs', h.jobs.length],
-        ['Bookings', h.bookings.length],
-      ],
-      tabs: [
-        tab('jobs', 'Field history', () => (
-          <Related name="jobs" rows={h.jobs} />
-        )),
-        tab('bookings', 'Bookings', () => (
-          <Related name="bookings" rows={h.bookings} />
-        )),
-      ],
-    };
   if (resource === 'equipment')
     return {
       figures: [
@@ -294,11 +288,7 @@ function sections(resource, record, h, can) {
       ],
       tabs: [
         ...(can('jobs:work')
-          ? [
-              tab('jobs', 'Operational history', () => (
-                <MachineJobs id={record._id} />
-              )),
-            ]
+          ? [tab('jobs', 'Field work', () => <MachineJobs id={record._id} />)]
           : []),
         tab('maintenance', 'Maintenance', () => (
           <Related name="maintenance" rows={h.maintenance} />
@@ -324,10 +314,7 @@ function sections(resource, record, h, can) {
     };
   return {
     figures: [
-      [
-        'Standard rate',
-        `${money(record.currentRatePaise)} / ${record.unit.toLowerCase()}`,
-      ],
+      ['Standard rate', rate(record.currentRatePaise, record.unit)],
       ['Rate version', record.rateVersion],
       [
         'Status',
@@ -411,7 +398,7 @@ export function DetailPage({ resource }) {
   if (error) return <ErrorState message={error} retry={reload} />;
   if (!record) return <Loading />;
   const h = history.data;
-  const content = h && sections(resource, record, h, can);
+  const content = h && sections(resource, record, h, can, refresh);
   const tab = params.get('tab') || 'overview';
   const active = content?.tabs.find((t) => t.id === tab);
   const canBook =
@@ -494,9 +481,6 @@ export function DetailPage({ resource }) {
             )}
             {resource === 'farmers' && h && (
               <Related name="bookings" rows={h.bookings.slice(0, 5)} />
-            )}
-            {resource === 'fields' && h && (
-              <Related name="jobs" rows={h.jobs.slice(0, 5)} />
             )}
             {resource === 'rental-services' && h && (
               <Related name="rates" rows={h.rates.slice(0, 5)} />

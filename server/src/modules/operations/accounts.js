@@ -137,7 +137,10 @@ export async function summary(range = {}) {
     invoicedPaise,
     cashPaise,
     upiPaise,
+    onlinePaise,
     heldPaise,
+    toolsOut,
+    toolsLate,
   ] = await Promise.all([
     sum(M.FuelRecord, during('date'), '$costPaise'),
     sum(
@@ -164,7 +167,10 @@ export async function summary(range = {}) {
     ),
     sum(M.Payment, { ...during('paidAt'), method: 'Cash' }, '$amountPaise'),
     sum(M.Payment, { ...during('paidAt'), method: 'UPI' }, '$amountPaise'),
+    sum(M.Payment, { ...during('paidAt'), method: 'Online' }, '$amountPaise'),
     sum(M.Deposit, { status: 'Held' }, '$amountPaise'),
+    M.Deposit.countDocuments({ status: 'Held' }),
+    M.Deposit.countDocuments({ status: 'Held', dueAt: { $lt: new Date() } }),
   ]);
   const expensesPaise = safeMoney(
     fuelPaise + repairPaise + stockPurchasesPaise + otherExpensesPaise,
@@ -180,6 +186,9 @@ export async function summary(range = {}) {
     stockPurchasesPaise,
     otherExpensesPaise,
     expensesPaise,
+    onlinePaise,
     heldPaise,
+    toolsOut,
+    toolsLate,
   };
 }

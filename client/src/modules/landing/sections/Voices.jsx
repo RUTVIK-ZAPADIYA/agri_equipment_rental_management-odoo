@@ -46,15 +46,15 @@ export function Testimonials({ items = testimonials }) {
 const questions = [
   [
     'Does an operator come with the machine?',
-    'For fieldwork such as rotavating, sowing and harvesting, an operator is assigned with the equipment. Small tools can be hired by the day.',
+    'For fieldwork such as rotavating, sowing and harvesting, an operator is assigned with the equipment. Small tools are hired by the hour, without an operator.',
   ],
   [
     'How is the price worked out?',
-    'Each service is priced by the hour, acre or day. The rate is recorded when you book, and the bill follows the work measured in your field.',
+    'Every service is priced by the hour. The rate is recorded when you book, and the bill follows the hours measured in your field.',
   ],
   [
     'Can I check the work before I am billed?',
-    'Yes. The recorded hours or acres are shared with you to confirm before the bill is prepared.',
+    'Yes. The recorded hours are shared with you to confirm before the bill is prepared.',
   ],
   [
     'What happens if it rains on my date?',

@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CalendarDays,
@@ -8,48 +7,29 @@ import {
   HardHat,
   Inbox,
   Route,
-  TimerOff,
-  Tractor,
   TriangleAlert,
-  Wrench,
 } from 'lucide-react';
 import { AttentionList } from '../components/shell/Notices';
-import { BookingSheet } from '../components/BookingSheet';
 import { EmptyState, Panel } from '../components/common';
 import { SimpleTable } from '../components/table/DataTable';
 import { col } from '../components/table/columns';
 import { Button } from '../components/ui/button';
-import { api } from '../services/api';
 import { useAttention } from '../hooks/useAttention';
-import { useToasts } from '../store/toasts';
-import { errorMessage } from '../utils/format';
-import { useApi } from '../hooks/useApi';
-import { useLive } from '../hooks/useLive';
-import { useBookingSheet } from './Automation';
+import { useBookingSheet } from '../hooks/useBookingSheet';
 import { Figures, PortalPage } from './portalParts';
 import { more } from './dashboard/widgets';
 const figures = [
-  ['todaysBookings', 'Today’s bookings', '/bookings', CalendarDays],
-  ['pendingRequests', 'Pending requests', '/bookings?view=requests', Inbox],
-  [
-    'confirmedBookings',
-    'Confirmed bookings',
-    '/bookings?status=Confirmed',
-    CircleCheck,
-  ],
-  ['pendingDispatch', 'Pending dispatch', '/bookings?view=queue', Route],
-  ['delayedJobs', 'Delayed jobs', '/jobs', TimerOff, true],
-  ['activeOperators', 'Active operators', '/jobs?status=In+Progress', HardHat],
-  ['upcomingJobs', 'Upcoming jobs', '/jobs?status=Scheduled', ClipboardList],
-  [
-    'availableEquipment',
-    'Available equipment',
-    '/equipment?status=Available',
-    Tractor,
-  ],
-  ['equipmentInUse', 'Equipment in use', '/equipment?status=In+Use', Tractor],
-  ['equipmentDown', 'Under repair or down', '/maintenance', Wrench, true],
-].map(([key, label, to, icon, alert]) => ({ key, label, to, icon, alert }));
+  ['todaysBookings', 'Today', '/bookings?view=calendar'],
+  ['pendingRequests', 'Requests', '/bookings?view=requests'],
+  ['confirmedBookings', 'Confirmed', '/bookings?status=Confirmed'],
+  ['pendingDispatch', 'Without machine', '/bookings?view=queue'],
+  ['delayedJobs', 'Running late', '/dispatch', true],
+  ['activeOperators', 'Operators at work', '/bookings?status=In+Progress'],
+  ['upcomingJobs', 'Planned work', '/dispatch'],
+  ['availableEquipment', 'Free machines', '/equipment?status=Available'],
+  ['equipmentInUse', 'Machines in use', '/equipment?status=In+Use'],
+  ['equipmentDown', 'Under repair', '/maintenance', true],
+].map(([key, label, to, alert]) => ({ key, label, to, alert }));
 const bookingColumns = [
   col('number', 'Booking'),
   col('farmer.name', 'Farmer'),
@@ -58,85 +38,31 @@ const bookingColumns = [
   col('status', 'Status', 'badge'),
 ];
 const jobColumns = [
-  col('booking.number', 'Booking', null, {
-    render: (r) => (
-      <Link
-        className="text-link"
-        to={`/jobs?find=${r.booking.number}&open=${r._id}`}
-      >
-        {r.booking.number}
-      </Link>
-    ),
-  }),
+  col('booking.number', 'Booking'),
   col('employee.name', 'Operator'),
   col('equipment.name', 'Machine'),
   col('booking.startAt', 'Planned start', 'datetime'),
   col('status', 'Status', 'badge'),
 ];
-function JobPanel({ title, rows, empty, size = 'half', icon }) {
+function JobPanel({ title, rows, empty, size = 'half', icon, onOpen, to }) {
   return (
     <div className={`widget ${size}`}>
-      <Panel title={title} flush actions={more('/jobs')}>
+      <Panel title={title} flush actions={more(to)}>
         <SimpleTable
           rows={rows}
           columns={jobColumns}
+          onOpen={(r) => onOpen(r.booking)}
           empty={{ title: empty, description: 'Nothing needs you here.', icon }}
         />
       </Panel>
     </div>
   );
 }
-/** The automatic queue, with the reason each request is still open. */
-function QueuePanel() {
-  const { data, reload } = useApi('/automation/queue');
-  const [open, sheet] = useBookingSheet(reload);
-  useLive(reload);
-  if (!data) return null;
-  const rows = [...data.attention, ...data.waiting].slice(0, 8);
-  return (
-    <div className="widget half">
-      <Panel
-        title="Automatic queue"
-        description={`${data.attention.length} need a decision, ${data.total} waiting for resources`}
-        flush
-        actions={more('/automation')}
-      >
-        <SimpleTable
-          rows={rows}
-          columns={[
-            ...bookingColumns.slice(0, 2),
-            col('startAt', 'Wanted for', 'datetime'),
-            col('queue.reason', 'Why it waits'),
-          ]}
-          onOpen={open}
-          empty={{
-            icon: CircleCheck,
-            title: 'Every request is placed',
-            description: 'Requests that cannot be served yet show here.',
-          }}
-        />
-      </Panel>
-      {sheet}
-    </div>
-  );
-}
 export function ManagerDashboard() {
-  const [booking, setBooking] = useState(null);
   const attention = useAttention();
-  const toast = useToasts((s) => s.add);
+  // The dashboard refreshes itself; only the counts need asking again.
+  const [open, sheet] = useBookingSheet(attention.reload);
   const waiting = attention.data?.filter((a) => a.count);
-  // Dashboard rows are short summaries; the sheet needs the whole booking.
-  const open = async (row) => {
-    try {
-      const { data } = await api.get('/bookings', {
-        params: { farmer: row.farmer?._id, limit: 100 },
-      });
-      const full = data.data.items.find((b) => b._id === row._id);
-      if (full) setBooking(full);
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    }
-  };
   return (
     <PortalPage
       path="/portal/manager"
@@ -151,7 +77,7 @@ export function ManagerDashboard() {
         </Button>
       )}
     >
-      {({ data: { counts, lists }, reload }) => (
+      {({ data: { counts, lists } }) => (
         <>
           <Figures items={figures} counts={counts} />
           <div className="widgets">
@@ -188,11 +114,12 @@ export function ManagerDashboard() {
                 </Panel>
               </div>
             )}
-            <QueuePanel />
             {lists.delayedJobs?.length > 0 && (
               <JobPanel
                 size=""
-                title="Delayed jobs"
+                title="Running late"
+                to="/dispatch"
+                onOpen={open}
                 rows={lists.delayedJobs}
                 icon={TriangleAlert}
               />
@@ -220,25 +147,31 @@ export function ManagerDashboard() {
             )}
             {lists.verification && (
               <JobPanel
-                title="Jobs to verify"
+                title="Work to check"
+                to="/bookings?view=check"
+                onOpen={open}
                 rows={lists.verification}
-                empty="Nothing to verify"
+                empty="Nothing to check"
                 icon={ClipboardCheck}
               />
             )}
             {lists.activeJobs && (
               <JobPanel
                 title="In the field now"
+                to="/bookings?status=In+Progress"
+                onOpen={open}
                 rows={lists.activeJobs}
-                empty="No jobs are running"
+                empty="No work is running"
                 icon={HardHat}
               />
             )}
             {lists.upcomingJobs && (
               <JobPanel
-                title="Upcoming jobs"
+                title="Planned work"
+                to="/dispatch"
+                onOpen={open}
                 rows={lists.upcomingJobs}
-                empty="No jobs are scheduled"
+                empty="Nothing is planned"
                 icon={ClipboardList}
               />
             )}
@@ -263,16 +196,7 @@ export function ManagerDashboard() {
               </div>
             )}
           </div>
-          {booking && (
-            <BookingSheet
-              booking={booking}
-              onClose={() => setBooking(null)}
-              onSaved={() => {
-                reload();
-                attention.reload();
-              }}
-            />
-          )}
+          {sheet}
         </>
       )}
     </PortalPage>

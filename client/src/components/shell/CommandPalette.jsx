@@ -44,7 +44,7 @@ const sources = [
     map: (r) => [
       r.identifier,
       [r.farmer?.name, r.village?.name],
-      `/fields/${r._id}`,
+      `/farmers/${r.farmer?._id}?tab=fields`,
     ],
   },
   {

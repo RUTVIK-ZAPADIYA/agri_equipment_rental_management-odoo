@@ -7,7 +7,6 @@ import { env } from '../../config/env.js';
 import { atomic } from '../../config/db.js';
 import { indiaTime, notifyHolders } from '../../services/notify.js';
 import { assert } from '../../utils/errors.js';
-import { workHours } from '../automation/allocationEngine.js';
 import { PublicRequest } from '../automation/models.js';
 import { emailFarmer } from '../automation/notificationEngine.js';
 import { available } from '../automation/settings.js';
@@ -178,11 +177,6 @@ async function confirm(req) {
   return transaction(async (session) => {
     const row = await open(d.token, session);
     const { service } = row;
-    // Without a configured speed, one acre an hour is a careful estimate.
-    const hours =
-      service.unit === 'Day'
-        ? d.quantity * 24
-        : (workHours(service, d.quantity) ?? d.quantity);
     const booking = await placeRequest(
       req,
       {
@@ -190,7 +184,9 @@ async function confirm(req) {
         field: d.field,
         service: service.id,
         startAt: d.startAt,
-        endAt: new Date(Date.parse(d.startAt) + hours * hour).toISOString(),
+        endAt: new Date(
+          Date.parse(d.startAt) + d.quantity * hour,
+        ).toISOString(),
         quantity: d.quantity,
         source: 'Website',
       },

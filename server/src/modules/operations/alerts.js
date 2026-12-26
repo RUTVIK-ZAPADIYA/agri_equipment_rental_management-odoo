@@ -37,7 +37,7 @@ export async function raiseAlerts(now = Date.now()) {
         key: `delayed:${job.id}:${job.status}`,
         event: 'manager.delayed',
         record: booking,
-        path: '/jobs',
+        path: `/bookings?find=${booking.number}`,
       },
     );
   }

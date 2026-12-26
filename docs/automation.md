@@ -2,19 +2,21 @@
 
 AgriDesk places rental requests, assigns operators, sends messages and prepares bills by itself, and hands a case to a person when a decision or a fact is missing. The code is in `server/src/modules/automation`.
 
-It needs a MongoDB replica set. On a standalone server a warning is logged at startup and people do every step, as before.
+It needs a MongoDB replica set, which `npm run dev` provides by itself. On a standalone server a warning is logged at startup and people do every step.
+
+It works in the background and has no menu entry. The Owner can open its page at `/automation` and its rules at `/automation/settings`. What needs a person appears where the work is done: requests under **Bookings**, new times on the **Dispatch** board.
 
 ## Before switching it on
 
 Automation is **on** by default. New requests are confirmed, and email is sent to real addresses, as soon as the server runs on a replica set with SMTP configured. Check these first:
 
-1. **Rental services**: give each service its equipment categories. If it has more than one, choose under **Equipment for one job** whether any one of them does the job or a machine and an implement go together. Without that answer the request goes to **Needs a decision**.
+1. **Rental services**: give each service its equipment categories. If a tractor is listed with other equipment, one of each is reserved together. Otherwise any one of the listed machines is used. Tools go out without an operator. The API accepts `implementCategories` and `withOperator` for exceptions.
 2. **Operators**: add an employee record for each operator and link the account, or the operator sees no duties.
 3. **Villages**: enter coordinates or the distance. Unknown distances use a fixed travel time.
 4. **Farmers**: an email address and language. Farmers without an address have to be called.
 5. **Automation rules** (Owner only): working day, travel speed, limits, reminders, message wording.
 
-Bookings made before automation was installed are not touched. A manager can add one with **Allocate automatically**.
+Bookings made before automation was installed are not touched. A manager can add one with **Find a free machine** in the booking.
 
 ## From request to payment
 
@@ -46,10 +48,10 @@ With **Strict order of arrival** a younger request never takes time that an olde
 Breakdowns, recorded absence, rain and late jobs are compared with the reservations of the coming hours.
 
 - Another machine or operator at the **same time** is used automatically and the farmer keeps the appointment.
-- A **new time** becomes a proposal under **Automation → Proposed changes**. Nothing moves until a manager accepts it, unless the Owner changed that rule.
+- A **new time** becomes a proposal above the schedule board under **Dispatch & operators**. Nothing moves until a manager accepts it, unless the Owner changed that rule.
 - If nothing fits, managers are told.
 
-Rain is recorded by a person with **Stop for rain**. No weather service is connected.
+Rain is recorded by a person with **Stop field work for rain** under **Dispatch & operators**. No weather service is connected.
 
 ## Messages
 
@@ -61,7 +63,7 @@ Email is delivered at least once: if the server stops between sending a message 
 
 ## Tracing a decision
 
-**Automation → Decisions** lists what was decided, why, for which record and which machines and operators were compared. The booking details show the same for one booking, with its duties and emails. The application offers no way to change or delete these entries. Changes made by people are in the audit trail as before.
+**Automation → Decisions** lists what was decided, why, for which record and which machines and operators were compared. The application offers no way to change or delete these entries. Changes made by people are in the audit trail as before.
 
 ## Permissions
 

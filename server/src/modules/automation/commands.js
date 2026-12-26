@@ -40,7 +40,7 @@ async function disrupt(d, title, event, s, req) {
       session: s,
       except: req.user._id,
       event,
-      path: '/automation?tab=disruptions',
+      path: '/dispatch',
     },
   );
   return row;

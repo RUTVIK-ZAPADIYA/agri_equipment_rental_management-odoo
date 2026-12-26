@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { EmptyState } from '../components/common';
@@ -6,13 +6,24 @@ import { Button } from '../components/ui/button';
 import { areas } from '../modules/operations';
 import { modules } from '../modules/config';
 // Each page is its own download, so opening one module never loads the rest.
-const page = (load, name) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+const downloads = [];
+const page = (load, name) => {
+  downloads.push(load);
+  return lazy(() => load().then((m) => ({ default: m[name] })));
+};
+/** Fetches the other pages while nothing else is going on, so they open at once. */
+function usePageDownloads() {
+  useEffect(() => {
+    if (navigator.connection?.saveData) return;
+    const later = window.requestIdleCallback || ((work) => setTimeout(work, 1));
+    const timer = setTimeout(
+      () => downloads.forEach((load) => later(() => load().catch(() => {}))),
+      2500,
+    );
+    return () => clearTimeout(timer);
+  }, []);
+}
 const EngineHours = page(() => import('../pages/EngineHours'), 'EngineHours');
-const OperationsDashboard = page(
-  () => import('../pages/OperationsDashboard'),
-  'OperationsDashboard',
-);
 const ResourcePage = page(
   () => import('../pages/ResourcePage'),
   'ResourcePage',
@@ -21,8 +32,6 @@ const DetailPage = page(() => import('../pages/DetailPage'), 'DetailPage');
 const Bookings = page(() => import('../pages/Bookings'), 'Bookings');
 const Operations = page(() => import('../pages/Operations'), 'Operations');
 const Reports = page(() => import('../pages/Reports'), 'Reports');
-const Analytics = page(() => import('../pages/Analytics'), 'Analytics');
-const Roles = page(() => import('../pages/Roles'), 'Roles');
 const Notifications = page(
   () => import('../pages/Notifications'),
   'Notifications',
@@ -45,6 +54,8 @@ function Guard({ permission, children }) {
     />
   );
 }
+// Fields belong to their farmer and are edited there.
+const pages = Object.keys(modules).filter((r) => r !== 'fields');
 const guarded = (permission, element) => (
   <Guard permission={permission}>{element}</Guard>
 );
@@ -54,6 +65,7 @@ const guarded = (permission, element) => (
  * dashboard; permissions decide which of the shared pages open.
  */
 export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
+  usePageDownloads();
   return (
     <Routes>
       <Route element={<Layout />}>
@@ -63,21 +75,29 @@ export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
           element={<Navigate to={home} replace />}
         />
         <Route path="/login" element={<Navigate to={home} replace />} />
-        <Route path="/operations" element={<OperationsDashboard />} />
+        {/* Pages that were merged into others keep their old addresses. */}
+        {[
+          ['/operations', home],
+          ['/analytics', '/reports'],
+          ['/roles', '/users'],
+          ['/jobs/*', '/bookings'],
+          ['/fields/*', '/farmers'],
+        ].map(([from, to]) => (
+          <Route
+            key={from}
+            path={from}
+            element={<Navigate to={to} replace />}
+          />
+        ))}
         <Route
           path="/bookings"
           element={guarded('bookings:read', <Bookings />)}
         />
         <Route path="/reports" element={guarded('reports:read', <Reports />)} />
         <Route
-          path="/analytics"
-          element={guarded('accounts:write', <Analytics />)}
-        />
-        <Route
           path="/engine-hours"
           element={guarded('maintenance:work', <EngineHours />)}
         />
-        <Route path="/roles" element={guarded('users:read', <Roles />)} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
         <Route
@@ -98,7 +118,7 @@ export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
             )}
           />
         ))}
-        {Object.keys(modules).map((resource) => (
+        {pages.map((resource) => (
           <Route
             key={resource}
             path={`/${resource}`}
@@ -108,7 +128,7 @@ export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
             )}
           />
         ))}
-        {Object.keys(modules)
+        {pages
           .filter((r) => r !== 'users')
           .map((resource) => (
             <Route

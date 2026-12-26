@@ -39,6 +39,14 @@ const schema = z.object({
   SMTP_PASS: z.string().default(''),
   SMTP_FROM_EMAIL: z.email().or(z.literal('')).default(''),
   SMTP_FROM_NAME: z.string().trim().min(1).max(100).default('AgriDesk'),
+  // Online payment stays off until both keys are filled in.
+  RAZORPAY_KEY_ID: z
+    .string()
+    .trim()
+    .regex(/^(rzp_(test|live)_\w+)?$/, 'Copy the Key ID from Razorpay.')
+    .default(''),
+  RAZORPAY_KEY_SECRET: z.string().trim().default(''),
+  RAZORPAY_WEBHOOK_SECRET: z.string().trim().default(''),
   OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(10).default(5),
   OTP_RESEND_SECONDS: z.coerce.number().int().min(30).max(300).default(60),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),

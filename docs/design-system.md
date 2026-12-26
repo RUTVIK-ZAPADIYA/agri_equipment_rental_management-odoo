@@ -4,7 +4,7 @@ How the signed-in ERP is built. The public website and login are described in [w
 
 ## Tokens and themes
 
-`client/src/styles/tokens.css` holds every colour, size and shadow. Components use the variables, never raw colours. Dark mode is a second set of values under `[data-theme='dark']`; compact tables use `[data-density='compact']`. Both apply only while the workspace is open.
+`client/src/styles/tokens.css` holds every colour, size and shadow. Components use the variables, never raw colours. Dark mode is a second set of values under `[data-theme='dark']`; it applies only while the workspace is open.
 
 `base.css` loads in Tailwind's base layer, so utilities and component styles override it. Keep other files unlayered.
 
@@ -29,8 +29,8 @@ Plain browsing is paged by the server. The list API has no sort parameter and fe
 
 ## Permissions
 
-The interface hides what a role cannot use, but the API decides. The Roles page reads `server/src/config/permissions.js` directly, so that file must stay free of server-only imports.
+The interface hides what a role cannot use, but the API decides. The permission editor reads `server/src/config/permissions.js` directly, so that file must stay free of server-only imports.
 
 ## Saved in the browser
 
-Theme, density, sidebar, table layouts, saved filters, dashboard layout, muted alerts, financial-year start and the invoice letterhead are stored in `localStorage` under `agridesk-preferences`. They do not follow a user to another device.
+Theme, sidebar and visible table columns are stored in `localStorage` under `agridesk-preferences`. They do not follow a user to another device.

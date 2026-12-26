@@ -1,12 +1,12 @@
 import {
   CalendarClock,
-  Bot,
   ChevronsUp,
   CircleCheck,
   CircleX,
   PackageCheck,
   Repeat,
   Route,
+  Search,
   Undo2,
 } from 'lucide-react';
 import { command, ref, num, cash, select } from './operations';
@@ -76,22 +76,22 @@ export function bookingActions(b, can) {
   if (open && can('dispatch:write')) {
     if (!['Queued', 'Waiting'].includes(b.queue?.state))
       actions.push({
-        label: 'Allocate automatically',
-        icon: Bot,
-        action: command('requeueBooking', 'Allocate automatically', [], {
+        label: 'Find a free machine',
+        icon: Search,
+        action: command('requeueBooking', 'Find a free machine', [], {
           data: { booking: b._id },
           description:
-            'The request joins the automatic queue at the place it had when it arrived.',
-          success: 'Added to the automatic queue.',
+            'The best free machine and operator are reserved within a minute. If none are free, the booking keeps its place and waits.',
+          success: 'Looking for a free machine.',
         }),
       });
     else
       actions.push({
-        label: 'Move to front of queue',
+        label: 'Serve before others',
         icon: ChevronsUp,
         action: command(
           'prioritizeBooking',
-          'Move to front of queue',
+          'Serve before others',
           [['reason', 'Reason']],
           {
             data: { booking: b._id },
@@ -122,7 +122,7 @@ export function bookingActions(b, can) {
           },
         ),
       },
-      b.rateUnit !== 'Day' && {
+      !b.toolHire && {
         label: 'Change machine or operator',
         icon: Repeat,
         action: command(
@@ -153,7 +153,7 @@ export function bookingActions(b, can) {
           'Frees the machine and operator, and cancels the scheduled job.',
       }),
     });
-  if (b.status === 'Confirmed' && b.rateUnit === 'Day' && can('billing:write'))
+  if (b.status === 'Confirmed' && b.toolHire && can('billing:write'))
     actions.push({
       label: 'Check out tool',
       icon: PackageCheck,
@@ -179,12 +179,17 @@ export function bookingActions(b, can) {
         ['reason', 'Reason for rescheduling'],
       ]),
     });
-  if (open && can('bookings:cancel'))
+  if (['Pending', 'Confirmed'].includes(b.status) && can('bookings:cancel'))
     actions.push({
       label: 'Cancel booking',
       icon: CircleX,
       tone: 'danger',
-      action: transition(b, 'Cancel', [['reason', 'Cancellation reason']]),
+      action: {
+        ...transition(b, 'Cancel', [['reason', 'Cancellation reason']]),
+        description: b.allocated
+          ? 'The machine and operator become free, and the operator and the farmer are told.'
+          : undefined,
+      },
     });
   return actions.filter(Boolean);
 }
@@ -196,6 +201,11 @@ export const bookingStatuses = [
   'Completed',
   'Cancelled',
 ];
+/** Bookings in progress say how far the field work is. */
+export const progressOf = (booking) =>
+  booking.status === 'In Progress' && booking.work
+    ? booking.work
+    : booking.status;
 /** The allocation is cleared once work ends, so it only means something before that. */
 export const allocationOf = (booking) => {
   if (booking.allocated) return 'Allocated';

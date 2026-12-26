@@ -25,12 +25,16 @@ export function useLiveConnection() {
       new Promise((resolve) => {
         let source;
         let timer;
+        let opened = false;
         const connect = () => {
           source = new EventSource(base + '/automation/stream', {
             withCredentials: true,
           });
-          // Whatever arrived while disconnected is loaded again.
-          source.addEventListener('ready', () => share(null));
+          // After an interruption, whatever arrived meanwhile is loaded again.
+          source.addEventListener('ready', () => {
+            if (opened) share(null);
+            opened = true;
+          });
           source.addEventListener('notification', (event) =>
             share(JSON.parse(event.data)),
           );

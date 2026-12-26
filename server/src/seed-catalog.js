@@ -20,19 +20,22 @@ export async function seedCatalog(owner) {
       { $setOnInsert: { name } },
       { upsert: true },
     );
+  // Every rental is charged by the hour.
   const defaults = [
-    ['Tractor + Rotavator', 100000, 'Hour', ['Tractor', 'Rotavator']],
-    ['Seed Drill', 90000, 'Acre', ['Seed Drill']],
-    ['Combine Harvester', 200000, 'Acre', ['Combine Harvester']],
-    ['Small Tools', 30000, 'Day', ['Battery Sprayer', 'Water Pump', 'Other']],
+    ['Tractor + Rotavator', 100000, ['Tractor', 'Rotavator']],
+    ['Seed Drill', 90000, ['Seed Drill']],
+    ['Combine Harvester', 400000, ['Combine Harvester']],
+    ['Small Tools', 1250, ['Battery Sprayer', 'Water Pump', 'Other']],
   ];
-  for (const [name, currentRatePaise, unit, categoryNames] of defaults) {
+  for (const [name, currentRatePaise, categoryNames] of defaults) {
     let service = await RentalService.findOne({ name });
     if (!service)
       service = await RentalService.create({
         name,
         currentRatePaise,
-        unit,
+        unit: 'Hour',
+        // Small tools go out without an operator, against a deposit.
+        withOperator: name !== 'Small Tools',
         categories: (
           await EquipmentCategory.find({ name: { $in: categoryNames } })
         ).map((c) => c._id),

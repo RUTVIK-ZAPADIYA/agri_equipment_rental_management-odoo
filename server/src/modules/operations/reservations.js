@@ -1,6 +1,6 @@
 import * as M from '../../models/index.js';
 import { assert } from '../../utils/errors.js';
-import { notify } from '../../services/notify.js';
+import { indiaTime, notify } from '../../services/notify.js';
 import { reference } from '../automation/auditManager.js';
 import { Disruption } from '../automation/models.js';
 import { dutyFacts, related } from '../automation/describe.js';
@@ -158,6 +158,23 @@ export async function reserve(b, d, s) {
   }
   await b.save({ session: s });
   return { job, duty, machines: [...machines.values()], operator };
+}
+/** Takes back a reservation that has not started, and tells the operator. */
+export async function withdraw(b, s, reason) {
+  await releaseAssignments(b, s, 'Cancelled', reason);
+  const job = await M.Job.findOneAndUpdate(
+    { booking: b._id, status: 'Scheduled' },
+    { $set: { status: 'Cancelled' }, $inc: { revision: 1 } },
+    { session: s },
+  ).populate('employee', 'user');
+  if (job?.employee?.user)
+    await notify(
+      [job.employee.user],
+      'Job cancelled',
+      `${b.number} · ${indiaTime(b.startAt)} · ${reason}`,
+      { session: s, event: 'duty.cancelled', record: b },
+    );
+  b.allocated = false;
 }
 /** Frees the machines and the operator, and closes the operator's duty. */
 export async function releaseAssignments(b, s, duty = 'Completed', reason) {

@@ -6,12 +6,6 @@ const percent = (key, label) =>
     render: (r) => `${number(r[key], 2)}%`,
   });
 const machine = col('machine', 'Machine');
-const balances = [
-  col('invoices', 'Invoices', 'number'),
-  col('invoicedPaise', 'Invoiced', 'money'),
-  col('paidPaise', 'Received', 'money'),
-  col('outstandingPaise', 'Outstanding', 'money'),
-];
 const costs = (r) => r.fuelPaise + r.repairsPaise + r.partsPaise + r.otherPaise;
 /** `api` is the report the server calculates; several views read the same one. */
 export const reports = {
@@ -45,16 +39,15 @@ export const reports = {
     label: 'Farmer balances',
     api: 'farmers',
     note: 'Invoices issued in the period and what is still owed on them.',
-    columns: [col('name', 'Farmer'), col('village', 'Village'), ...balances],
+    columns: [
+      col('name', 'Farmer'),
+      col('village', 'Village'),
+      col('invoices', 'Invoices', 'number'),
+      col('invoicedPaise', 'Invoiced', 'money'),
+      col('paidPaise', 'Received', 'money'),
+      col('outstandingPaise', 'Outstanding', 'money'),
+    ],
     chart: { value: 'outstandingPaise', name: 'name' },
-  },
-  villages: {
-    group: 'Money',
-    label: 'Village balances',
-    api: 'villages',
-    note: 'Invoices issued in the period, by the farmer’s village.',
-    columns: [col('name', 'Village'), ...balances],
-    chart: { value: 'invoicedPaise', name: 'name' },
   },
   machines: {
     group: 'Fleet',
@@ -146,7 +139,6 @@ export const reports = {
       col('operator', 'Operator'),
       col('jobs', 'Jobs', 'number'),
       col('workingHours', 'Hours', 'hours'),
-      col('acres', 'Area covered', 'acres'),
       col('litres', 'Fuel used', 'litres'),
     ],
     chart: { value: 'workingHours', name: 'operator', unit: 'h' },

@@ -1,7 +1,7 @@
 import { useApi } from '../../hooks/useApi';
 import { useAuth } from '../../store/auth';
 import { ErrorState } from '../../components/common';
-import { money, number } from '../../utils/format';
+import { money, plural } from '../../utils/format';
 const Strip = ({ items }) => (
   <dl className="figure-strip">
     {items.filter(Boolean).map(([label, value, note]) => (
@@ -41,7 +41,13 @@ export function Summary({ area, revision }) {
             'Payments received',
             amount(s.receiptsPaise),
             s.cashPaise !== undefined &&
-              `Cash ${money(s.cashPaise)} · UPI ${money(s.upiPaise)}`,
+              [
+                `Cash ${money(s.cashPaise)}`,
+                `UPI ${money(s.upiPaise)}`,
+                s.onlinePaise > 0 && `Online ${money(s.onlinePaise)}`,
+              ]
+                .filter(Boolean)
+                .join(' · '),
           ],
           ['Total expenses', amount(s.expensesPaise), 'All time'],
           ['Diesel', amount(s.fuelPaise)],
@@ -66,10 +72,11 @@ export function Summary({ area, revision }) {
             'Outstanding',
             amount(stats.pendingPaymentsPaise),
             stats.pendingInvoiceCount !== undefined &&
-              `${number(stats.pendingInvoiceCount)} open invoices`,
+              plural(stats.pendingInvoiceCount, 'open invoice'),
           ],
           accounts && ['Received in cash', amount(s.cashPaise)],
           accounts && ['Received by UPI', amount(s.upiPaise)],
+          accounts && ['Received online', amount(s.onlinePaise)],
         ]}
       />
     );
@@ -77,11 +84,9 @@ export function Summary({ area, revision }) {
     return (
       <Strip
         items={[
-          [
-            'Deposits currently held',
-            amount(s.heldPaise),
-            'To refund when tools come back',
-          ],
+          ['Deposits held', amount(s.heldPaise)],
+          ['Tools out', s.toolsOut],
+          ['Overdue', s.toolsLate],
         ]}
       />
     );

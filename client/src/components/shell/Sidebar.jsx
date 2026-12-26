@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { currentItem, navigationFor } from '../../navigation/nav';
 import { portals } from '../../portals/config';
-import { initials } from '../../utils/format';
+import { Avatar } from '../Avatar';
 import { useAuth } from '../../store/auth';
 import { usePreferences } from '../../store/preferences';
 import { Menu, MenuContent, MenuTrigger, Tip } from '../ui/menu';
@@ -154,12 +154,8 @@ export function Sidebar({ open, onClose, compact }) {
       )}
       <div className="side-foot">
         {!rail && (
-          <Link
-            to="/settings?section=account"
-            onClick={onClose}
-            className="side-user"
-          >
-            <span className="avatar">{initials(user.name)}</span>
+          <Link to="/settings" onClick={onClose} className="side-user">
+            <Avatar user={user} />
             <span>
               <strong>{user.name}</strong>
               <small>{user.role}</small>

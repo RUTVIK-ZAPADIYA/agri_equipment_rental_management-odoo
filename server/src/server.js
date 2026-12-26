@@ -1,12 +1,14 @@
 import { app } from './app.js';
 import { connectDatabase } from './config/db.js';
 import { env } from './config/env.js';
+import { repairRecords } from './modules/upkeep.js';
 import { startAlerts } from './modules/operations/alerts.js';
 import { startWorkflows } from './modules/automation/workflowManager.js';
 import { closeStreams } from './modules/automation/stream.js';
 import mongoose from 'mongoose';
 try {
   await connectDatabase();
+  await repairRecords();
   const stopAlerts = startAlerts();
   const stopWorkflows = startWorkflows();
   const server = app.listen(env.PORT, '127.0.0.1', () =>

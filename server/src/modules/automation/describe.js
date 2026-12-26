@@ -1,6 +1,6 @@
 import * as M from '../../models/index.js';
 import { indiaTime } from '../../services/notify.js';
-const units = (quantity, unit) =>
+export const units = (quantity, unit) =>
   `${Number(quantity.toFixed(2))} ${unit.toLowerCase()}${quantity === 1 ? '' : 's'}`;
 /**
  * The people and places behind a booking, for messages and decisions. Reads

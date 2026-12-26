@@ -11,6 +11,9 @@ mailbox.server.unref();
 process.env.SMTP_USER = 'test-sender';
 process.env.SMTP_PASS = 'test-only-smtp-password';
 process.env.SMTP_FROM_EMAIL = 'no-reply@agri.test';
+// Tests never use the real payment keys. Each test sets its own.
+for (const key of ['KEY_ID', 'KEY_SECRET', 'WEBHOOK_SECRET'])
+  process.env['RAZORPAY_' + key] = '';
 process.env.MONGODB_URI =
   process.env.AGRI_TEST_MONGODB_URI ||
   `mongodb://127.0.0.1:27017/agri_test_${process.pid}_${Date.now()}`;

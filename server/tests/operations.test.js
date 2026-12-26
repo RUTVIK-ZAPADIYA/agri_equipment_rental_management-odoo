@@ -111,8 +111,10 @@ replica(
     expect(responses.map((r) => r.status).sort()).toEqual([201, 409]);
     const winner = responses.find((r) => r.status === 201).body.data;
     await send(owner, '/bookings/' + winner._id + '/transition', {
-      action: 'cancel',
+      action: 'reschedule',
       reason: 'Rain',
+      startAt: new Date(Date.now() + 86400000).toISOString(),
+      endAt: new Date(Date.now() + 90000000).toISOString(),
     }).expect(409);
     await send(owner, '/operations/release', {
       booking: winner._id,
@@ -209,14 +211,15 @@ replica(
   },
 );
 replica(
-  'day rental adjusts deposit once and retains rental balance',
+  'tool rental adjusts deposit once and retains rental balance',
   async () => {
-    const day = await M.RentalService.create({
+    const tools = await M.RentalService.create({
       name: 'Tools',
-      unit: 'Day',
+      unit: 'Hour',
       currentRatePaise: 30000,
+      withOperator: false,
     });
-    const b = await confirmed({ service: day.id });
+    const b = await confirmed({ service: tools.id });
     const resource = await fleet();
     await M.Booking.updateOne(
       { _id: b._id },
@@ -352,13 +355,12 @@ replica(
   },
 );
 replica(
-  'reports aggregate settlement periods, village balances and equipment costs',
+  'reports aggregate settlement periods and equipment costs',
   async () => {
     for (const report of [
       'revenue',
       'bookings',
       'farmers',
-      'villages',
       'machines',
       'operators',
     ]) {
@@ -425,7 +427,7 @@ replica(
   },
 );
 replica(
-  'linked operators see only their work and acre billing uses fractional verified area and discount',
+  'linked operators see only their work, and work agreed per acre earlier still bills by area',
   async () => {
     const email = 'assigned@ops.test',
       password = 'Operations-test-password-2026';
@@ -443,11 +445,13 @@ replica(
     }).expect(200);
     const acre = await M.RentalService.create({
       name: 'Acre hire',
-      unit: 'Acre',
+      unit: 'Hour',
       currentRatePaise: 100,
     });
     const b = await confirmed({ service: acre.id, discountPaise: 1 }),
       resources = await fleet();
+    // Agreed before hourly charging, and already under way when it changed.
+    await M.Booking.updateOne({ _id: b._id }, { rateUnit: 'Acre' });
     await M.Employee.updateOne(
       { _id: resources.employee },
       { $set: { user: user._id } },

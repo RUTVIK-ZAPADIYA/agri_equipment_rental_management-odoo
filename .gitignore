@@ -7,4 +7,5 @@ coverage/
 *.log
 .DS_Store
 server/.test-data/
+server/.local-data/
 server/.local-replica/

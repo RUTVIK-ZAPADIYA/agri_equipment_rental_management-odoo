@@ -289,6 +289,8 @@ Object.assign(paths, {
   },
 });
 import { commands, views } from '../modules/operations/routes.js';
+import { businessSchema, paymentReport } from '../modules/billing/routes.js';
+import { profileSchema } from '../modules/users/profile.js';
 import { transitionSchema } from '../modules/bookings/lifecycle.js';
 for (const [name, spec] of Object.entries(commands))
   paths['/operations/' + name] = {
@@ -340,6 +342,72 @@ paths['/operations/emailReminder'] = {
     tags: ['operations'],
     security: secured,
     requestBody: body(jsonSchema(z.object({ invoice: z.string() }))),
+    responses,
+  },
+};
+paths['/operations/emailInvoice'] = {
+  post: {
+    ...paths['/operations/emailReminder'].post,
+    summary: 'Email the invoice to the farmer with its PDF attached',
+  },
+};
+const pdfFile = {
+  ...responses,
+  200: {
+    description: 'PDF file',
+    content: {
+      'application/pdf': { schema: { type: 'string', format: 'binary' } },
+    },
+  },
+};
+paths['/operations/invoices/{id}/pdf'] = {
+  parameters: [idParameter],
+  get: { tags: ['billing'], security: secured, responses: pdfFile },
+};
+paths['/operations/invoices/{id}/link'] = {
+  parameters: [idParameter],
+  get: {
+    tags: ['billing'],
+    summary: 'Private page where the farmer views and pays this invoice',
+    security: secured,
+    responses,
+  },
+};
+paths['/business'] = {
+  get: { tags: ['billing'], security: secured, responses },
+  put: {
+    tags: ['billing'],
+    summary: 'Company details printed on invoices',
+    security: secured,
+    requestBody: body(jsonSchema(businessSchema)),
+    responses,
+  },
+};
+const billToken = z.object({ token: z.string() });
+for (const [name, summary] of [
+  ['view', 'The bill behind a private link'],
+  ['pdf', 'The same bill as a PDF'],
+  ['pay', 'Create a Razorpay order for the balance'],
+])
+  paths['/public/bills/' + name] = {
+    post: { ...publicPost(billToken, 'billing').post, summary },
+  };
+paths['/public/bills/pdf'].post.responses = pdfFile;
+paths['/public/bills/pay'].post.responses = { ...responses, 201: success };
+paths['/public/bills/paid'] = publicPost(paymentReport, 'billing');
+paths['/payments/razorpay/webhook'] = {
+  post: {
+    tags: ['billing'],
+    summary: 'Razorpay payment events, verified by X-Razorpay-Signature',
+    responses,
+  },
+};
+paths['/users/me'] = {
+  patch: {
+    tags: ['users'],
+    summary: 'Update your own profile',
+    security: secured,
+    requestBody: body(jsonSchema(profileSchema)),
     responses,
   },
 };
@@ -419,6 +487,20 @@ for (const name of [
 ])
   paths['/operations/' + name].post.parameters = deviceHeaders;
 paths['/operations/jobs/{id}/photos'].post.parameters = [deviceHeaders[0]];
+paths['/users/me/photo'] = {
+  post: {
+    tags: ['users'],
+    summary: 'Replace your profile picture (512 KB maximum)',
+    security: secured,
+    requestBody: paths['/equipment/{id}/image'].post.requestBody,
+    responses,
+  },
+  delete: { tags: ['users'], security: secured, responses },
+};
+paths['/users/{id}/photo'] = {
+  parameters: [idParameter],
+  get: { tags: ['users'], security: secured, responses },
+};
 paths['/operations/reports'].get.parameters = queryStrings([
   'report',
   'from',
@@ -431,7 +513,7 @@ export const openapi = {
     title: 'Agri Rental API',
     version: '1.0.0',
     description:
-      'AgriDesk rental ERP. Currency fields are integer INR paise. Field areas are acres. Permissions and operational boundaries are documented in docs/architecture.md.',
+      'AgriDesk rental ERP. Currency fields are integer INR paise. Rentals are charged by the hour; field areas are recorded in acres. Permissions and operational boundaries are documented in docs/architecture.md.',
   },
   servers: [{ url: '/api/v1' }],
   components: {

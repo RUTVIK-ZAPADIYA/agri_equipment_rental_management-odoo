@@ -7,7 +7,6 @@ import {
   Pencil,
   Plus,
   ShieldCheck,
-  Tractor,
 } from 'lucide-react';
 import { modules } from '../modules/config';
 import { recordDetails, titleOf } from '../modules/record';
@@ -24,7 +23,7 @@ import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
 import { Permissions } from './users/Permissions';
 import { AccountActivity } from './users/AccountActivity';
-import { Badge, Details, Loading, PageHeader } from '../components/common';
+import { Details, Loading, PageHeader } from '../components/common';
 const figures = {
   farmers: (h) => [
     ...(h.invoices ? [['Outstanding balance', money(h.outstandingPaise)]] : []),
@@ -32,10 +31,6 @@ const figures = {
     ['Bookings', h.bookings.length],
   ],
   villages: (h) => [['Registered farmers', number(h.farmerCount)]],
-  fields: (h) => [
-    ['Bookings', h.bookings.length],
-    ['Jobs', h.jobs.length],
-  ],
   equipment: (h) => [
     ['Services recorded', h.maintenance.length],
     ...(h.machineInvoices
@@ -117,45 +112,10 @@ function RecordSheet({
         )
       )}
       <Details items={recordDetails(config, record)} />
-      {resource === 'users' && (
-        <p className="sheet-note">
-          <Link className="text-link" to="/roles">
-            See what the {record.role} role can do
-          </Link>
-        </p>
-      )}
       {resource === 'users' && canAudit && (
         <AccountActivity user={record._id} />
       )}
     </Sheet>
-  );
-}
-function EquipmentCard({ record, onOpen }) {
-  return (
-    <button
-      type="button"
-      className="machine-card"
-      onClick={() => onOpen(record)}
-    >
-      {record.imageUrl ? (
-        <img src={record.imageUrl} alt="" loading="lazy" />
-      ) : (
-        <span className="machine-blank">
-          <Tractor size={34} strokeWidth={1.4} />
-        </span>
-      )}
-      <span className="machine-body">
-        <strong>{record.name}</strong>
-        <small>
-          {record.code} · {record.category?.name}
-        </small>
-        <span>
-          <Badge>{record.status}</Badge>
-          <small>{number(record.engineHours)} h</small>
-        </span>
-        <small>{record.currentLocation || 'Location not recorded'}</small>
-      </span>
-    </button>
   );
 }
 export function ResourcePage({ resource }) {
@@ -252,13 +212,6 @@ export function ResourcePage({ resource }) {
         onOpen={setOpen}
         rowActions={canWrite || resource !== 'users' ? actions : undefined}
         revision={revision}
-        renderCard={
-          resource === 'equipment'
-            ? (row) => (
-                <EquipmentCard key={row._id} record={row} onOpen={setOpen} />
-              )
-            : undefined
-        }
         bulkActions={
           canArchive
             ? [

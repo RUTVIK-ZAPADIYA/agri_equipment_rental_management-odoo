@@ -65,7 +65,16 @@ function special(resource, field, record) {
     };
   return {};
 }
-export function ResourceForm({ resource, config, record, onClose, onSaved }) {
+/** `preset` starts a new record; `fixed` is sent with it but not shown. */
+export function ResourceForm({
+  resource,
+  config,
+  record,
+  preset,
+  fixed,
+  onClose,
+  onSaved,
+}) {
   const toast = useToasts((s) => s.add);
   // A linked employee record stays linked; only unlinked accounts offer the choice.
   const source = config.fields.filter(
@@ -78,7 +87,7 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
       ? {
           resource: field.reference,
           type: field.type || 'reference',
-          initial: record?.[field.key],
+          initial: (record || preset)?.[field.key],
         }
       : {}),
     // The API needs a reason whenever a saved price changes.
@@ -87,19 +96,16 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
           minLength: 3,
           when: (v) =>
             Boolean(record) &&
-            (Math.round(Number(v.currentRatePaise) * 100) !==
-              record.currentRatePaise ||
-              v.unit !== record.unit),
+            Math.round(Number(v.currentRatePaise) * 100) !==
+              record.currentRatePaise,
           required: true,
         }
       : {}),
-    ...special(resource, field, record),
+    ...special(resource, field, record || preset),
   }));
   const initial = Object.fromEntries(
     source.map((field) => {
-      let value = field.read
-        ? field.read(record)
-        : (record?.[field.key] ?? field.default ?? '');
+      let value = (record || preset)?.[field.key] ?? field.default ?? '';
       if (field.type === 'money' && value !== '') value /= 100;
       if (field.type === 'date' && value) value = value.slice(0, 10);
       if (field.reference) value = referenceId(value);
@@ -110,10 +116,6 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
     const payload = {};
     for (const field of source) {
       if (field.key === 'employee' && values.role === 'Owner') continue;
-      if (field.write) {
-        Object.assign(payload, field.write(values[field.key], values));
-        continue;
-      }
       const value = values[field.key];
       if (value === '' || value === undefined) {
         if (record && field.nullable) payload[field.key] = null;
@@ -130,7 +132,7 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
       payload[field.key] = toPayload(field, value);
     }
     if (record) await api.patch(`/${resource}/${record._id}`, payload);
-    else await api.post(`/${resource}`, payload);
+    else await api.post(`/${resource}`, { ...payload, ...fixed });
     toast(
       `${config.singular[0].toUpperCase() + config.singular.slice(1)} ${record ? 'updated' : 'created'}.`,
     );

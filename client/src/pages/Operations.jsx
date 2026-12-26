@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import { areas } from '../modules/operations';
 import { views } from '../modules/views';
 import { bookingActions } from '../modules/bookings';
@@ -11,7 +11,14 @@ import { BookingSheet } from '../components/BookingSheet';
 import { DataTable } from '../components/table/DataTable';
 import { read } from '../components/table/columns';
 import { Button } from '../components/ui/button';
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+} from '../components/ui/menu';
 import { Tabs } from '../components/ui/tabs';
+import { ScheduleChanges } from './operations/ScheduleChanges';
 import { Summary } from './operations/Summary';
 import { OperationSheet } from './operations/RecordSheets';
 const DispatchBoard = lazy(() =>
@@ -70,10 +77,13 @@ export function Operations({ area }) {
       )
       .map((a, i) => ({
         label: a.title,
+        short: a.short,
         primary: i === 0,
         onSelect: () => setChosen(a),
       }));
-  const preferred = '/operations/' + mainAction[tab];
+  // One button for the usual step of a tab; a longer list goes into a menu.
+  const main = allowed.find((a) => a.url === '/operations/' + mainAction[tab]);
+  const others = allowed.filter((a) => a !== main);
   const allocate = (b) =>
     setChosen(
       bookingActions(b, can).find((a) => a.label === 'Allocate').action,
@@ -84,18 +94,40 @@ export function Operations({ area }) {
   return (
     <>
       <PageHeader title={title} description={view.description}>
-        {[...allowed]
-          .sort((a, b) => (a.url === preferred) - (b.url === preferred))
-          .map((a) => (
+        {others.length > 1 ? (
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="outline">
+                More actions
+                <ChevronDown size={15} />
+              </Button>
+            </MenuTrigger>
+            <MenuContent>
+              {others.map((a) => (
+                <MenuItem key={a.title} onSelect={() => setChosen(a)}>
+                  {a.title}
+                </MenuItem>
+              ))}
+            </MenuContent>
+          </Menu>
+        ) : (
+          others.map((a) => (
             <Button
               key={a.title}
-              variant={a.url === preferred ? 'default' : 'outline'}
+              variant="outline"
               onClick={() => setChosen(a)}
             >
               <Plus size={16} />
               {a.title}
             </Button>
-          ))}
+          ))
+        )}
+        {main && (
+          <Button onClick={() => setChosen(main)}>
+            <Plus size={16} />
+            {main.title}
+          </Button>
+        )}
       </PageHeader>
       <Summary area={area} revision={revision} />
       {tabs.length > 1 && (
@@ -112,6 +144,7 @@ export function Operations({ area }) {
       )}
       {tab === 'board' ? (
         <Suspense fallback={<Loading rows={7} />}>
+          <ScheduleChanges revision={revision} onDecide={setChosen} />
           <DispatchBoard
             revision={revision}
             onAllocate={allocate}
@@ -142,7 +175,6 @@ export function Operations({ area }) {
               'lowStock',
               'deposits',
               'invoices',
-              'jobs',
               'tasks',
               'partRequests',
             ].includes(tab)
@@ -159,26 +191,13 @@ export function Operations({ area }) {
           row={open}
           onClose={() => setOpen(null)}
           onChange={refresh}
-          footer={
-            actions(open).length > 0 && (
-              <>
-                {actions(open)
-                  .reverse()
-                  .map((a) => (
-                    <Button
-                      key={a.label}
-                      variant={a.primary ? 'default' : 'outline'}
-                      onClick={() => {
-                        setOpen(null);
-                        a.onSelect();
-                      }}
-                    >
-                      {a.label}
-                    </Button>
-                  ))}
-              </>
-            )
-          }
+          actions={actions(open).map((a) => ({
+            ...a,
+            onSelect: () => {
+              setOpen(null);
+              a.onSelect();
+            },
+          }))}
         />
       )}
       {booking && (

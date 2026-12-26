@@ -24,14 +24,7 @@ import { TimeBars } from '../../components/charts/TimeBars';
 import { Tabs } from '../../components/ui/tabs';
 import { Button } from '../../components/ui/button';
 import { useApi, useCollection, useReport } from '../../hooks/useApi';
-import {
-  ago,
-  date,
-  money,
-  number,
-  plural,
-  shortMoney,
-} from '../../utils/format';
+import { ago, date, money, plural, shortMoney } from '../../utils/format';
 import { daysBetween, fillPeriods, today } from '../../utils/period';
 import { describeActivity } from '../../modules/activity';
 import { equipmentStatuses } from '../../modules/config';
@@ -394,58 +387,6 @@ export function Outstanding({ detailed }) {
             icon: HandCoins,
           }}
         />
-      )}
-    </Panel>
-  );
-}
-export const performanceColumns = [
-  col('machine', 'Machine'),
-  col('invoicedPaise', 'Revenue billed', 'money'),
-  col('hours', 'Hours', 'hours'),
-  col('fuelPaise', 'Fuel', 'money'),
-  col('upkeepPaise', 'Maintenance', 'money', {
-    value: (r) => r.repairsPaise + r.partsPaise,
-  }),
-  col('utilizationPercent', 'Utilization', null, {
-    align: 'right',
-    render: (r) => `${number(r.utilizationPercent, 1)}%`,
-  }),
-];
-export function Performance({ range }) {
-  const { data, error, reload, loading } = useReport({
-    report: 'machines',
-    period: 'month',
-    from: range.from,
-    to: range.to,
-  });
-  const rows =
-    data &&
-    [...data]
-      .sort((a, b) => b.invoicedPaise - a.invoicedPaise || b.hours - a.hours)
-      .slice(0, 6);
-  return (
-    <Panel
-      title="Equipment performance"
-      description="Highest billed machines in the selected period"
-      flush
-      actions={more('/reports?report=machines', 'Full report')}
-    >
-      {error ? (
-        <ErrorState message={error} retry={reload} />
-      ) : !rows ? (
-        <Loading rows={4} />
-      ) : (
-        <div className={`refreshable ${loading ? 'stale' : ''}`}>
-          <SimpleTable
-            columns={performanceColumns}
-            rows={rows}
-            empty={{
-              title: 'No equipment yet',
-              description: 'Add equipment to follow its revenue and costs.',
-              icon: Tractor,
-            }}
-          />
-        </div>
       )}
     </Panel>
   );

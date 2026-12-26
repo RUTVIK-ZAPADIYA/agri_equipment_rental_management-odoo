@@ -16,7 +16,12 @@ import {
 } from './shared.js';
 import { releaseAssignments } from './reservations.js';
 import { emit } from '../automation/eventDispatcher.js';
-import { bookingValues, farmerFacts, related } from '../automation/describe.js';
+import {
+  bookingValues,
+  farmerFacts,
+  related,
+  units,
+} from '../automation/describe.js';
 import { emailFarmer } from '../automation/notificationEngine.js';
 import { getSettings } from '../automation/settings.js';
 import { issueInvoice } from './billing.js';
@@ -93,7 +98,7 @@ function billable(booking, job, areaAcres, finished) {
     booking.rateUnit === 'Hour'
       ? job.workingHours
       : booking.rateUnit === 'Acre'
-        ? areaAcres
+        ? (areaAcres ?? 0)
         : Math.max(1, Math.ceil((finished - job.startedAt) / 86400000));
   assert(quantity > 0, 422, 'Billable measurement must be positive.');
   return quantity;
@@ -205,7 +210,16 @@ export const jobCommands = {
           { $set: { status: 'In Use' } },
           { session: s },
         );
-        assert(equipment, 409, 'A machine is unavailable.');
+        if (!equipment) {
+          const other = await M.Equipment.findById(slot.equipment).session(s);
+          assert(
+            false,
+            409,
+            other?.status === 'In Use'
+              ? `${other.name} is still in use on another job. Complete that job first.`
+              : `${other?.name || 'A machine'} cannot be used now (${other?.status || 'removed'}). Change the machine first.`,
+          );
+        }
         if (equipment._id.equals(j.equipment))
           assert(
             d.startReading >= equipment.engineHours,
@@ -272,7 +286,8 @@ export const jobCommands = {
     schema: form({
       job: id,
       endReading: reading,
-      areaAcres: reading,
+      // Only work agreed by area before hourly billing still needs it.
+      areaAcres: reading.optional(),
       fuelLitres: reading.optional(),
       notes: label.optional(),
       ...field,
@@ -328,7 +343,7 @@ export const jobCommands = {
         status: 'Awaiting confirmation',
         completedAt: finished,
         endReading: d.endReading,
-        areaAcres: d.areaAcres,
+        ...(d.areaAcres === undefined ? {} : { areaAcres: d.areaAcres }),
         fuelLitres: d.fuelLitres ?? 0,
         notes: d.notes,
       });
@@ -342,7 +357,7 @@ export const jobCommands = {
     schema: form({
       job: id,
       endReading: reading,
-      areaAcres: reading,
+      areaAcres: reading.optional(),
       fuelLitres: reading.optional(),
       notes: label.optional(),
       ...field,
@@ -356,7 +371,8 @@ export const jobCommands = {
       );
       const before = recorded(j);
       j.workingHours = hoursBetween(j.startReading, d.endReading);
-      const quantity = billable(b, j, d.areaAcres, j.completedAt);
+      const area = d.areaAcres ?? j.areaAcres;
+      const quantity = billable(b, j, area, j.completedAt);
       // The earlier measurement stays on record; the newest one is billed.
       await create(
         M.JobMeasurement,
@@ -372,7 +388,7 @@ export const jobCommands = {
       Object.assign(j, {
         status: 'Awaiting confirmation',
         endReading: d.endReading,
-        areaAcres: d.areaAcres,
+        areaAcres: area,
         fuelLitres: d.fuelLitres ?? j.fuelLitres,
         notes: d.notes ?? j.notes,
       });
@@ -490,7 +506,7 @@ async function askFarmer(job, booking, quantity, s) {
     facts: [
       ['Booking', booking.number],
       ['Service', about.service?.name],
-      ['Measured', `${quantity} ${booking.rateUnit.toLowerCase()}`],
+      ['Measured', units(quantity, booking.rateUnit)],
     ],
     record: booking,
     secret: '/field-confirmation#' + token,
@@ -533,7 +549,7 @@ async function complete(job, measurement, booking, s, charges = {}) {
       event: 'manager.completed',
       record: booking,
       facts: farmerFacts(booking, about),
-      path: '/jobs',
+      path: `/bookings?find=${booking.number}`,
     },
   );
 }
@@ -629,7 +645,7 @@ export async function confirmMeasurement(req) {
           session: s,
           event: 'manager.verify',
           record: booking,
-          path: '/jobs?status=Awaiting+verification',
+          path: `/bookings?find=${booking.number}`,
         },
       );
     } else await complete(job, measurement, booking, s);

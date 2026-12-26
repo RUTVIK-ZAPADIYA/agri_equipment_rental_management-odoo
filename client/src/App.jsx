@@ -6,6 +6,7 @@ import { EmptyState, Loading, Toasts } from './components/common';
 import { Button } from './components/ui/button';
 import { FarmerConfirmation } from './pages/FarmerConfirmation';
 import { RentalRequest } from './pages/RentalRequest';
+import { BillPage } from './pages/BillPage';
 import { portals, resolve } from './portals/config';
 const Landing = lazy(() => import('./modules/landing/Landing'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -21,6 +22,7 @@ const screens = {
 const farmerPages = {
   '/field-confirmation': FarmerConfirmation,
   '/rental-request': RentalRequest,
+  '/bill': BillPage,
 };
 export default function App() {
   const Page = farmerPages[location.pathname] || Workspace;

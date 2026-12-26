@@ -93,6 +93,50 @@ export async function linkEmployee(req, user, choice, session) {
   );
   await audit(req, 'link account', 'employees', employee, session);
 }
+/**
+ * Operators and mechanics receive work through their employee record, so an
+ * active account always has one: the record with the same phone, or a new one.
+ */
+export async function ensureEmployee(req, user, session = null) {
+  if (!user.active || !['Operator', 'Mechanic'].includes(user.role)) return;
+  if (await M.Employee.exists({ user: user._id }).session(session)) return;
+  const known =
+    user.phone &&
+    (await M.Employee.findOneAndUpdate(
+      {
+        phone: user.phone,
+        user: null,
+        jobTitle: user.role,
+        active: true,
+        deletedAt: null,
+      },
+      { $set: { user: user._id } },
+      { session, returnDocument: 'after' },
+    ));
+  const employee =
+    known ||
+    (
+      await M.Employee.create(
+        [
+          {
+            name: user.name,
+            phone: user.phone || undefined,
+            jobTitle: user.role,
+            user: user._id,
+          },
+        ],
+        { session },
+      )
+    )[0];
+  await audit(
+    req,
+    known ? 'link account' : 'create',
+    'employees',
+    employee,
+    session,
+  );
+  return employee;
+}
 /** Work that still depends on this person. */
 async function openWork(employee, session) {
   const checks = await Promise.all([

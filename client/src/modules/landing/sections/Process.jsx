@@ -16,7 +16,7 @@ const steps = [
   ],
   [
     'Complete Your Agricultural Work.',
-    'Check the recorded hours or acres before the bill is prepared.',
+    'Check the recorded hours before the bill is prepared.',
   ],
 ];
 export function Process() {

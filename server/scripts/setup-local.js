@@ -34,11 +34,15 @@ if (!exists) {
     'Using existing server/.env; configuration and credentials were preserved.',
   );
 await ensureEmailEnv(envPath);
-const child = spawn(process.execPath, ['src/seed.js'], {
-  cwd: fileURLToPath(new URL('../', import.meta.url)),
-  windowsHide: true,
-  stdio: 'inherit',
-});
+const child = spawn(
+  process.execPath,
+  ['scripts/dev.js', '--run', 'src/seed.js'],
+  {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    windowsHide: true,
+    stdio: 'inherit',
+  },
+);
 child.on('error', (error) => {
   console.error(error.message);
   process.exitCode = 1;

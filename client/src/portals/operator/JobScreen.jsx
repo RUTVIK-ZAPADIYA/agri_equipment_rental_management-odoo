@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { ConfirmationLink } from '../../components/ConfirmationLink';
 import { Badge, Details, EmptyState, Timeline } from '../../components/common';
-import { acres, number, time } from '../../utils/format';
+import { acres, number, plural, time } from '../../utils/format';
 import {
   mapsLink,
   place,
@@ -68,7 +68,7 @@ function Progress({ items }) {
           id: p._id,
           title:
             [
-              p.areaAcres != null && acres(p.areaAcres),
+              p.areaAcres > 0 && acres(p.areaAcres),
               p.engineHours != null && `${number(p.engineHours)} h`,
               p.fuelLitres != null && `${number(p.fuelLitres)} L diesel`,
             ]
@@ -287,7 +287,7 @@ export function JobScreen() {
                 .join(', '),
             ],
             ['Field', job.field?.identifier],
-            ['Field area', acres(job.field?.areaAcres)],
+            ['Field size', job.field && acres(job.field.areaAcres)],
             ['Field location', job.field?.location, true],
             ['Crop', job.field?.crop],
             [
@@ -298,7 +298,10 @@ export function JobScreen() {
             [
               'Expected work',
               job.expectedQuantity &&
-                `${number(job.expectedQuantity)} ${job.unit?.toLowerCase()}${job.expectedQuantity === 1 ? '' : 's'}`,
+                plural(
+                  job.expectedQuantity,
+                  (job.unit || 'Hour').toLowerCase(),
+                ),
             ],
             [
               'Start reading',
@@ -307,7 +310,10 @@ export function JobScreen() {
                 `${number(job.startReading)} h`,
             ],
             ['End reading', measured && `${number(job.endReading)} h`],
-            ['Area covered', measured && acres(job.areaAcres)],
+            [
+              'Area covered',
+              measured && job.areaAcres > 0 && acres(job.areaAcres),
+            ],
             ['Working time', measured && `${number(job.workingHours)} h`],
           ].filter(([, value]) => value)}
         />

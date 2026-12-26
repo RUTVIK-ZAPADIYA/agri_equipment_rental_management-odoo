@@ -87,7 +87,7 @@ export function BookingCalendar({ onOpen, revision }) {
             return (
               <div
                 key={id}
-                className={`day ${d.getMonth() === month.getMonth() ? '' : 'outside'} ${id === now ? 'today' : ''} ${list.length ? '' : 'free'}`}
+                className={`cal-day ${d.getMonth() === month.getMonth() ? '' : 'outside'} ${id === now ? 'today' : ''} ${list.length ? '' : 'free'}`}
               >
                 <time dateTime={d.toLocaleDateString('en-CA')}>
                   <span>

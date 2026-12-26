@@ -11,7 +11,7 @@ test('ERP rates replace the initial rates and new services still appear', () => 
     live: false,
   });
   const [known, unknown] = presentServices([
-    { name: 'Seed Drill', ratePaise: 95000, unit: 'Acre', categories: [] },
+    { name: 'Seed Drill', ratePaise: 95000, unit: 'Hour', categories: [] },
     { name: 'Levelling', ratePaise: 5, unit: 'Hour', categories: ['Tractor'] },
   ]);
   expect(known).toMatchObject({ ratePaise: 95000, image: 'seed-drill' });

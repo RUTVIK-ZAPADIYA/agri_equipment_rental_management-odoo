@@ -31,7 +31,7 @@ Default access that differs from earlier versions:
 
 ## Accounts and employees
 
-Operators and mechanics need an employee record before work can be assigned to them. **Add team member** can create one or link an existing one. An employee record is linked to one account at most. Like all operations, this needs a MongoDB replica set.
+Operators and mechanics need an employee record before work can be assigned to them. An active operator or mechanic account gets one by itself: the unlinked record with the same phone number, or a new one. **Add team member** can also link a chosen one. An employee record is linked to one account at most. Like all operations, this needs a MongoDB replica set.
 
 ## From job to invoice
 

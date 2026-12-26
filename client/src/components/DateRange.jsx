@@ -3,29 +3,32 @@ import { CalendarRange } from 'lucide-react';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/menu';
 import { date } from '../utils/format';
-import { presetRange, seasonRange, today, yearLabel } from '../utils/period';
-import { useFinancialYear } from '../store/preferences';
+import {
+  currentYear,
+  presetRange,
+  seasonRange,
+  today,
+  yearLabel,
+} from '../utils/period';
 export function useDateRange(first = 'month') {
-  const financial = useFinancialYear();
   const [state, setState] = useState({ preset: first });
   const range =
     state.preset === 'custom'
       ? state
-      : { ...presetRange(state.preset, financial), preset: state.preset };
+      : { ...presetRange(state.preset), preset: state.preset };
   return [range, setState];
 }
-export function rangeName(range, { year, yearStart }) {
+export function rangeName(range) {
   return {
     today: 'Today',
     week: 'This week',
     month: 'This month',
     season: `This season · ${seasonRange().name}`,
-    year: yearLabel(year, yearStart),
+    year: yearLabel(currentYear()),
     custom: `${date(range.from)} to ${date(range.to)}`,
   }[range.preset];
 }
 export function DateRange({ value, onChange }) {
-  const financial = useFinancialYear();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState({ from: value.from, to: value.to });
   const presets = [
@@ -33,7 +36,7 @@ export function DateRange({ value, onChange }) {
     ['week', 'This week'],
     ['month', 'This month'],
     ['season', 'This season'],
-    ['year', yearLabel(financial.year, financial.yearStart)],
+    ['year', yearLabel(currentYear())],
   ];
   const valid = draft.from && draft.to && draft.from <= draft.to;
   return (

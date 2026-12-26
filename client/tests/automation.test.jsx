@@ -24,8 +24,10 @@ import {
 } from '../src/portals/operator/jobView';
 import { applyEntry, flush, overlay } from '../src/portals/operator/outbox';
 import { api } from '../src/services/api';
+import { forget } from '../src/services/cache';
 afterEach(() => {
   cleanup();
+  forget();
   jest.restoreAllMocks();
 });
 const canAs = (role) => {
@@ -36,14 +38,19 @@ const links = (role) =>
   navigationFor(role, canAs(role)).flatMap((g) => g.items.map((i) => i.to));
 describe('who sees automation', () => {
   test('only the Owner is offered the rules', () => {
-    expect(links('Owner')).toContain('/automation/settings');
+    expect(canAs('Owner')('automation:manage')).toBe(true);
     for (const role of ['Manager', 'Staff', 'Mechanic'])
-      expect(links(role)).not.toContain('/automation/settings');
+      expect(canAs(role)('automation:manage')).toBe(false);
   });
-  test('managers and staff see the queue; staff are offered no decisions', () => {
-    for (const role of ['Owner', 'Manager', 'Staff'])
-      expect(links(role)).toContain('/automation');
-    expect(links('Mechanic')).not.toContain('/automation');
+  test('every page is offered once', () => {
+    for (const role of ['Owner', 'Manager', 'Staff', 'Mechanic']) {
+      const pages = links(role).map((to) => to.split('?')[0]);
+      expect(new Set(pages).size).toBe(pages.length);
+    }
+  });
+  test('it works in the background: no menu leads to it', () => {
+    for (const role of ['Owner', 'Manager', 'Staff', 'Mechanic'])
+      expect(links(role).filter((to) => to.includes('automation'))).toEqual([]);
     const staff = canAs('Staff');
     expect(
       Object.values(automationTabs).filter((t) => staff(t.permission)),
@@ -72,14 +79,14 @@ test('a waiting booking can jump the queue only with a reason', () => {
   };
   const named = (b, label, can = () => true) =>
     bookingActions(b, can).find((a) => a.label === label);
-  const jump = named(booking, 'Move to front of queue');
+  const jump = named(booking, 'Serve before others');
   expect(jump.action.fields.map((f) => f[0])).toEqual(['reason']);
-  expect(named(booking, 'Allocate automatically')).toBeUndefined();
+  expect(named(booking, 'Find a free machine')).toBeUndefined();
   expect(
-    named({ ...booking, queue: { state: 'Manual' } }, 'Allocate automatically'),
+    named({ ...booking, queue: { state: 'Manual' } }, 'Find a free machine'),
   ).toBeDefined();
   expect(
-    named(booking, 'Move to front of queue', (p) => p !== 'dispatch:write'),
+    named(booking, 'Serve before others', (p) => p !== 'dispatch:write'),
   ).toBeUndefined();
 });
 
@@ -216,7 +223,7 @@ test('the rules page saves what changed together with its version', async () => 
   const save = await screen.findByText('Save rules');
   expect(save.disabled).toBe(true);
   fireEvent.click(screen.getByLabelText(/Confirm bookings automatically/));
-  fireEvent.change(screen.getByLabelText(/Days after the due date/), {
+  fireEvent.change(screen.getByLabelText(/Remind after the due date/), {
     target: { value: '7, 1,, 7' },
   });
   fireEvent.click(screen.getByLabelText('Booking confirmed: email'));
@@ -239,7 +246,7 @@ test('the rules page saves what changed together with its version', async () => 
     },
   });
 });
-test('a service says whether its categories are alternatives or a pair', async () => {
+test('a service form leaves the pairing of equipment to the server', async () => {
   const items = [
     { _id: '1'.repeat(24), name: 'Tractor' },
     { _id: '2'.repeat(24), name: 'Rotavator' },
@@ -262,20 +269,17 @@ test('a service says whether its categories are alternatives or a pair', async (
       onClose={() => {}}
     />,
   );
-  const mode = screen.getByLabelText(/Equipment for one job/);
-  expect(mode.value).toBe('');
-  fireEvent.change(mode, { target: { value: 'one' } });
-  fireEvent.change(screen.getByLabelText(/^Operator/), {
-    target: { value: 'no' },
-  });
   fireEvent.click(screen.getByText('Save changes'));
   await waitFor(() => expect(patch).toHaveBeenCalled());
-  expect(patch.mock.calls[0][1]).toMatchObject({
-    implementCategories: [],
-    withOperator: false,
+  const sent = patch.mock.calls[0][1];
+  expect(sent).toMatchObject({
+    categories: items.map((c) => c._id),
     currentRatePaise: 10000,
   });
-  expect(patch.mock.calls[0][1]).not.toHaveProperty('equipmentMode');
+  // What an earlier decision or the server chose is not overwritten.
+  expect(sent).not.toHaveProperty('implementCategories');
+  // Every service is charged by the hour, so there is no unit to send.
+  expect(sent).not.toHaveProperty('unit');
 });
 test('the website says “received” only when the server accepted the request', async () => {
   const post = jest.spyOn(api, 'post').mockResolvedValueOnce({});

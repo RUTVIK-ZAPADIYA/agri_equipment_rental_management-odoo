@@ -2,14 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  Bookmark,
   Columns3,
   Download,
-  LayoutGrid,
   ListFilter,
   MoreHorizontal,
-  Rows3,
-  Trash2,
   X,
 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -39,71 +35,6 @@ import { today } from '../../utils/period';
 import { errorMessage } from '../../utils/format';
 
 const none = [];
-function SavedViews({ id, views, current, apply }) {
-  const setTable = usePreferences((s) => s.setTable);
-  const [name, setName] = useState('');
-  function save(event) {
-    event.preventDefault();
-    const label = name.trim();
-    if (!label) return;
-    setTable(id, {
-      views: [
-        ...views.filter((v) => v.name !== label),
-        { name: label, ...current },
-      ],
-    });
-    setName('');
-  }
-  return (
-    <Popover>
-      <Tip label="Saved filters">
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="Saved filters">
-            <Bookmark size={16} />
-          </Button>
-        </PopoverTrigger>
-      </Tip>
-      <PopoverContent>
-        <h3 className="popover-title">Saved filters</h3>
-        {views.length ? (
-          <ul className="view-list">
-            {views.map((v) => (
-              <li key={v.name}>
-                <button type="button" onClick={() => apply(v)}>
-                  {v.name}
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  aria-label={`Delete ${v.name}`}
-                  onClick={() =>
-                    setTable(id, { views: views.filter((x) => x !== v) })
-                  }
-                >
-                  <Trash2 size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="popover-note">
-            Set the filters and sorting you use often, then save them here.
-          </p>
-        )}
-        <form className="inline-form" onSubmit={save}>
-          <input
-            aria-label="Name for these filters"
-            placeholder="Name"
-            maxLength={40}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-          <Button size="sm">Save</Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-}
 function RowMenu({ actions, name }) {
   const items = actions.filter((a) => !a.primary);
   const primary = actions.filter((a) => a.primary);
@@ -111,7 +42,7 @@ function RowMenu({ actions, name }) {
     <div className="row-actions">
       {primary.map((a) => (
         <Button key={a.label} size="sm" variant="outline" onClick={a.onSelect}>
-          {a.label}
+          {a.short || a.label}
         </Button>
       ))}
       {items.length > 0 && (
@@ -145,7 +76,7 @@ function RowMenu({ actions, name }) {
 /**
  * The one table used by every module.
  * filters: [{ key, label, type, options|resource, value(row) | toParams(value), quick }]
- * rowActions(row): [{ label, icon, tone, primary, onSelect }]
+ * rowActions(row): [{ label, short, icon, tone, primary, onSelect }]
  * bulkActions: [{ label, icon, tone, eligible(row), confirm, run(row) }]
  */
 export function DataTable({
@@ -163,14 +94,12 @@ export function DataTable({
   onOpen,
   rowActions,
   bulkActions = none,
-  renderCard,
   empty,
   toolbar,
   revision = 0,
 }) {
   const saved = usePreferences((s) => s.tables[id]) || {};
   const setTable = usePreferences((s) => s.setTable);
-  const pageSize = usePreferences((s) => s.pageSize);
   const toast = useToasts((s) => s.add);
   const [page, setPage] = useState(1);
   const [typed, setTyped] = useState(find);
@@ -180,11 +109,10 @@ export function DataTable({
   const [bulk, setBulk] = useState(null);
   const [exporting, setExporting] = useState(false);
   const search = useDebounced(typed.trim());
-  const limit = saved.limit || pageSize;
+  const limit = saved.limit || 15;
   const hidden =
     saved.hidden || columns.filter((c) => c.optional).map((c) => c.key);
   const visible = columns.filter((c) => !hidden.includes(c.key));
-  const grid = renderCard && saved.grid;
   const records = useRecords({
     endpoint,
     params,
@@ -346,16 +274,6 @@ export function DataTable({
         )}
         <div className="toolbar-end">
           {toolbar}
-          <SavedViews
-            id={id}
-            views={saved.views || none}
-            current={{ values, sort }}
-            apply={(v) => {
-              restart();
-              setValues(v.values || {});
-              setSort(v.sort || null);
-            }}
-          />
           <Menu>
             <Tip label="Columns">
               <MenuTrigger asChild>
@@ -386,18 +304,6 @@ export function DataTable({
               ))}
             </MenuContent>
           </Menu>
-          {renderCard && (
-            <Tip label={grid ? 'Table view' : 'Grid view'}>
-              <Button
-                variant="outline"
-                size="icon"
-                aria-label={grid ? 'Show as table' : 'Show as grid'}
-                onClick={() => setTable(id, { grid: !grid })}
-              >
-                {grid ? <Rows3 size={16} /> : <LayoutGrid size={16} />}
-              </Button>
-            </Tip>
-          )}
           <Tip label="Export to CSV">
             <Button
               variant="outline"
@@ -475,10 +381,6 @@ export function DataTable({
         ) : (
           <EmptyState {...empty} />
         )
-      ) : grid ? (
-        <div className="card-grid" aria-busy={loading}>
-          {rows.map((row) => renderCard(row, rowActions?.(row) || none))}
-        </div>
       ) : (
         <div
           className="table-scroll"

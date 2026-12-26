@@ -44,11 +44,16 @@ const forms = {
     ],
   },
 };
+/** Work is charged by the hour. Only work agreed per acre earlier asks for its area. */
+const fieldsOf = (command, job) =>
+  forms[command].fields.filter(
+    (f) => f.key !== 'areaAcres' || job.unit === 'Acre',
+  );
 /** Checks made on the phone, so that mistakes are found in the field and not at sync time. */
 export function check(command, values, job) {
   const errors = {};
   const data = {};
-  for (const f of forms[command].fields) {
+  for (const f of fieldsOf(command, job)) {
     const raw = values[f.key];
     if (f.check) {
       data[f.key] = Boolean(raw);
@@ -80,7 +85,8 @@ export function check(command, values, job) {
   )
     errors.endReading = 'This job is charged by engine hours.';
   if (command === 'progress' && !Object.keys(data).length && !errors.notes)
-    errors.areaAcres ||= 'Enter a measurement or a note.';
+    errors[job.unit === 'Acre' ? 'areaAcres' : 'engineHours'] ||=
+      'Enter a measurement or a note.';
   return { errors, data };
 }
 /** Where the work starts, if the phone finds out within ten seconds. */
@@ -160,7 +166,7 @@ export function WorkForm({ command, job, entry, onClose }) {
             The start time is saved now.
           </p>
         )}
-        {form.fields.map((f) =>
+        {fieldsOf(command, job).map((f) =>
           f.check ? (
             <label key={f.key} className="op-check">
               <input

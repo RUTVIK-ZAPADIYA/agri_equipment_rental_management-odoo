@@ -1,22 +1,22 @@
 import { Link } from 'react-router-dom';
-import { Phone, Printer } from 'lucide-react';
+import { Copy, Download, ExternalLink, Phone } from 'lucide-react';
 import { Sheet } from '../../components/ui/sheet';
 import { Button } from '../../components/ui/button';
 import { Badge, Details, Loading, Timeline } from '../../components/common';
 import { SimpleTable } from '../../components/table/DataTable';
 import { col, show } from '../../components/table/columns';
-import { StatusSteps } from '../../components/BookingSheet';
+import { SheetActions } from '../../components/SheetActions';
 import { Photos } from '../../components/Photos';
-import { ConfirmationLink } from '../../components/ConfirmationLink';
-import { InvoicePrint } from './InvoicePrint';
-import { useApi, useCollection } from '../../hooks/useApi';
-import { useAuth } from '../../store/auth';
+import { useApi } from '../../hooks/useApi';
+import { api } from '../../services/api';
+import { download } from '../../services/download';
+import { useToasts } from '../../store/toasts';
 import { display, heading } from '../../utils/columns';
 import { outstanding, views } from '../../modules/views';
 import {
-  acres,
   date,
   datetime,
+  errorMessage,
   money,
   number,
   plural,
@@ -27,7 +27,64 @@ const paymentColumns = [
   col('reference', 'Reference'),
   col('amountPaise', 'Amount', 'money'),
 ];
-function InvoiceSheet({ row: i, footer, onClose }) {
+function InvoiceSheet({ row: i, actions, onClose }) {
+  const toast = useToasts((s) => s.add);
+  const attempt = (work) => async () => {
+    try {
+      await work();
+    } catch (err) {
+      toast(errorMessage(err), 'error');
+    }
+  };
+  const page = async () => {
+    const { data } = await api.get(`/operations/invoices/${i._id}/link`);
+    return window.location.origin + data.data.path;
+  };
+  const issued = i.status !== 'Draft';
+  const all = [
+    ...actions,
+    ...(issued
+      ? [
+          {
+            label: 'Copy payment link',
+            icon: Copy,
+            onSelect: attempt(async () => {
+              const link = await page();
+              try {
+                await navigator.clipboard.writeText(link);
+                toast('Payment link copied. Send it to the farmer.');
+              } catch {
+                window.prompt('Copy this link:', link);
+              }
+            }),
+          },
+          {
+            label: 'Open payment page',
+            icon: ExternalLink,
+            onSelect: attempt(async () => {
+              // Opened first: browsers block windows that appear after a wait.
+              const view = window.open('', '_blank');
+              try {
+                const link = await page();
+                if (view) view.location = link;
+                else window.location.assign(link);
+              } catch (err) {
+                view?.close();
+                throw err;
+              }
+            }),
+          },
+        ]
+      : []),
+  ];
+  if (issued)
+    all.splice(all[0]?.primary ? 1 : 0, 0, {
+      label: 'Download PDF',
+      icon: Download,
+      onSelect: attempt(() =>
+        download(`/operations/invoices/${i._id}/pdf`, i.number + '.pdf'),
+      ),
+    });
   const farmer = useApi(i.farmer ? `/farmers/${i.farmer._id}` : null);
   const history = useApi(i.farmer ? `/farmers/${i.farmer._id}/history` : null);
   const payments = history.data?.payments?.filter(
@@ -41,19 +98,7 @@ function InvoiceSheet({ row: i, footer, onClose }) {
       description={`Issued ${date(i.issuedAt)}`}
       badge={<Badge>{i.status}</Badge>}
       onClose={onClose}
-      footer={
-        <>
-          <Button
-            variant="outline"
-            onClick={() => window.print()}
-            title="Print, or save as PDF from the print dialog"
-          >
-            <Printer size={16} />
-            Print or save PDF
-          </Button>
-          {footer}
-        </>
-      }
+      footer={all.length > 0 && <SheetActions actions={all} />}
     >
       <dl className="mini-figures">
         <div>
@@ -91,14 +136,16 @@ function InvoiceSheet({ row: i, footer, onClose }) {
           ['Service', service],
           ['Booking', i.booking?.number],
           [
-            'Measured quantity',
+            'Work measured',
             i.quantity == null
               ? null
-              : `${number(i.quantity, 6)} ${i.unit?.toLowerCase() || ''}`,
+              : plural(i.quantity, i.unit?.toLowerCase() || 'hour'),
           ],
           [
             'Agreed rate',
-            i.agreedRatePaise == null ? null : money(i.agreedRatePaise),
+            i.agreedRatePaise == null
+              ? null
+              : `${money(i.agreedRatePaise)} / ${(i.unit || 'Hour').toLowerCase()}`,
           ],
           ['Subtotal', money(i.subtotalPaise)],
           [
@@ -129,170 +176,9 @@ function InvoiceSheet({ row: i, footer, onClose }) {
           }}
         />
       )}
-      <InvoicePrint invoice={i} farmer={farmer.data} service={service} />
     </Sheet>
   );
 }
-const jobSteps = [
-  'Scheduled',
-  'In Progress',
-  'Awaiting confirmation',
-  'Completed',
-];
-const verifiedSteps = [
-  ...jobSteps.slice(0, 3),
-  'Awaiting verification',
-  'Completed',
-];
-function JobSheet({ row: j, footer, onClose, onChange }) {
-  const can = useAuth((s) => s.can);
-  const measurements = useCollection(
-    can('dispatch:write') ? '/operations/measurements' : null,
-  );
-  const measured = measurements.data?.items.find((m) => m.job?._id === j._id);
-  const steps = j.requiresVerification ? verifiedSteps : jobSteps;
-  // A returned job waits at the same point as one the farmer has not confirmed.
-  const at = j.status === 'Returned' ? 'Awaiting confirmation' : j.status;
-  return (
-    <Sheet
-      title={j.booking?.number || 'Field job'}
-      description={[j.equipment?.name, j.employee?.name]
-        .filter(Boolean)
-        .join(' · ')}
-      badge={<Badge>{j.status}</Badge>}
-      onClose={onClose}
-      footer={footer}
-    >
-      <StatusSteps steps={steps} at={at} stopped={j.status === 'Cancelled'} />
-      {j.status === 'Awaiting confirmation' && <ConfirmationLink job={j._id} />}
-      {j.recordedOffline && (
-        <p className="sheet-note">
-          Recorded without a connection and received later. Times come from the
-          operator’s device, so check them before approving.
-        </p>
-      )}
-      {(j.instructions || j.reviewNote) && (
-        <Details
-          items={[
-            j.instructions && ['Instructions', j.instructions, true],
-            j.reviewNote && ['Review note', j.reviewNote, true],
-          ]}
-        />
-      )}
-      <h3 className="sub-title">Work recorded</h3>
-      <Details
-        items={[
-          [
-            'Starting reading',
-            j.startedAt ? `${number(j.startReading)} h` : null,
-          ],
-          [
-            'Ending reading',
-            j.completedAt ? `${number(j.endReading)} h` : null,
-          ],
-          [
-            'Hours worked',
-            j.completedAt ? `${number(j.workingHours)} h` : null,
-          ],
-          ['Area covered', j.completedAt ? acres(j.areaAcres) : null],
-          ['Fuel consumed', j.completedAt ? `${number(j.fuelLitres)} L` : null],
-          [
-            'Machine',
-            j.equipment && (
-              <Link to={`/equipment/${j.equipment._id}`}>
-                {j.equipment.name}
-              </Link>
-            ),
-          ],
-          j.notes && ['Notes', j.notes, true],
-        ]}
-      />
-      {j.progress?.length > 0 && (
-        <>
-          <h3 className="sub-title">Progress entries</h3>
-          <Timeline
-            items={j.progress.map((p) => ({
-              id: p._id,
-              title:
-                [
-                  p.areaAcres != null && acres(p.areaAcres),
-                  p.engineHours != null && `${number(p.engineHours)} h`,
-                  p.fuelLitres != null && `${number(p.fuelLitres)} L`,
-                ]
-                  .filter(Boolean)
-                  .join(' · ') || 'Note',
-              time: [datetime(p.at), p.recordedBy?.name]
-                .filter(Boolean)
-                .join(' · '),
-              note: p.notes,
-            }))}
-          />
-        </>
-      )}
-      <h3 className="sub-title">Timeline</h3>
-      <Timeline
-        items={[
-          {
-            title: 'Job scheduled',
-            time: datetime(j.createdAt),
-            note:
-              j.booking &&
-              `Planned ${datetime(j.booking.startAt)} to ${datetime(j.booking.endAt)}`,
-          },
-          ...(j.status === 'Cancelled'
-            ? [
-                {
-                  title: 'Job cancelled',
-                  time: datetime(j.updatedAt),
-                  state: 'stopped',
-                },
-              ]
-            : [
-                {
-                  title: 'Work started',
-                  time: j.startedAt && datetime(j.startedAt),
-                  state: j.startedAt ? 'done' : 'waiting',
-                },
-                {
-                  title: 'Work completed and measured',
-                  time: j.completedAt && datetime(j.completedAt),
-                  state: j.completedAt ? 'done' : 'waiting',
-                  note:
-                    measured &&
-                    `${plural(measured.quantity, measured.unit.toLowerCase())} recorded by ${measured.recordedBy?.name || 'a team member'}`,
-                },
-                {
-                  title: 'Farmer confirmed',
-                  time: measured?.confirmedAt && datetime(measured.confirmedAt),
-                  state: ['Awaiting verification', 'Completed'].includes(
-                    j.status,
-                  )
-                    ? 'done'
-                    : 'waiting',
-                  note: measured?.confirmedByName,
-                },
-                {
-                  title: j.requiresVerification
-                    ? 'Verified, invoice issued'
-                    : 'Invoice issued',
-                  time: j.verifiedAt && datetime(j.verifiedAt),
-                  state: j.status === 'Completed' ? 'done' : 'waiting',
-                  note: j.verifiedBy?.name,
-                },
-              ]),
-        ]}
-      />
-      <h3 className="sub-title">Photographs</h3>
-      <Photos
-        row={j}
-        resource="jobs"
-        editable={j.status === 'In Progress'}
-        onChange={onChange}
-      />
-    </Sheet>
-  );
-}
-
 function Changes({ row }) {
   const keys = [
     ...new Set([
@@ -330,7 +216,7 @@ function Changes({ row }) {
     </>
   );
 }
-function GenericSheet({ tab, row, footer, onClose, onChange }) {
+function GenericSheet({ tab, row, actions, onClose, onChange }) {
   const view = views[tab];
   const status = view.columns.find((c) => c.key === 'status');
   return (
@@ -339,7 +225,7 @@ function GenericSheet({ tab, row, footer, onClose, onChange }) {
       description={view.label}
       badge={status && show(status, row)}
       onClose={onClose}
-      footer={footer}
+      footer={actions.length > 0 && <SheetActions actions={actions} />}
     >
       <Details
         items={view.columns
@@ -451,6 +337,5 @@ function GenericSheet({ tab, row, footer, onClose, onChange }) {
 }
 export function OperationSheet(props) {
   if (props.tab === 'invoices') return <InvoiceSheet {...props} />;
-  if (props.tab === 'jobs') return <JobSheet {...props} />;
   return <GenericSheet {...props} />;
 }

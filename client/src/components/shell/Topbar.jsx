@@ -35,10 +35,9 @@ import { useAttention } from '../../hooks/useAttention';
 import { useLive, useLiveConnection } from '../../hooks/useLive';
 import { useAuth } from '../../store/auth';
 import { useToasts } from '../../store/toasts';
-import { useFinancialYear, usePreferences } from '../../store/preferences';
-import { currentYear, yearLabel } from '../../utils/period';
+import { usePreferences } from '../../store/preferences';
 import { errorMessage } from '../../utils/format';
-import { initials } from '../../utils/format';
+import { Avatar } from '../Avatar';
 import { useAppliedTheme } from '../../hooks/useTheme';
 
 const watchConnection = (notify) => {
@@ -86,39 +85,8 @@ function Breadcrumbs() {
     </nav>
   );
 }
-function YearPicker() {
-  const { year, yearStart } = useFinancialYear();
-  const set = usePreferences((s) => s.set);
-  const running = currentYear(yearStart);
-  return (
-    <Menu>
-      <Tip label="Financial year for reports">
-        <MenuTrigger asChild>
-          <Button variant="ghost" className="year-picker">
-            <CalendarRange size={16} />
-            {yearLabel(year, yearStart)}
-            <ChevronDown size={14} />
-          </Button>
-        </MenuTrigger>
-      </Tip>
-      <MenuContent label="Used by reports and analytics">
-        {Array.from({ length: 5 }, (_, i) => running - i).map((y) => (
-          <MenuItem
-            key={y}
-            tone={y === year ? 'current' : ''}
-            onSelect={() => set({ year: y === running ? null : y })}
-          >
-            {yearLabel(y, yearStart)}
-            {y === running && ' · current'}
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
-}
 export function Notifications() {
   const [open, setOpen] = useState(false);
-  const muted = usePreferences((s) => s.mutedAlerts);
   const notices = useApi('/notifications');
   const attention = useAttention();
   const refresh = notices.reload;
@@ -140,9 +108,7 @@ export function Notifications() {
     return () => clearInterval(timer);
   }, [refresh, refreshCounts]);
   const unread = (notices.data || []).filter((n) => !n.readAt).length;
-  const waiting = (attention.data || []).filter(
-    (a) => a.count && !muted.includes(a.id),
-  );
+  const waiting = (attention.data || []).filter((a) => a.count);
   const close = () => setOpen(false);
   return (
     <Popover
@@ -253,7 +219,7 @@ export function ProfileMenu() {
           aria-label={`Account menu for ${user.name}`}
           disabled={leaving}
         >
-          <span className="avatar">{initials(user.name)}</span>
+          <Avatar user={user} />
           <span className="profile-name">
             <strong>{user.name}</strong>
             <small>{user.role}</small>
@@ -262,13 +228,13 @@ export function ProfileMenu() {
         </button>
       </MenuTrigger>
       <MenuContent label={user.email}>
-        <MenuItem
-          icon={UserRound}
-          onSelect={() => navigate('/settings?section=account')}
-        >
-          Your account
+        <MenuItem icon={UserRound} onSelect={() => navigate('/settings')}>
+          Your profile
         </MenuItem>
-        <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
+        <MenuItem
+          icon={Settings}
+          onSelect={() => navigate('/settings?section=appearance')}
+        >
           Settings
         </MenuItem>
         <MenuItem
@@ -286,7 +252,6 @@ export function ProfileMenu() {
   );
 }
 export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
-  const can = useAuth((s) => s.can);
   return (
     <header className="topbar">
       <button
@@ -307,7 +272,6 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
       </button>
       <div className="topbar-right">
         <Connection />
-        {can('accounts:write') && <YearPicker />}
         <QuickCreate />
         <Notifications />
         <Tip label="Help">

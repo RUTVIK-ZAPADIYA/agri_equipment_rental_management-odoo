@@ -8,9 +8,8 @@ import {
 } from '../../components/common';
 import { Button } from '../../components/ui/button';
 import { Tabs } from '../../components/ui/tabs';
-import { useApi, useAsync, useCollection } from '../../hooks/useApi';
-import { api } from '../../services/api';
-import { datetime, duration, time } from '../../utils/format';
+import { useApi, useCollection } from '../../hooks/useApi';
+import { datetime, duration, plural } from '../../utils/format';
 import { priorities } from '../../modules/bookings';
 const midnight = (value) => {
   const at = new Date(value);
@@ -36,29 +35,7 @@ function layLanes(slots) {
     });
   return { placed, count: Math.max(1, lanes.length) };
 }
-function useVillages(bookings) {
-  const ids = Array.from(
-    new Set((bookings || []).map((b) => b.farmer?._id).filter(Boolean)),
-  );
-  return useAsync(
-    ids.length ? 'villages:' + ids.join() : null,
-    async (signal) => {
-      const farmers = await Promise.all(
-        ids.map((id) =>
-          api
-            .get(`/farmers/${id}`, { signal })
-            .then((r) => r.data.data)
-            .catch(() => null),
-        ),
-      );
-      return Object.fromEntries(
-        farmers.filter(Boolean).map((f) => [f._id, f.village?.name]),
-      );
-    },
-  );
-}
 function Queue({ queue, onAllocate, onOpen }) {
-  const villages = useVillages(queue.data?.items);
   if (queue.error)
     return <ErrorState message={queue.error} retry={queue.reload} />;
   if (!queue.data) return <Loading rows={4} />;
@@ -75,18 +52,21 @@ function Queue({ queue, onAllocate, onOpen }) {
         <li key={b._id}>
           <button type="button" onClick={() => onOpen(b)}>
             <strong>{b.farmer?.name || b.number}</strong>
-            <span className={`priority p${b.priority ?? 2}`}>
-              {priorities[b.priority ?? 2]}
-            </span>
+            {(b.priority ?? 2) < 2 && (
+              <span className={`priority p${b.priority}`}>
+                {priorities[b.priority]}
+              </span>
+            )}
             <small>
-              {[b.service?.name, villages.data?.[b.farmer?._id]]
+              {[b.service?.name, b.farmer?.village?.name]
                 .filter(Boolean)
                 .join(' · ')}
               <br />
-              {datetime(b.startAt)} to {time(b.endAt)}
+              {datetime(b.startAt)} ·{' '}
+              {plural(b.quantity, b.rateUnit.toLowerCase())}
             </small>
           </button>
-          <Button size="sm" onClick={() => onAllocate(b)}>
+          <Button size="sm" variant="outline" onClick={() => onAllocate(b)}>
             Allocate
           </Button>
         </li>

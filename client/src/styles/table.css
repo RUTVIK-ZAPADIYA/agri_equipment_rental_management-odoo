@@ -7,14 +7,15 @@
 }
 .panel-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 15px 18px 12px;
+  min-height: 44px;
+  padding: 8px 14px;
 }
 .panel-head h2 {
-  font-size: 15px;
-  font-weight: 650;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .panel-head p {
@@ -23,20 +24,20 @@
   font-size: var(--text-sm);
 }
 .panel-body {
-  padding: 4px 18px 18px;
+  padding: 4px 14px 14px;
 }
 .panel > .panel-body:first-child {
-  padding-top: 18px;
+  padding-top: 14px;
 }
 .table-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 9px 14px;
 }
 .quick-filter {
-  width: 168px;
+  width: 160px;
 }
 .quick-filter.range {
   width: auto;
@@ -91,25 +92,7 @@
   color: var(--link);
   font-weight: 600;
 }
-.view-list {
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.view-list li {
-  display: flex;
-  align-items: center;
-  border-radius: 6px;
-}
-.view-list li:hover {
-  background: var(--hover);
-}
-.view-list li > button:first-child {
-  flex: 1;
-  padding: 7px 9px;
-  font-size: var(--text);
-  text-align: left;
-}
+
 .bulk-bar {
   display: flex;
   flex-wrap: wrap;
@@ -125,13 +108,12 @@
 }
 .table-scroll {
   width: 100%;
-  max-height: max(440px, calc(100dvh - 268px));
+  max-height: max(440px, calc(100dvh - 232px));
   overflow: auto;
   border-top: 1px solid var(--line);
   transition: opacity 0.15s;
 }
-.table-scroll[aria-busy='true'],
-.card-grid[aria-busy='true'] {
+.table-scroll[aria-busy='true'] {
   opacity: 0.6;
 }
 .table-scroll table {
@@ -145,7 +127,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  height: 38px;
+  height: 34px;
   padding: 0 14px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-2);
@@ -174,10 +156,10 @@
 }
 .table-scroll td {
   height: var(--row);
-  padding: 5px 14px;
+  padding: 3px 14px;
   border-bottom: 1px solid var(--line);
   color: var(--ink-2);
-  font-size: var(--text);
+  font-size: 13.5px;
   max-width: 340px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -225,7 +207,7 @@
   position: sticky;
   right: 0;
   width: 1%;
-  padding-inline: 10px;
+  padding-inline: 10px 14px;
   background: var(--surface);
   animation: hidden-columns linear both;
   animation-timeline: scroll(nearest inline);
@@ -268,7 +250,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 9px 14px;
+  padding: 6px 14px;
   border-top: 1px solid var(--line);
   color: var(--muted);
   font-size: var(--text-sm);
@@ -285,17 +267,11 @@
 }
 .pagination select {
   width: auto;
-  height: 32px;
+  height: 30px;
   padding: 0 6px;
   font-size: var(--text-sm);
 }
-.card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
-  gap: 14px;
-  padding: 16px;
-  border-top: 1px solid var(--line);
-}
+
 @media (max-width: 1100px) {
   .table-scroll .act {
     position: static;
@@ -380,6 +356,9 @@
     animation: none;
     justify-content: flex-end;
     padding-top: 8px;
+  }
+  .table-scroll td.act:not(:has(button, a)) {
+    display: none;
   }
   .row-actions .icon-btn {
     width: 38px;

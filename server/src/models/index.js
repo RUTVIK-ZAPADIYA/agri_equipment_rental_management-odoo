@@ -51,6 +51,17 @@ export const User = model('User', {
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: roles, required: true },
   phone: str(),
+  // What people tell about themselves; see modules/users/profile.js.
+  alternatePhone: str(),
+  jobTitle: str(),
+  bio: str(),
+  dateOfBirth: Date,
+  address: str(),
+  city: str(),
+  state: str(),
+  pinCode: str(),
+  // When the current profile photo was chosen. Empty without one.
+  photoAt: Date,
   // Differences from the role's defaults; see config/permissions.js.
   permissionGrants: [{ type: String, enum: allPermissions }],
   permissionRevokes: [{ type: String, enum: allPermissions }],
@@ -68,12 +79,29 @@ export const User = model('User', {
   tokenVersion: { type: Number, default: 0 },
   ...soft,
 });
+/** Kept apart from the account, so lists never load pictures. */
+export const UserPhoto = model('UserPhoto', {
+  user: { ...ref('User'), unique: true },
+  data: { type: Buffer, required: true },
+  type: str(true),
+});
+/** One document: the company details printed on bills. */
+export const Business = model('Business', {
+  key: { type: String, default: 'business', unique: true },
+  name: str(true),
+  address: str(),
+  phone: str(),
+  email: str(),
+  taxId: str(),
+  bankDetails: str(),
+  invoiceNote: str(),
+});
 export const Employee = model('Employee', {
   user: { ...ref('User', false), unique: true, sparse: true },
   scheduleVersion: nonnegative,
   hourlyRatePaise: money(),
   name: str(true),
-  phone: str(true),
+  phone: str(),
   jobTitle: str(),
   active: { type: Boolean, default: true },
   ...soft,
@@ -188,6 +216,13 @@ export const Equipment = model(
     ],
   ],
 );
+// All rentals are charged by the hour. The other units remain only so that
+// bills and bookings made before this rule stay as they were agreed.
+const rentalUnit = {
+  type: String,
+  enum: ['Hour', 'Acre', 'Day'],
+  default: 'Hour',
+};
 export const RentalService = model(
   'RentalService',
   {
@@ -199,10 +234,11 @@ export const RentalService = model(
       type: [ref('EquipmentCategory')],
       default: undefined,
     },
-    // Unset: hourly and per-acre work needs an operator, daily tool hire does not.
-    withOperator: Boolean,
+    // Off for small tools that a farmer takes along against a deposit.
+    withOperator: { type: Boolean, default: true },
+    // Older services had a speed for work priced by area.
     acresPerHour: { type: Number, min: 0.01 },
-    unit: { type: String, enum: ['Hour', 'Acre', 'Day'], required: true },
+    unit: rentalUnit,
     currentRatePaise: money(true),
     rateVersion: { type: Number, default: 1 },
     active: { type: Boolean, default: true },
@@ -220,7 +256,7 @@ export const RentalRate = model(
   {
     service: ref('RentalService'),
     ratePaise: money(true),
-    unit: { type: String, enum: ['Hour', 'Acre', 'Day'], required: true },
+    unit: rentalUnit,
     version: { type: Number, required: true },
     effectiveFrom: { type: Date, default: Date.now },
     changedBy: ref('User'),
@@ -249,7 +285,9 @@ export const Booking = model(
       default: 'Pending',
     },
     agreedRatePaise: money(true),
-    rateUnit: { type: String, enum: ['Hour', 'Acre', 'Day'], required: true },
+    rateUnit: rentalUnit,
+    // A tool lent without an operator, against a deposit.
+    toolHire: { type: Boolean, default: false },
     rateVersion: { type: Number, required: true },
     quantity: { type: Number, min: 0.000001, required: true },
     groupReference: str(),
@@ -264,7 +302,8 @@ export const Booking = model(
     season: str(),
     allocated: { type: Boolean, default: false },
     // Set by the server when the request arrives; decides first come, first served.
-    requestedAt: { type: Date, default: Date.now, immutable: true },
+    // No default: filling it in on an older booking would count as changing it.
+    requestedAt: { type: Date, immutable: true },
     estimatedHours: { type: Number, min: 0 },
     estimatePaise: money(),
     // Where the request stands in the automatic queue. Absent on older bookings.
@@ -609,12 +648,13 @@ export const Payment = model(
     amountPaise: money(true),
     method: {
       type: String,
-      enum: ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Deposit'],
+      enum: ['Cash', 'UPI', 'Online', 'Bank Transfer', 'Card', 'Deposit'],
       required: true,
     },
     reference: str(),
     idempotencyKey: { type: String, required: true, unique: true },
-    receivedBy: ref('User'),
+    // Empty when the farmer paid online.
+    receivedBy: ref('User', false),
     paidAt: { type: Date, default: Date.now },
   },
   [
@@ -630,6 +670,24 @@ export const Payment = model(
       },
     ],
   ],
+);
+/** One attempt to pay a bill through Razorpay. */
+export const PaymentOrder = model(
+  'PaymentOrder',
+  {
+    orderId: { type: String, required: true, unique: true },
+    invoice: ref('Invoice'),
+    amountPaise: money(true),
+    paymentId: str(),
+    // Review: the money arrived after the bill was settled another way.
+    status: {
+      type: String,
+      enum: ['Created', 'Paid', 'Review'],
+      default: 'Created',
+    },
+    checks: nonnegative,
+  },
+  [[{ invoice: 1, status: 1 }, {}]],
 );
 export const Deposit = model('Deposit', {
   equipment: ref('Equipment', false),

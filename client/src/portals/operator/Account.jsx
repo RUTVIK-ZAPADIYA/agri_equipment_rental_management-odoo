@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import { Download, LogOut } from 'lucide-react';
+import { Download, LogOut, Pencil } from 'lucide-react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { Details, FieldInput } from '../../components/common';
+import { Avatar } from '../../components/Avatar';
+import { FieldInput } from '../../components/common';
+import { ProfileForm } from '../../components/ProfileForm';
+import { Sheet } from '../../components/ui/sheet';
 import { useInstall } from '../../pwa/install';
 import { useAuth } from '../../store/auth';
 import { usePreferences } from '../../store/preferences';
@@ -16,6 +19,7 @@ export function Account() {
   const prompt = useInstall((s) => s.prompt);
   const toast = useToasts((s) => s.add);
   const [asking, setAsking] = useState(false);
+  const [editing, setEditing] = useState(false);
   const leave = async () => {
     try {
       await logout();
@@ -26,13 +30,23 @@ export function Account() {
   return (
     <>
       <h1>Account</h1>
-      <Details
-        items={[
-          ['Name', user.name],
-          ['Email', user.email],
-          ['Role', user.role],
-        ]}
-      />
+      <div className="profile-picture">
+        <Avatar user={user} large />
+        <div>
+          <strong>{user.name}</strong>
+          <p>{user.email}</p>
+          {user.bio && <p>{user.bio}</p>}
+        </div>
+      </div>
+      <button
+        type="button"
+        className="op-button light"
+        disabled={!online}
+        onClick={() => setEditing(true)}
+      >
+        <Pencil size={20} />
+        Edit profile
+      </button>
       {prompt && (
         <button
           type="button"
@@ -67,7 +81,16 @@ export function Account() {
         <LogOut size={20} />
         Sign out
       </button>
-      {!online && <p className="op-hint">Signing out needs a connection.</p>}
+      {!online && (
+        <p className="op-hint">
+          Editing your profile and signing out need a connection.
+        </p>
+      )}
+      {editing && (
+        <Sheet title="Your profile" onClose={() => setEditing(false)}>
+          <ProfileForm />
+        </Sheet>
+      )}
       {asking && (
         <ConfirmDialog
           title="Sign out with unsent work?"

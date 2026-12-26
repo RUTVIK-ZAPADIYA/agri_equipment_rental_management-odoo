@@ -7,6 +7,7 @@ import { audit, difference } from '../../services/audit.js';
 import {
   accountDetails,
   assertDelegable,
+  ensureEmployee,
   linkEmployee,
   unlinkEmployee,
 } from '../users/service.js';
@@ -38,6 +39,10 @@ export async function list(resource, query) {
     delete item.tokenVersion;
     delete item.passwordHash;
     delete item.__v;
+    // Private details are for the person’s own profile page.
+    if (resource === 'users')
+      for (const key of ['dateOfBirth', 'address', 'city', 'state', 'pinCode'])
+        delete item[key];
   }
   if (resource === 'users') await accountDetails(items);
   return {
@@ -68,6 +73,15 @@ async function reference(model, recordId, session) {
     422,
     `The selected ${model.modelName.toLowerCase()} is unavailable.`,
   );
+}
+/** Other equipment listed with a tractor is pulled by it, so a job needs both. */
+export async function implementsAmong(categories, session = null) {
+  const rows = await M.EquipmentCategory.find({
+    _id: { $in: categories },
+  }).session(session);
+  return rows.some((c) => c.name === 'Tractor')
+    ? rows.filter((c) => c.name !== 'Tractor').map((c) => c._id)
+    : [];
 }
 async function prepare(resource, input, old, req, session) {
   const data = { ...input };
@@ -157,6 +171,21 @@ async function prepare(resource, input, old, req, session) {
   if (resource === 'rental-services') {
     for (const category of merged.categories)
       await reference(M.EquipmentCategory, category, session);
+    const same = (a, b) =>
+      a.length === b.length &&
+      a.every((c) => b.map(String).includes(String(c)));
+    if (
+      data.implementCategories === undefined &&
+      (!old ||
+        old.implementCategories === undefined ||
+        !same(merged.categories, old.categories))
+    ) {
+      data.implementCategories = await implementsAmong(
+        merged.categories,
+        session,
+      );
+      merged.implementCategories = data.implementCategories;
+    }
     const attached = (merged.implementCategories || []).map(String);
     const all = merged.categories.map(String);
     assert(
@@ -269,6 +298,7 @@ export async function save(resource, input, recordId, req) {
     if (resource === 'users') {
       if (old && record.role !== old.role) await unlinkEmployee(old, session);
       if (employee) await linkEmployee(req, record, employee, session);
+      else await ensureEmployee(req, record, session);
     }
     await audit(
       req,

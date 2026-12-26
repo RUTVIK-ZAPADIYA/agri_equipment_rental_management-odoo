@@ -8,7 +8,7 @@ export const daysBetween = (from, to) =>
   Math.round((Date.parse(to) - Date.parse(from)) / dayMs) + 1;
 const pad = (n) => String(n).padStart(2, '0');
 
-export function currentYear(startMonth, day = today()) {
+export function currentYear(startMonth = 4, day = today()) {
   const [year, month] = day.split('-').map(Number);
   return month >= startMonth ? year : year - 1;
 }
@@ -17,7 +17,7 @@ export function yearRange(year, startMonth, day = today()) {
   const end = addDays(`${year + 1}-${pad(startMonth)}-01`, -1);
   return { from, to: end > day ? day : end };
 }
-export const yearLabel = (year, startMonth) =>
+export const yearLabel = (year, startMonth = 4) =>
   startMonth === 1 ? `FY ${year}` : `FY ${year}–${String(year + 1).slice(2)}`;
 
 // Indian cropping seasons.
@@ -40,7 +40,7 @@ export function seasonRange(day = today()) {
     to: day,
   };
 }
-export function presetRange(preset, { year, yearStart } = {}, day = today()) {
+export function presetRange(preset, day = today()) {
   if (preset === 'today') return { from: day, to: day };
   if (preset === 'week')
     return {
@@ -49,7 +49,7 @@ export function presetRange(preset, { year, yearStart } = {}, day = today()) {
     };
   if (preset === 'month') return { from: day.slice(0, 8) + '01', to: day };
   if (preset === 'season') return seasonRange(day);
-  return yearRange(year, yearStart, day);
+  return yearRange(currentYear(4, day), 4, day);
 }
 export function previousRange({ from, to }) {
   const length = daysBetween(from, to);

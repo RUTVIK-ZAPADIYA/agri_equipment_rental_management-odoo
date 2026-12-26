@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import {
   CalendarDays,
   CircleCheck,
+  ClipboardCheck,
   Inbox,
   Plus,
   Rows3,
@@ -22,11 +23,11 @@ import {
   bookingActions,
   bookingStatuses,
   priorities,
+  progressOf,
 } from '../modules/bookings';
-import { queueStates } from '../modules/automation';
 import { useAuth } from '../store/auth';
 import { api } from '../services/api';
-import { money } from '../utils/format';
+import { money, plural } from '../utils/format';
 const dayStart = (day, add = 0) => {
   const at = new Date(day + 'T00:00:00');
   at.setDate(at.getDate() + add);
@@ -39,18 +40,20 @@ const columns = [
   col('startAt', 'Start', 'datetime'),
   col('endAt', 'End', 'datetime', { optional: true }),
   col('agreedRatePaise', 'Agreed rate', 'money', {
-    render: (b) => `${money(b.agreedRatePaise)} / ${b.rateUnit}`,
+    optional: true,
+    render: (b) => `${money(b.agreedRatePaise)} / ${b.rateUnit.toLowerCase()}`,
   }),
-  col('quantity', 'Quantity', 'number'),
-  col('status', 'Status', 'badge'),
+  col('quantity', 'Booked for', null, {
+    align: 'right',
+    render: (b) => plural(b.quantity, b.rateUnit.toLowerCase()),
+  }),
+  col('status', 'Status', 'badge', { value: progressOf }),
   col('allocated', 'Machine', null, {
     value: allocationOf,
   }),
-  col('queue.state', 'Queue', null, {
-    value: (b) => queueStates[b.queue?.state],
-  }),
-  col('source', 'Source'),
+  col('source', 'Source', null, { optional: true }),
   col('priority', 'Priority', null, {
+    optional: true,
     value: (b) => b.priority ?? 2,
     render: (b) => priorities[b.priority ?? 2],
   }),
@@ -144,6 +147,20 @@ const views = {
       description: 'Confirmed bookings without a machine appear here.',
     },
   },
+  check: {
+    label: 'Work to check',
+    icon: ClipboardCheck,
+    permission: 'jobs:verify',
+    title: 'Work to check',
+    description:
+      'Finished work that someone checks before the invoice is issued.',
+    filters: shared,
+    params: { work: 'Awaiting verification' },
+    empty: {
+      title: 'Nothing to check',
+      description: 'Work that needs a second look before billing appears here.',
+    },
+  },
   calendar: {
     label: 'Calendar',
     icon: CalendarDays,
@@ -159,7 +176,12 @@ export function Bookings() {
   const [action, setAction] = useState(null);
   const [creating, setCreating] = useState(false);
   const [revision, setRevision] = useState(0);
-  const id = views[params.get('view')] ? params.get('view') : 'all';
+  const allowed = Object.entries(views).filter(
+    ([, v]) => !v.permission || can(v.permission),
+  );
+  const id = allowed.some(([key]) => key === params.get('view'))
+    ? params.get('view')
+    : 'all';
   const view = views[id];
   const group = params.get('group');
   const refresh = () => setRevision((r) => r + 1);
@@ -178,7 +200,7 @@ export function Bookings() {
       <div className="page-tabs">
         <Tabs
           label="Booking views"
-          items={Object.entries(views).map(([key, v]) => ({
+          items={allowed.map(([key, v]) => ({
             id: key,
             label: v.label,
             icon: v.icon,

@@ -23,15 +23,6 @@ const linked = (key, label, resource) => ({
 });
 const equipment = linked('equipment', 'Equipment', 'equipment');
 const open = ['Issued', 'Partially Paid'];
-const jobStatuses = [
-  'Scheduled',
-  'In Progress',
-  'Awaiting confirmation',
-  'Awaiting verification',
-  'Returned',
-  'Completed',
-  'Cancelled',
-];
 const repairStatuses = [
   'Reported',
   'Planned',
@@ -170,7 +161,7 @@ export const views = {
     columns: [
       col('number', 'Invoice'),
       col('farmer.name', 'Farmer'),
-      col('booking.number', 'Booking'),
+      col('booking.number', 'Booking', null, { optional: true }),
       col('issuedAt', 'Issued', 'date'),
       col('quantity', 'Quantity', 'number', { optional: true }),
       col('unit', 'Unit', null, { optional: true }),
@@ -209,7 +200,8 @@ export const views = {
   payments: {
     label: 'Payments received',
     title: 'Payments & collections',
-    description: 'Money received against invoices, by cash, UPI or deposit.',
+    description:
+      'Money received against invoices: cash, UPI, online and deposits.',
     search: 'Search invoice, farmer or reference…',
     columns: [
       col('invoice.number', 'Invoice'),
@@ -223,7 +215,7 @@ export const views = {
       oneOf(
         'method',
         'Methods',
-        ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Deposit'],
+        ['Cash', 'UPI', 'Online', 'Bank Transfer', 'Card', 'Deposit'],
         { quick: true },
       ),
       linked('farmer', 'Farmer', 'farmers'),
@@ -342,11 +334,11 @@ export const views = {
       col('status', 'Status', 'badge'),
       col('mechanic.name', 'Mechanic'),
       col('dueAt', 'Due date', 'date'),
-      col('dueHours', 'Due at', 'hours'),
+      col('dueHours', 'Due at', 'hours', { optional: true }),
       col('startedAt', 'Started', 'datetime', { optional: true }),
       col('completedAt', 'Completed', 'datetime', { optional: true }),
       col('downtimeMinutes', 'Downtime', 'duration', { optional: true }),
-      col('costPaise', 'Repair cost', 'money'),
+      col('costPaise', 'Repair cost', 'money', { optional: true }),
       col('reportedBy.name', 'Reported by', null, { optional: true }),
       col('work', 'Work performed', null, { optional: true }),
     ],
@@ -488,7 +480,7 @@ export const views = {
     columns: [
       col('equipment.name', 'Tool'),
       col('farmer.name', 'Farmer'),
-      col('booking.number', 'Booking'),
+      col('booking.number', 'Booking', null, { optional: true }),
       col('checkedOutAt', 'Checked out', 'datetime'),
       col('dueAt', 'Due back', 'datetime'),
       col('status', 'Deposit', 'badge', {
@@ -503,7 +495,10 @@ export const views = {
       col('returnCondition', 'Condition in', null, { optional: true }),
       col('damagePaise', 'Damage charge', 'money', { optional: true }),
       col('latePaise', 'Late charge', 'money', { optional: true }),
-      col('refundedPaise', 'Refunded', 'money'),
+      col('refundedPaise', 'Refunded', 'money', {
+        // Nothing is refunded while the tool is still out.
+        value: (r) => (r.status === 'Held' ? null : r.refundedPaise),
+      }),
     ],
     filters: [
       oneOf(
@@ -522,64 +517,12 @@ export const views = {
     empty: {
       title: 'No tools checked out',
       description:
-        'Check out a tool from a confirmed daily booking to start a deposit record.',
-    },
-  },
-  jobs: {
-    label: 'Work orders',
-    title: 'Field jobs',
-    description: 'Assigned work, meter readings and completion.',
-    server: true,
-    search: 'Search by booking number…',
-    columns: [
-      col('booking.number', 'Booking'),
-      col('equipment.name', 'Machine'),
-      col('employee.name', 'Operator'),
-      col('booking.startAt', 'Planned start', 'datetime'),
-      col('status', 'Status', 'badge'),
-      col('booking.endAt', 'Planned end', 'datetime', { optional: true }),
-      col('startedAt', 'Started', 'datetime', { optional: true }),
-      col('completedAt', 'Completed', 'datetime', { optional: true }),
-      col('startReading', 'Start reading', 'hours', { optional: true }),
-      col('endReading', 'End reading', 'hours', { optional: true }),
-      col('workingHours', 'Hours worked', 'hours'),
-      col('areaAcres', 'Area covered', 'acres'),
-      col('fuelLitres', 'Fuel', 'litres'),
-    ],
-    filters: [
-      byServer(jobStatuses),
-      equipment,
-      range('completedAt', 'Completed'),
-    ],
-    empty: {
-      title: 'No field jobs',
-      description:
-        'A job is created when a confirmed booking is given a machine and operator.',
-    },
-  },
-  measurements: {
-    label: 'Measurements',
-    title: 'Measurement history',
-    description: 'Quantities recorded in the field and confirmed by farmers.',
-    permission: 'dispatch:write',
-    search: 'Search by person…',
-    columns: [
-      col('recordedAt', 'Recorded', 'datetime'),
-      col('job.startedAt', 'Job started', 'datetime'),
-      col('quantity', 'Quantity', 'number'),
-      col('unit', 'Unit'),
-      col('recordedBy.name', 'Recorded by'),
-      col('confirmedByName', 'Confirmed by'),
-      col('confirmedAt', 'Confirmed', 'datetime'),
-    ],
-    empty: {
-      title: 'No measurements yet',
-      description: 'Completing a job records its billable quantity here.',
+        'Check out a tool from a confirmed tool booking to start a deposit record.',
     },
   },
   board: {
     label: 'Schedule board',
-    title: 'Dispatch & scheduling',
+    title: 'Dispatch & operators',
     description: 'Give confirmed bookings a machine and an operator.',
   },
   allocations: {

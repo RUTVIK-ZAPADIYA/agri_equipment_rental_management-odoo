@@ -107,8 +107,8 @@ export const schemas = {
       categories: z.array(id).max(20).default([]),
       implementCategories: z.array(id).max(20).optional(),
       withOperator: z.boolean().optional(),
-      acresPerHour: z.number().min(0.01).max(1000).nullable().optional(),
-      unit: z.enum(['Hour', 'Acre', 'Day']),
+      // Every rental is charged by the hour.
+      unit: z.literal('Hour', 'Rentals are charged by the hour.').optional(),
       currentRatePaise: amount,
       active: z.boolean().default(true),
       rateReason: text.min(3).optional(),

@@ -20,7 +20,9 @@ const waiting = {
 };
 const rank = (b) =>
   // A manager's audited decision comes first; otherwise the order of arrival.
-  b.queue.expeditedAt ? [0, +b.queue.expeditedAt] : [1, +b.requestedAt];
+  b.queue.expeditedAt
+    ? [0, +b.queue.expeditedAt]
+    : [1, +(b.requestedAt || b.createdAt)];
 export const inOrder = (a, b) =>
   rank(a)[0] - rank(b)[0] ||
   rank(a)[1] - rank(b)[1] ||
@@ -28,7 +30,7 @@ export const inOrder = (a, b) =>
 /** Everyone in the queue, oldest request first. The server recorded the times. */
 export async function queueOrder() {
   const rows = await M.Booking.find(waiting)
-    .select('requestedAt queue startAt')
+    .select('requestedAt createdAt queue startAt')
     .lean();
   return rows.sort(inOrder);
 }
@@ -36,14 +38,7 @@ export async function queueOrder() {
 export function estimate(quantity, ratePaise, discountPaise = 0) {
   return Math.max(0, Math.round(quantity * ratePaise) - discountPaise);
 }
-export const needsOperator = (service) =>
-  service.withOperator ?? service.unit !== 'Day';
-export const workHours = (service, quantity) =>
-  service.unit === 'Hour'
-    ? quantity
-    : service.unit === 'Acre' && service.acresPerHour
-      ? Number((quantity / service.acresPerHour).toFixed(2))
-      : undefined;
+export const needsOperator = (service) => service.withOperator !== false;
 const issue = (code, reason) => ({ issue: { code, reason } });
 /**
  * Validates the request and works out what it needs. Anything a person has to
@@ -89,17 +84,8 @@ export async function examine(booking, settings) {
     );
   if (operator && !settings.allocation.assignOperators)
     return issue('OPERATOR_MANUAL', 'Operators are assigned by a dispatcher.');
-  if (
-    operator &&
-    service.unit === 'Acre' &&
-    booking.quantity > field.areaAcres * 1.05
-  )
-    return issue(
-      'AREA',
-      `The request is for ${booking.quantity} acres, but the field has ${field.areaAcres}.`,
-    );
-  const hours = workHours(service, booking.quantity);
-  if (hours && hours * hour > booking.endAt - booking.startAt + minute)
+  const hours = booking.quantity;
+  if (hours * hour > booking.endAt - booking.startAt + minute)
     return issue(
       'DURATION',
       `The work needs about ${hours} hours, longer than the requested time.`,
@@ -255,7 +241,7 @@ async function park(booking, state, { code, reason }, extra = {}) {
           event: 'manager.allocation',
           record: booking,
           facts,
-          path: '/automation?tab=queue',
+          path: `/bookings?find=${booking.number}`,
           key: `park:${booking._id}:${code}:${+booking.startAt}`,
         },
       );

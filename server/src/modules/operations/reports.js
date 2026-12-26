@@ -3,14 +3,7 @@ import * as M from '../../models/index.js';
 import { assert } from '../../utils/errors.js';
 import { form } from './shared.js';
 const filters = form({
-  report: z.enum([
-    'revenue',
-    'bookings',
-    'farmers',
-    'villages',
-    'machines',
-    'operators',
-  ]),
+  report: z.enum(['revenue', 'bookings', 'farmers', 'machines', 'operators']),
   period: z.enum(['day', 'week', 'month', 'season']),
   from: z.iso.date(),
   to: z.iso.date(),
@@ -214,15 +207,14 @@ export async function reports(query, financial) {
       },
       { $sort: { jobs: -1 } },
     ]);
-  const village = report === 'villages';
   return M.Invoice.aggregate([
     { $match: { issuedAt: range, status: { $nin: ['Void', 'Draft'] } } },
     ...join(M.Farmer, 'farmer', 'customer'),
     ...join(M.Village, 'customer.village', 'location'),
     {
       $group: {
-        _id: village ? '$customer.village' : '$farmer',
-        name: { $first: village ? '$location.name' : '$customer.name' },
+        _id: '$farmer',
+        name: { $first: '$customer.name' },
         village: { $first: '$location.name' },
         invoices: sum(1),
         invoicedPaise: sum('$totalPaise'),
@@ -230,7 +222,7 @@ export async function reports(query, financial) {
         outstandingPaise: sum({ $subtract: ['$totalPaise', '$paidPaise'] }),
       },
     },
-    { $project: { _id: 0, ...(village ? { village: 0 } : {}) } },
+    { $project: { _id: 0 } },
     { $sort: { outstandingPaise: -1 } },
   ]);
 }

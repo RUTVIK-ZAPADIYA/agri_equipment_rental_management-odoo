@@ -13,7 +13,7 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  min-height: 58px;
+  min-height: 50px;
   padding: 0 var(--page-x);
 }
 .tab-head .topbar-right :is(.connection, button, strong, small) {
@@ -69,9 +69,9 @@
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  min-height: 44px;
-  padding: 0 13px;
-  border-bottom: 3px solid transparent;
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
   color: var(--side-ink);
   font-size: var(--text);
   font-weight: 550;
@@ -95,22 +95,22 @@
   color: var(--danger-ink);
 }
 .section-title {
-  margin: 22px 0 12px;
+  margin: 18px 0 10px;
   font-size: var(--text-lg);
   font-weight: 650;
 }
 .quick-start {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 .quick-start :is(a, button) {
   display: flex;
   align-items: center;
-  gap: 11px;
-  min-height: 60px;
-  padding: 0 16px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
@@ -129,17 +129,20 @@
 .queues {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
-  gap: 16px;
+  gap: 14px;
   align-items: start;
-  margin-top: 16px;
+  margin-top: 14px;
 }
 .queue li {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 56px;
-  padding: 9px 16px;
+  min-height: 48px;
+  padding: 8px 14px;
   border-top: 1px solid var(--line);
+}
+.queue li > button strong {
+  display: inline;
 }
 .queue li > div {
   flex: 1;

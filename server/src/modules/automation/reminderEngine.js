@@ -260,7 +260,7 @@ async function followUps(now, { reminders }) {
         key: `unconfirmed:${job._id}:${job.revision}`,
         event: 'manager.verify',
         ...(job.booking ? { record: job.booking } : {}),
-        path: '/jobs?status=Awaiting+confirmation',
+        path: `/bookings?find=${job.booking?.number || ''}`,
       },
     );
   const reports = await M.MaintenanceRecord.find({

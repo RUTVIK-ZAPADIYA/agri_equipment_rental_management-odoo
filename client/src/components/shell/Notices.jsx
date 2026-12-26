@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Check } from 'lucide-react';
 import { api } from '../../services/api';
-import { kindOf } from '../../modules/notices';
+import { kindOf, placeOf } from '../../modules/notices';
 import { ago, errorMessage } from '../../utils/format';
 import { useToasts } from '../../store/toasts';
 export function NoticeList({ notices, reload, onNavigate }) {
@@ -18,8 +18,7 @@ export function NoticeList({ notices, reload, onNavigate }) {
     <ul className="notice-list">
       {notices.map((n) => {
         const kind = kindOf(n);
-        // Newer messages name the page they are about.
-        const to = n.path || kind.to;
+        const to = placeOf(n);
         const body = (
           <>
             <strong>{n.title}</strong>

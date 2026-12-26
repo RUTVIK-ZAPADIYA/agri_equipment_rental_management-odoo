@@ -11,13 +11,15 @@ import {
 import { DataTable } from '../src/components/table/DataTable';
 import { col } from '../src/components/table/columns';
 import { TooltipProvider } from '../src/components/ui/menu';
-import { BookingForm } from '../src/components/BookingForm';
+import { FormFields } from '../src/components/form/FormFields';
+import { BookingForm, suggestEnd } from '../src/components/BookingForm';
 import { validate } from '../src/components/form/rules';
 import { allowedGroups, currentItem } from '../src/navigation/nav';
 import { groupExpenses } from '../src/modules/reports';
 import { usePreferences } from '../src/store/preferences';
 import { useAuth } from '../src/store/auth';
 import { api } from '../src/services/api';
+import { forget } from '../src/services/cache';
 import {
   fillPeriods,
   previousRange,
@@ -65,6 +67,7 @@ function table(props) {
   );
 }
 beforeEach(() => {
+  forget();
   localStorage.clear();
   act(() => usePreferences.setState({ tables: {} }));
 });
@@ -140,7 +143,7 @@ test('an incomplete booking is explained and never sent', async () => {
   const service = {
     _id: 's',
     name: 'Seed Drill',
-    unit: 'Acre',
+    unit: 'Hour',
     currentRatePaise: 90000,
   };
   render(<BookingForm service={service} onClose={() => {}} />);
@@ -148,6 +151,29 @@ test('an incomplete booking is explained and never sent', async () => {
   expect(await screen.findByText('Farmer is required.')).toBeTruthy();
   expect(screen.getByText('Start is required.')).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
+});
+
+test('the end of a booking follows from its quantity', () => {
+  const from = { startAt: '2027-01-05T08:00' };
+  const end = (quantity) => suggestEnd({}, { ...from, quantity });
+  expect(end('2.5')).toBe('2027-01-05T10:30');
+  expect(end(72)).toBe('2027-01-08T08:00');
+  expect(end('')).toBe('');
+  expect(suggestEnd({}, { startAt: '', quantity: 2 })).toBe('');
+});
+
+test('rarely needed fields stay behind one line unless they are filled', () => {
+  const fields = [
+    { key: 'name', label: 'Name' },
+    { key: 'notes', label: 'Notes', more: true },
+  ];
+  const show = (values, errors) =>
+    render(
+      <FormFields fields={fields} values={values} errors={errors} />,
+    ).container.querySelector('details').open;
+  expect(show({ name: 'A' })).toBe(false);
+  expect(show({ notes: 'Kept' })).toBe(true);
+  expect(show({}, { notes: 'Too long' })).toBe(true);
 });
 
 test('form rules check hidden, conditional and typed fields', () => {
@@ -211,7 +237,7 @@ test('expenses are grouped by category within India-time days', () => {
 
 test('navigation matches module views and respects each role', () => {
   const at = (pathname, search = '') => currentItem({ pathname, search })?.to;
-  expect(at('/billing', '?tab=payments')).toBe('/billing?tab=payments');
+  expect(at('/billing', '?tab=payments')).toBe('/billing');
   expect(at('/billing', '?status=open')).toBe('/billing');
   expect(at('/farmers/abc')).toBe('/farmers');
   const links = (role) =>

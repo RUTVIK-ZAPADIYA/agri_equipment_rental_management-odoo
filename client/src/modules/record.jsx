@@ -17,7 +17,14 @@ export function recordDetails(config, record) {
       else if (f.type === 'money') shown = value == null ? null : money(value);
       else if (f.type === 'date') shown = date(value);
       else if (f.type === 'checkbox')
-        shown = <Badge>{value ? 'Active' : 'Inactive'}</Badge>;
+        shown =
+          f.key === 'active' ? (
+            <Badge>{value ? 'Active' : 'Inactive'}</Badge>
+          ) : value ? (
+            'Yes'
+          ) : (
+            'No'
+          );
       else if (f.key === 'status') shown = <Badge>{value}</Badge>;
       else if (f.key === 'areaAcres') shown = acres(value);
       else if (f.type === 'number' && value != null) shown = number(value, 6);

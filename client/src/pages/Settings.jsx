@@ -1,41 +1,39 @@
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight,
-  Bell,
   Building2,
-  CalendarRange,
   KeyRound,
   Monitor,
   Moon,
   Palette,
   Sun,
-  Tags,
   UserRound,
 } from 'lucide-react';
 import {
-  Badge,
-  Details,
+  ErrorState,
   FieldInput,
+  Loading,
   PageHeader,
   Panel,
 } from '../components/common';
+import { FormFields } from '../components/form/FormFields';
+import {
+  focusFirstError,
+  serverErrors,
+  validate,
+} from '../components/form/rules';
+import { ProfileForm } from '../components/ProfileForm';
 import { Button } from '../components/ui/button';
-import { attentionChecks } from '../hooks/useAttention';
+import { useApi } from '../hooks/useApi';
 import { useAuth } from '../store/auth';
 import { useToasts } from '../store/toasts';
 import { usePreferences } from '../store/preferences';
 import { api } from '../services/api';
 import { errorMessage } from '../utils/format';
-import { currentYear, yearLabel } from '../utils/period';
 import {
   isStrongPassword,
   passwordRequirement,
 } from '../../../shared/password-policy';
-const months = Array.from({ length: 12 }, (_, i) =>
-  new Date(2000, i, 1).toLocaleDateString('en-IN', { month: 'long' }),
-);
-const here = 'Saved in this browser.';
 function Choice({ label, value, options, onChange }) {
   return (
     <fieldset className="choice">
@@ -60,7 +58,7 @@ function Choice({ label, value, options, onChange }) {
 function Appearance() {
   const p = usePreferences();
   return (
-    <Panel title="Appearance" description={here}>
+    <Panel title="Appearance" description="Saved in this browser.">
       <Choice
         label="Theme"
         value={p.theme}
@@ -71,228 +69,130 @@ function Appearance() {
           ['system', 'Match this device', Monitor],
         ]}
       />
-      <Choice
-        label="Table density"
-        value={p.density}
-        onChange={(density) => p.set({ density })}
-        options={[
-          ['comfortable', 'Comfortable'],
-          ['compact', 'Compact'],
-        ]}
-      />
-      <Choice
-        label="Rows per page"
-        value={p.pageSize}
-        onChange={(pageSize) => p.set({ pageSize })}
-        options={[15, 25, 50, 100].map((n) => [n, String(n)])}
-      />
-      <div className="setting-row">
-        <div>
-          <strong>Table layouts and saved filters</strong>
-          <p>
-            Restore the default columns, page sizes and filters on every table.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={!Object.keys(p.tables).length}
-          onClick={() => p.set({ tables: {} })}
-        >
-          Reset tables
-        </Button>
-      </div>
     </Panel>
+  );
+}
+const companyFields = [
+  { key: 'name', label: 'Business name', required: true, max: 100 },
+  { key: 'phone', label: 'Phone', type: 'tel', max: 40 },
+  { key: 'email', label: 'Email', type: 'email' },
+  { key: 'taxId', label: 'GSTIN', max: 20 },
+  {
+    key: 'address',
+    label: 'Address',
+    type: 'textarea',
+    max: 300,
+  },
+  {
+    key: 'bankDetails',
+    label: 'Bank or UPI details',
+    type: 'textarea',
+    max: 400,
+    hint: 'Shown on bills for people who do not pay online.',
+  },
+  {
+    key: 'invoiceNote',
+    label: 'Note at the end of every invoice',
+    type: 'textarea',
+    max: 300,
+  },
+];
+/** Details typed into this browser before the server kept them. */
+function earlier() {
+  try {
+    const { state } = JSON.parse(localStorage.getItem('agridesk-preferences'));
+    return state.letterhead?.name ? state.letterhead : {};
+  } catch {
+    return {};
+  }
+}
+const companyValues = (row) =>
+  Object.fromEntries(companyFields.map((f) => [f.key, row[f.key] || '']));
+function CompanyForm({ saved, onSaved }) {
+  const editable = useAuth((s) => s.can('accounts:write'));
+  const toast = useToasts((s) => s.add);
+  const [values, setValues] = useState(() =>
+    companyValues(saved._id ? saved : { ...saved, ...earlier() }),
+  );
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const form = useRef(null);
+  const same = JSON.stringify(values) === JSON.stringify(companyValues(saved));
+  async function submit(event) {
+    event.preventDefault();
+    const found = validate(companyFields, values);
+    setErrors(found);
+    setError('');
+    if (Object.keys(found).length) return focusFirstError(form.current);
+    setBusy(true);
+    try {
+      await api.put('/business', values);
+      toast('Company details saved. New bills use them.');
+      onSaved();
+    } catch (err) {
+      setErrors(serverErrors(err));
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form ref={form} onSubmit={submit} noValidate>
+      <fieldset className="plain" disabled={!editable}>
+        <FormFields
+          fields={companyFields}
+          values={values}
+          errors={errors}
+          onChange={(key, value) => {
+            setErrors((e) => ({ ...e, [key]: undefined }));
+            setValues((v) => ({ ...v, [key]: value }));
+          }}
+        />
+      </fieldset>
+      {error && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {editable ? (
+        <div className="dialog-actions">
+          <Button disabled={busy || same}>
+            {busy ? 'Saving…' : 'Save details'}
+          </Button>
+        </div>
+      ) : (
+        <p className="sheet-note">
+          Only people who manage the accounts can change these.
+        </p>
+      )}
+    </form>
   );
 }
 function Company() {
-  const saved = usePreferences((s) => s.letterhead);
-  const set = usePreferences((s) => s.set);
-  const toast = useToasts((s) => s.add);
-  const [values, setValues] = useState(saved);
-  const change = (key) => (e) =>
-    setValues({ ...values, [key]: e.target.value });
+  const { data, error, reload } = useApi('/business', {}, { fresh: true });
   return (
     <Panel
-      title="Company details for invoices"
-      description={`Printed at the top of invoices. ${here}`}
+      title="Company details"
+      description="Shown on invoices, their PDF files and the payment page."
     >
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          set({ letterhead: values });
-          toast('Company details saved for printed invoices.');
-        }}
-      >
-        <div className="form-grid">
-          <FieldInput label="Business name">
-            <input
-              value={values.name}
-              maxLength={100}
-              onChange={change('name')}
-            />
-          </FieldInput>
-          <FieldInput label="Phone">
-            <input
-              value={values.phone}
-              maxLength={40}
-              onChange={change('phone')}
-            />
-          </FieldInput>
-          <FieldInput label="GSTIN">
-            <input
-              value={values.taxId}
-              maxLength={20}
-              onChange={change('taxId')}
-            />
-          </FieldInput>
-          <div className="wide">
-            <FieldInput label="Address">
-              <textarea
-                rows={3}
-                maxLength={300}
-                value={values.address}
-                onChange={change('address')}
-              />
-            </FieldInput>
-          </div>
-        </div>
-        <div className="dialog-actions">
-          <Button disabled={JSON.stringify(values) === JSON.stringify(saved)}>
-            Save details
-          </Button>
-        </div>
-      </form>
+      {error ? (
+        <ErrorState message={error} retry={reload} />
+      ) : data ? (
+        <CompanyForm key={data.updatedAt} saved={data} onSaved={reload} />
+      ) : (
+        <Loading rows={4} />
+      )}
     </Panel>
   );
 }
-function Financial() {
-  const { yearStart, set } = usePreferences();
+function Profile() {
   return (
     <Panel
-      title="Financial year"
-      description={`Used by the date ranges in reports and analytics. ${here}`}
+      title="Profile"
+      description="Colleagues see your name and picture. An owner can change your email or role."
     >
-      <div className="form-grid">
-        <FieldInput
-          label="First month"
-          hint={`The current year is ${yearLabel(currentYear(yearStart), yearStart)}.`}
-        >
-          <select
-            value={yearStart}
-            onChange={(e) =>
-              set({ yearStart: Number(e.target.value), year: null })
-            }
-          >
-            {months.map((m, i) => (
-              <option key={m} value={i + 1}>
-                {m}
-              </option>
-            ))}
-          </select>
-        </FieldInput>
-      </div>
-    </Panel>
-  );
-}
-function Alerts() {
-  const can = useAuth((s) => s.can);
-  const { mutedAlerts, set } = usePreferences();
-  return (
-    <Panel
-      title="Notification preferences"
-      description={`Choose what the bell in the top bar warns you about. ${here}`}
-    >
-      <ul className="switches">
-        {attentionChecks
-          .filter((c) => can(c.permission))
-          .map((c) => {
-            const on = !mutedAlerts.includes(c.id);
-            return (
-              <li key={c.id}>
-                <label>
-                  <c.icon size={17} />
-                  <span>{c.label}</span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={on}
-                    onChange={() =>
-                      set({
-                        mutedAlerts: on
-                          ? [...mutedAlerts, c.id]
-                          : mutedAlerts.filter((m) => m !== c.id),
-                      })
-                    }
-                  />
-                </label>
-              </li>
-            );
-          })}
-      </ul>
-      <p className="muted">
-        Messages addressed to you, such as job assignments, always appear.
-      </p>
-    </Panel>
-  );
-}
-function Rental() {
-  const can = useAuth((s) => s.can);
-  const links = [
-    [
-      '/rental-services',
-      'Rental services and rates',
-      'Prices, billing units and the machines each service uses.',
-      'rental-services:read',
-    ],
-    [
-      '/villages',
-      'Villages and travel',
-      'Distances, bigha conversion and coverage map positions.',
-      'villages:read',
-    ],
-    ['/users', 'Team members', 'Accounts, roles and access.', 'users:read'],
-    [
-      '/roles',
-      'Roles and permissions',
-      'What each role is allowed to do.',
-      'users:read',
-    ],
-  ].filter(([, , , permission]) => can(permission));
-  return (
-    <Panel
-      title="Rental configuration"
-      description="Business rules are kept with the records they belong to."
-    >
-      <ul className="link-list">
-        {links.map(([to, label, note]) => (
-          <li key={to}>
-            <Link to={to}>
-              <div>
-                <strong>{label}</strong>
-                <p>{note}</p>
-              </div>
-              <ArrowRight size={16} />
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
-function Account() {
-  const user = useAuth((s) => s.user);
-  return (
-    <Panel title="Your account">
-      <Details
-        items={[
-          ['Name', user.name],
-          ['Email', user.email],
-          ['Role', <Badge key="r">{user.role}</Badge>],
-        ]}
-      />
-      <p className="muted">
-        An owner can change your name, email or role from Team members.
-      </p>
+      <ProfileForm />
     </Panel>
   );
 }
@@ -427,7 +327,7 @@ function Security() {
   );
 }
 const sections = [
-  { id: 'appearance', label: 'Appearance', icon: Palette, view: Appearance },
+  { id: 'profile', label: 'Profile', icon: UserRound, view: Profile },
   {
     id: 'company',
     label: 'Company details',
@@ -435,17 +335,8 @@ const sections = [
     view: Company,
     permission: 'billing:write',
   },
-  {
-    id: 'year',
-    label: 'Financial year',
-    icon: CalendarRange,
-    view: Financial,
-    permission: 'accounts:write',
-  },
-  { id: 'rental', label: 'Rental configuration', icon: Tags, view: Rental },
-  { id: 'notifications', label: 'Notifications', icon: Bell, view: Alerts },
-  { id: 'account', label: 'Your account', icon: UserRound, view: Account },
   { id: 'security', label: 'Security', icon: KeyRound, view: Security },
+  { id: 'appearance', label: 'Appearance', icon: Palette, view: Appearance },
 ];
 export function Settings() {
   const can = useAuth((s) => s.can);
@@ -458,7 +349,7 @@ export function Settings() {
     <>
       <PageHeader
         title="Settings"
-        description="Your preferences and how the business is set up."
+        description="Your profile, the company and this app."
       />
       <div className="settings-layout">
         <nav aria-label="Settings sections">

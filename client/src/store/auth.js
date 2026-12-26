@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
+import { forget } from '../services/cache';
 import { session } from '../portals/operator/engine';
 // Operators keep working without a connection, so their session is remembered on the phone.
 const remember = ({ user, permissions }) =>
@@ -80,12 +81,20 @@ export const useAuth = create((set, get) => ({
     set({ pendingChallenge: data.data });
   },
   cancelOtp: () => set({ pendingChallenge: null }),
+  /** Takes over what someone changed in their own profile. */
+  update: (profile) => {
+    const { permissions } = get();
+    set({ user: profile });
+    remember({ user: profile, permissions });
+  },
   logout: async () => {
     await api.post('/auth/logout');
+    forget();
     await session.clear();
     set({ user: null, permissions: [], pendingChallenge: null });
   },
   clear: () => {
+    forget();
     session.clear();
     set({ user: null, permissions: [], pendingChallenge: null });
   },
