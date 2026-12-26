@@ -19,6 +19,7 @@
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
+    "seed:demo": "node server/src/seed-demo.js",
     "setup": "node server/scripts/setup-local.js",
     "email:verify": "node server/scripts/check-email.js",
     "test": "npm run test -w server",

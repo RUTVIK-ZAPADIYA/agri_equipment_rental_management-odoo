@@ -18,6 +18,12 @@ If your MongoDB uses another URI, edit `server/.env` before running `npm.cmd run
 
 Use `127.0.0.1` consistently. Cookie authentication and mutation Origin checks expect `CLIENT_ORIGIN` to match the frontend origin exactly. Vite proxies `/api` to `127.0.0.1:5000`.
 
+### Sample data
+
+Run `npm.cmd run seed:demo` from the project root after setup to populate the local development database. Sample bookings, invoices, payments and expenses count toward dashboard totals. Booking and invoice numbers start with `DEMO-`. Demo users are disabled, so sign in with your existing account.
+
+Running the command again skips existing sample records. MongoDB automatically removes the expired sample verification records after one day.
+
 ## Workflows
 
 1. Register villages, travel distances, and the **local** acres-per-bigha conversion if known.
