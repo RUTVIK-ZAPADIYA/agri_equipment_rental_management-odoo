@@ -1,7 +1,10 @@
 {
   "name": "agri-rental-management",
   "private": true,
+  "type": "module",
   "version": "1.0.0",
+  "engines": { "node": ">=22.12.0 <24.6.0 || >=24.7.0" },
+  "overrides": { "glob": "^15.0.14", "minimatch": "^11.0.27" },
   "workspaces": ["client", "server"],
   "scripts": {
     "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",

@@ -5,7 +5,7 @@ import { env } from '../../config/env.js';
 import { assert } from '../../utils/errors.js';
 import { audit } from '../../services/audit.js';
 // A precomputed bcrypt hash keeps nonexistent-account checks on the same slow path.
-const dummyHash = await bcrypt.hash('unusable-account-password', 12);
+const dummyHash = bcrypt.hashSync('unusable-account-password', 12);
 export async function signIn(req, credentials) {
   const user = await User.findOne({ email: credentials.email, active: true, deletedAt: null }).select('+passwordHash');
   const valid = await bcrypt.compare(credentials.password, user?.passwordHash || dummyHash);
