@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { roles } from '../config/permissions.js';
+import { allPermissions, roles } from '../config/permissions.js';
 import {
   isStrongPassword,
   passwordRequirement,
@@ -46,6 +46,7 @@ export const schemas = {
       groupName: text.optional(),
       alternatePhone: phone.or(z.literal('')).optional(),
       email: z.email().or(z.literal('')).optional(),
+      language: z.enum(['English', 'Hindi']).optional(),
       address: text.optional(),
       village: villageReference,
       notes: text.optional(),
@@ -89,6 +90,13 @@ export const schemas = {
         .default('Available'),
       currentLocation: text.optional(),
       engineHours: z.number().nonnegative().max(1e9).default(0),
+      serviceIntervalHours: z
+        .number()
+        .int()
+        .min(1)
+        .max(1e5)
+        .nullable()
+        .optional(),
       notes: text.optional(),
     })
     .strict(),
@@ -97,6 +105,9 @@ export const schemas = {
       name: required,
       description: text.optional(),
       categories: z.array(id).max(20).default([]),
+      implementCategories: z.array(id).max(20).optional(),
+      withOperator: z.boolean().optional(),
+      acresPerHour: z.number().min(0.01).max(1000).nullable().optional(),
       unit: z.enum(['Hour', 'Acre', 'Day']),
       currentRatePaise: amount,
       active: z.boolean().default(true),
@@ -108,11 +119,20 @@ export const schemas = {
       name: required,
       email: z.email().toLowerCase(),
       password,
+      phone: phone.or(z.literal('')).optional(),
       role: z.enum(roles),
       active: z.boolean().default(true),
+      // An existing employee record to connect, or 'new' to create one from this account.
+      employee: id.or(z.literal('new')).optional(),
     })
     .strict(),
 };
+const permissionList = z
+  .array(z.enum(allPermissions))
+  .max(allPermissions.length);
+export const permissionsSchema = z
+  .object({ grants: permissionList, revokes: permissionList })
+  .strict();
 export const loginSchema = z
   .object({
     email: z.email().toLowerCase(),
