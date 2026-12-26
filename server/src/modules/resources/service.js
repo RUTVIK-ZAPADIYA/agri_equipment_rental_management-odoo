@@ -10,50 +10,150 @@ const live = { deletedAt: null };
 export async function list(resource, query) {
   const { model, search, populate } = definitions[resource];
   const filter = { ...live };
-  if (query.search) filter.$or = search.map((field) => ({ [field]: { $regex: escapeRegex(query.search), $options: 'i' } }));
-  for (const key of ['village', 'farmer', 'category', 'status']) if (query[key] && model.schema.path(key)) filter[key] = query[key];
-  if (query.active && model.schema.path('active')) filter.active = query.active === 'true';
-  const [items, total] = await Promise.all([model.find(filter).populate(populate).sort({ createdAt: -1, _id: -1 }).skip((query.page - 1) * query.limit).limit(query.limit).lean(), model.countDocuments(filter)]);
-  for (const item of items) { delete item.tokenVersion; delete item.passwordHash; delete item.__v; }
-  return { items, pagination: { page: query.page, limit: query.limit, total, pages: Math.max(1, Math.ceil(total / query.limit)) } };
+  if (query.search)
+    filter.$or = search.map((field) => ({
+      [field]: { $regex: escapeRegex(query.search), $options: 'i' },
+    }));
+  for (const key of ['village', 'farmer', 'category', 'status'])
+    if (query[key] && model.schema.path(key)) filter[key] = query[key];
+  if (query.active && model.schema.path('active'))
+    filter.active = query.active === 'true';
+  const [items, total] = await Promise.all([
+    model
+      .find(filter)
+      .populate(populate)
+      .sort({ createdAt: -1, _id: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit)
+      .lean(),
+    model.countDocuments(filter),
+  ]);
+  for (const item of items) {
+    delete item.tokenVersion;
+    delete item.passwordHash;
+    delete item.__v;
+  }
+  return {
+    items,
+    pagination: {
+      page: query.page,
+      limit: query.limit,
+      total,
+      pages: Math.max(1, Math.ceil(total / query.limit)),
+    },
+  };
 }
 export async function get(resource, recordId, session = null) {
-  const record = await definitions[resource].model.findOne({ _id: recordId, ...live }).session(session);
-  assert(record, 404, 'Record not found.'); return record;
+  const record = await definitions[resource].model
+    .findOne({ _id: recordId, ...live })
+    .session(session);
+  assert(record, 404, 'Record not found.');
+  return record;
 }
-async function reference(model, recordId, session) { assert(await model.exists({ _id: recordId, ...(model.schema.path('deletedAt') ? live : {}) }).session(session), 422, `The selected ${model.modelName.toLowerCase()} is unavailable.`); }
+async function reference(model, recordId, session) {
+  assert(
+    await model
+      .exists({
+        _id: recordId,
+        ...(model.schema.path('deletedAt') ? live : {}),
+      })
+      .session(session),
+    422,
+    `The selected ${model.modelName.toLowerCase()} is unavailable.`,
+  );
+}
 async function prepare(resource, input, old, req, session) {
   const data = { ...input };
   const merged = { ...old?.toObject(), ...data };
-  if (['farmers', 'fields'].includes(resource)) await reference(M.Village, merged.village, session);
+  if (['farmers', 'fields'].includes(resource))
+    await reference(M.Village, merged.village, session);
   if (resource === 'fields') {
     await reference(M.Farmer, merged.farmer, session);
-    assert(!(data.areaBigha !== undefined && data.areaAcres !== undefined), 422, 'Provide area in either acres or bigha.');
+    assert(
+      !(data.areaBigha !== undefined && data.areaAcres !== undefined),
+      422,
+      'Provide area in either acres or bigha.',
+    );
     if (data.areaBigha !== undefined) {
       const village = await M.Village.findById(merged.village).session(session);
-      assert(village.acresPerBigha > 0, 422, 'Configure acres per bigha for this village before converting.');
-      data.areaAcres = Number((data.areaBigha * village.acresPerBigha).toFixed(8));
+      assert(
+        village.acresPerBigha > 0,
+        422,
+        'Configure acres per bigha for this village before converting.',
+      );
+      data.areaAcres = Number(
+        (data.areaBigha * village.acresPerBigha).toFixed(8),
+      );
     }
     delete data.areaBigha;
-    assert(data.areaAcres > 0 || (old && old.areaAcres > 0), 422, 'Field area is required.');
+    assert(
+      data.areaAcres > 0 || (old && old.areaAcres > 0),
+      422,
+      'Field area is required.',
+    );
   }
   if (resource === 'equipment') {
     await reference(M.EquipmentCategory, merged.category, session);
-    if (old && data.engineHours !== undefined) assert(data.engineHours >= old.engineHours, 422, 'Engine hours cannot decrease.');
+    if (old && data.engineHours !== undefined)
+      assert(
+        data.engineHours >= old.engineHours,
+        422,
+        'Engine hours cannot decrease.',
+      );
     if (old && data.status && data.status !== old.status) {
-      assert(!await M.MachineAssignment.exists({ equipment: old._id, status: 'Assigned' }).session(session), 409, 'Release active machine assignments before changing equipment status.');
-      if (['Available', 'Reserved', 'In Use'].includes(data.status)) assert(!await M.MaintenanceRecord.exists({ equipment: old._id, status: 'In Progress' }).session(session), 409, 'Complete active maintenance first.');
+      assert(
+        !(await M.MachineAssignment.exists({
+          equipment: old._id,
+          status: 'Assigned',
+        }).session(session)),
+        409,
+        'Release active machine assignments before changing equipment status.',
+      );
+      if (['Available', 'Reserved', 'In Use'].includes(data.status))
+        assert(
+          !(await M.MaintenanceRecord.exists({
+            equipment: old._id,
+            status: 'In Progress',
+          }).session(session)),
+          409,
+          'Complete active maintenance first.',
+        );
     }
   }
   if (resource === 'rental-services') {
-    for (const category of merged.categories) await reference(M.EquipmentCategory, category, session);
-    const pricingChanged = !old || (data.currentRatePaise !== undefined && data.currentRatePaise !== old.currentRatePaise) || (data.unit && data.unit !== old.unit);
-    if (pricingChanged) { assert(can(req.user.role, 'rates:write'), 403, 'You cannot change rental pricing.'); assert(!old || data.rateReason?.length >= 3, 422, 'Provide a reason for the rate change.'); }
+    for (const category of merged.categories)
+      await reference(M.EquipmentCategory, category, session);
+    const pricingChanged =
+      !old ||
+      (data.currentRatePaise !== undefined &&
+        data.currentRatePaise !== old.currentRatePaise) ||
+      (data.unit && data.unit !== old.unit);
+    if (pricingChanged) {
+      assert(
+        can(req.user.role, 'rates:write'),
+        403,
+        'You cannot change rental pricing.',
+      );
+      assert(
+        !old || data.rateReason?.length >= 3,
+        422,
+        'Provide a reason for the rate change.',
+      );
+    }
   }
   if (resource === 'users') {
-    if (old && String(old._id) === req.user.id) assert((!data.role || data.role === 'Owner') && data.active !== false, 409, 'You cannot remove your own owner access.');
-    if (data.password) { data.passwordHash = await bcrypt.hash(data.password, 12); delete data.password; }
-    if (old && (data.role || data.passwordHash || data.active !== undefined)) data.tokenVersion = old.tokenVersion + 1;
+    if (old && String(old._id) === req.user.id)
+      assert(
+        (!data.role || data.role === 'Owner') && data.active !== false,
+        409,
+        'You cannot remove your own owner access.',
+      );
+    if (data.password) {
+      data.passwordHash = await bcrypt.hash(data.password, 12);
+      delete data.password;
+    }
+    if (old && (data.role || data.passwordHash || data.active !== undefined))
+      data.tokenVersion = old.tokenVersion + 1;
   }
   return data;
 }
@@ -61,17 +161,40 @@ export async function save(resource, input, recordId, req) {
   return atomic(async (session) => {
     const old = recordId ? await get(resource, recordId, session) : null;
     const data = await prepare(resource, input, old, req, session);
-    const reason = data.rateReason; delete data.rateReason;
-    const pricingChanged = resource === 'rental-services' && (!old || (data.currentRatePaise !== undefined && data.currentRatePaise !== old.currentRatePaise) || (data.unit && data.unit !== old.unit));
+    const reason = data.rateReason;
+    delete data.rateReason;
+    const pricingChanged =
+      resource === 'rental-services' &&
+      (!old ||
+        (data.currentRatePaise !== undefined &&
+          data.currentRatePaise !== old.currentRatePaise) ||
+        (data.unit && data.unit !== old.unit));
     if (pricingChanged && old) data.rateVersion = old.rateVersion + 1;
     const model = definitions[resource].model;
     let record;
     if (old) {
       const condition = { _id: old._id, updatedAt: old.updatedAt, ...live };
-      record = await model.findOneAndUpdate(condition, { $set: data }, { new: true, runValidators: true, session });
+      record = await model.findOneAndUpdate(
+        condition,
+        { $set: data },
+        { returnDocument: 'after', runValidators: true, session },
+      );
       assert(record, 409, 'This record changed. Refresh and try again.');
     } else [record] = await model.create([data], { session });
-    if (pricingChanged) await M.RentalRate.create([{ service: record._id, ratePaise: record.currentRatePaise, unit: record.unit, version: record.rateVersion, changedBy: req.user._id, reason: reason || 'Initial rate' }], { session });
+    if (pricingChanged)
+      await M.RentalRate.create(
+        [
+          {
+            service: record._id,
+            ratePaise: record.currentRatePaise,
+            unit: record.unit,
+            version: record.rateVersion,
+            changedBy: req.user._id,
+            reason: reason || 'Initial rate',
+          },
+        ],
+        { session },
+      );
     await audit(req, old ? 'update' : 'create', resource, record, session);
     return record;
   });
@@ -80,33 +203,134 @@ export async function remove(resource, recordId, req) {
   return atomic(async (session) => {
     const record = await get(resource, recordId, session);
     const links = {
-      villages: [[M.Farmer, 'village', live], [M.Field, 'village', live]],
-      farmers: [[M.Field, 'farmer', live], [M.Booking, 'farmer', {}], [M.Invoice, 'farmer', {}]],
-      fields: [[M.Booking, 'field', {}], [M.Job, 'field', {}]],
-      equipment: [[M.MachineAssignment, 'equipment', { status: 'Assigned' }], [M.MaintenanceRecord, 'equipment', { status: { $in: ['Planned', 'In Progress'] } }]],
-      'rental-services': [[M.Booking, 'service', { status: { $in: ['Pending', 'Confirmed', 'In Progress'] } }]],
+      villages: [
+        [M.Farmer, 'village', live],
+        [M.Field, 'village', live],
+      ],
+      farmers: [
+        [M.Field, 'farmer', live],
+        [M.Booking, 'farmer', {}],
+        [M.Invoice, 'farmer', {}],
+      ],
+      fields: [
+        [M.Booking, 'field', {}],
+        [M.Job, 'field', {}],
+      ],
+      equipment: [
+        [M.MachineAssignment, 'equipment', { status: 'Assigned' }],
+        [
+          M.MaintenanceRecord,
+          'equipment',
+          { status: { $in: ['Planned', 'In Progress'] } },
+        ],
+      ],
+      'rental-services': [
+        [
+          M.Booking,
+          'service',
+          { status: { $in: ['Pending', 'Confirmed', 'In Progress'] } },
+        ],
+      ],
     };
-    for (const [model, key, filter] of links[resource] || []) assert(!await model.exists({ [key]: record._id, ...filter }).session(session), 409, `This record is referenced by ${model.modelName.toLowerCase()} records and cannot be deactivated.`);
-    if (resource === 'users') assert(record.id !== req.user.id, 409, 'You cannot deactivate your own account.');
+    for (const [model, key, filter] of links[resource] || [])
+      assert(
+        !(await model
+          .exists({ [key]: record._id, ...filter })
+          .session(session)),
+        409,
+        `This record is referenced by ${model.modelName.toLowerCase()} records and cannot be deactivated.`,
+      );
+    if (resource === 'users')
+      assert(
+        record.id !== req.user.id,
+        409,
+        'You cannot deactivate your own account.',
+      );
     record.deletedAt = new Date();
-    if (resource === 'users') { record.active = false; record.tokenVersion += 1; }
-    await record.save({ session }); await audit(req, 'deactivate', resource, record, session);
+    if (resource === 'users') {
+      record.active = false;
+      record.tokenVersion += 1;
+    }
+    await record.save({ session });
+    await audit(req, 'deactivate', resource, record, session);
   });
 }
 export async function history(resource, recordId) {
   const record = await get(resource, recordId);
   if (resource === 'farmers') {
-    const [bookings, payments, invoices, fields, outstanding] = await Promise.all([
-      M.Booking.find({ farmer: recordId }).populate('service').sort({ startAt: -1 }).limit(50),
-      M.Payment.find({ farmer: recordId }).populate('invoice', 'number').sort({ paidAt: -1 }).limit(50),
-      M.Invoice.find({ farmer: recordId }).sort({ createdAt: -1 }).limit(50),
-      M.Field.find({ farmer: recordId, ...live }).populate('village'),
-      M.Invoice.aggregate([{ $match: { farmer: record._id, status: { $in: ['Issued', 'Partially Paid'] } } }, { $group: { _id: null, paise: { $sum: { $subtract: ['$totalPaise', '$paidPaise'] } } } }]),
-    ]);
-    return { bookings, payments, invoices, fields, outstandingPaise: outstanding[0]?.paise || 0, historyLimit: 50 };
+    const [bookings, payments, invoices, fields, outstanding] =
+      await Promise.all([
+        M.Booking.find({ farmer: recordId })
+          .populate('service')
+          .sort({ startAt: -1 })
+          .limit(50),
+        M.Payment.find({ farmer: recordId })
+          .populate('invoice', 'number')
+          .sort({ paidAt: -1 })
+          .limit(50),
+        M.Invoice.find({ farmer: recordId }).sort({ createdAt: -1 }).limit(50),
+        M.Field.find({ farmer: recordId, ...live }).populate('village'),
+        M.Invoice.aggregate([
+          {
+            $match: {
+              farmer: record._id,
+              status: { $in: ['Issued', 'Partially Paid'] },
+            },
+          },
+          {
+            $group: {
+              _id: null,
+              paise: { $sum: { $subtract: ['$totalPaise', '$paidPaise'] } },
+            },
+          },
+        ]),
+      ]);
+    return {
+      bookings,
+      payments,
+      invoices,
+      fields,
+      outstandingPaise: outstanding[0]?.paise || 0,
+      historyLimit: 50,
+    };
   }
-  if (resource === 'fields') return { jobs: await M.Job.find({ field: recordId }).populate('booking').sort({ createdAt: -1 }).limit(50), bookings: await M.Booking.find({ field: recordId }).populate('service').sort({ startAt: -1 }).limit(50), historyLimit: 50 };
-  if (resource === 'equipment') return { maintenance: await M.MaintenanceRecord.find({ equipment: recordId }).populate('mechanic').sort({ createdAt: -1 }).limit(50), historyLimit: 50 };
-  if (resource === 'rental-services') return { rates: await M.RentalRate.find({ service: recordId }).populate('changedBy', 'name').sort({ version: -1 }).limit(50), historyLimit: 50 };
-  if (resource === 'villages') return { farmers: await M.Farmer.find({ village: recordId, ...live }).sort({ name: 1 }).limit(50), farmerCount: await M.Farmer.countDocuments({ village: recordId, ...live }), historyLimit: 50 };
+  if (resource === 'fields')
+    return {
+      jobs: await M.Job.find({ field: recordId })
+        .populate('booking')
+        .sort({ createdAt: -1 })
+        .limit(50),
+      bookings: await M.Booking.find({ field: recordId })
+        .populate('service')
+        .sort({ startAt: -1 })
+        .limit(50),
+      historyLimit: 50,
+    };
+  if (resource === 'equipment')
+    return {
+      maintenance: await M.MaintenanceRecord.find({ equipment: recordId })
+        .populate('mechanic')
+        .sort({ createdAt: -1 })
+        .limit(50),
+      historyLimit: 50,
+    };
+  if (resource === 'rental-services')
+    return {
+      rates: await M.RentalRate.find({ service: recordId })
+        .populate('changedBy', 'name')
+        .sort({ version: -1 })
+        .limit(50),
+      historyLimit: 50,
+    };
+  if (resource === 'villages')
+    return {
+      farmers: await M.Farmer.find({ village: recordId, ...live })
+        .sort({ name: 1 })
+        .limit(50),
+      farmerCount: await M.Farmer.countDocuments({
+        village: recordId,
+        ...live,
+      }),
+      historyLimit: 50,
+    };
 }

@@ -3,21 +3,122 @@ import { roles } from '../config/permissions.js';
 export const id = z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid record.');
 const text = z.string().trim().max(500);
 const required = text.min(1, 'This field is required.');
-const phone = z.string().trim().regex(/^\+?[\d ()-]{7,20}$/, 'Enter a valid phone number.');
+const phone = z
+  .string()
+  .trim()
+  .regex(/^\+?[\d ()-]{7,20}$/, 'Enter a valid phone number.');
 const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+const password = z
+  .string()
+  .min(12)
+  .max(72)
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= 72,
+    'Password must be at most 72 UTF-8 bytes.',
+  );
 const positive = z.number().positive().max(1e9);
 export const schemas = {
-  villages: z.object({ name: required, district: required, state: required, distanceKm: z.number().nonnegative().max(100000).default(0), acresPerBigha: positive.optional(), notes: text.optional() }).strict(),
-  farmers: z.object({ name: required, phone, alternatePhone: phone.or(z.literal('')).optional(), email: z.email().or(z.literal('')).optional(), address: text.optional(), village: id, notes: text.optional() }).strict(),
-  fields: z.object({ identifier: required, farmer: id, village: id, areaAcres: positive.optional(), areaBigha: positive.optional(), location: text.optional(), soilType: text.optional(), notes: text.optional() }).strict(),
-  equipment: z.object({ code: z.string().trim().min(1).max(50), name: required, category: id, registrationNumber: z.string().trim().min(1).max(50).optional(), purchaseDate: z.iso.date().optional(), purchaseCostPaise: amount.optional(), status: z.enum(['Available', 'Reserved', 'In Use', 'Under Maintenance', 'Out of Service']).default('Available'), currentLocation: text.optional(), engineHours: z.number().nonnegative().max(1e9).default(0), notes: text.optional() }).strict(),
-  'rental-services': z.object({ name: required, description: text.optional(), categories: z.array(id).max(20).default([]), unit: z.enum(['Hour', 'Acre', 'Day']), currentRatePaise: amount, active: z.boolean().default(true), rateReason: text.min(3).optional() }).strict(),
-  users: z.object({ name: required, email: z.email().toLowerCase(), password: z.string().min(12).max(72), role: z.enum(roles), active: z.boolean().default(true) }).strict(),
+  villages: z
+    .object({
+      name: required,
+      district: required,
+      state: required,
+      distanceKm: z.number().nonnegative().max(100000).default(0),
+      acresPerBigha: positive.optional(),
+      notes: text.optional(),
+    })
+    .strict(),
+  farmers: z
+    .object({
+      name: required,
+      phone,
+      alternatePhone: phone.or(z.literal('')).optional(),
+      email: z.email().or(z.literal('')).optional(),
+      address: text.optional(),
+      village: id,
+      notes: text.optional(),
+    })
+    .strict(),
+  fields: z
+    .object({
+      identifier: required,
+      farmer: id,
+      village: id,
+      areaAcres: positive.optional(),
+      areaBigha: positive.optional(),
+      location: text.optional(),
+      soilType: text.optional(),
+      notes: text.optional(),
+    })
+    .strict(),
+  equipment: z
+    .object({
+      code: z.string().trim().min(1).max(50),
+      name: required,
+      category: id,
+      registrationNumber: z.string().trim().min(1).max(50).optional(),
+      purchaseDate: z.iso.date().optional(),
+      purchaseCostPaise: amount.optional(),
+      status: z
+        .enum([
+          'Available',
+          'Reserved',
+          'In Use',
+          'Under Maintenance',
+          'Out of Service',
+        ])
+        .default('Available'),
+      currentLocation: text.optional(),
+      engineHours: z.number().nonnegative().max(1e9).default(0),
+      notes: text.optional(),
+    })
+    .strict(),
+  'rental-services': z
+    .object({
+      name: required,
+      description: text.optional(),
+      categories: z.array(id).max(20).default([]),
+      unit: z.enum(['Hour', 'Acre', 'Day']),
+      currentRatePaise: amount,
+      active: z.boolean().default(true),
+      rateReason: text.min(3).optional(),
+    })
+    .strict(),
+  users: z
+    .object({
+      name: required,
+      email: z.email().toLowerCase(),
+      password,
+      role: z.enum(roles),
+      active: z.boolean().default(true),
+    })
+    .strict(),
 };
-export const loginSchema = z.object({ email: z.email().toLowerCase(), password: z.string().min(1).max(72) }).strict();
-export const listSchema = z.object({ page: z.coerce.number().int().min(1).max(100000).default(1), limit: z.coerce.number().int().min(1).max(100).default(15), search: z.string().trim().max(100).default(''), village: id.optional(), farmer: id.optional(), category: id.optional(), status: text.optional(), active: z.enum(['true', 'false']).optional() }).strict();
+export const loginSchema = z
+  .object({
+    email: z.email().toLowerCase(),
+    password: z.string().min(1).max(72),
+  })
+  .strict();
+export const listSchema = z
+  .object({
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(15),
+    search: z.string().trim().max(100).default(''),
+    village: id.optional(),
+    farmer: id.optional(),
+    category: id.optional(),
+    status: text.optional(),
+    active: z.enum(['true', 'false']).optional(),
+  })
+  .strict();
 export function parseResource(resource, body, update = false) {
   const schema = schemas[resource];
-  if (resource === 'users' && update) return schema.partial().extend({ password: z.string().min(12).max(72).optional() }).parse(body);
-  return (update ? schema.partial() : schema).parse(body);
+  const parsed = (update ? schema.partial() : schema).parse(body);
+  // A PATCH must never apply creation defaults to omitted properties.
+  return update
+    ? Object.fromEntries(
+        Object.entries(parsed).filter(([key]) => Object.hasOwn(body, key)),
+      )
+    : parsed;
 }

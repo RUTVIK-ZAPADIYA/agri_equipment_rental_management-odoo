@@ -4,8 +4,23 @@ import { env } from './config/env.js';
 import mongoose from 'mongoose';
 try {
   await connectDatabase();
-  const server = app.listen(env.PORT, '127.0.0.1', () => console.log(`Agri API listening at http://127.0.0.1:${env.PORT}`));
-  server.on('error', (error) => { console.error(error.message); process.exit(1); });
-  const shutdown = () => { server.close(async () => { await mongoose.disconnect(); process.exit(0); }); setTimeout(() => process.exit(1), 10000).unref(); };
-  process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
-} catch (error) { console.error(`Startup failed: ${error.message}`); process.exit(1); }
+  const server = app.listen(env.PORT, '127.0.0.1', () =>
+    console.log(`Agri API listening at http://127.0.0.1:${env.PORT}`),
+  );
+  server.on('error', (error) => {
+    console.error(error.message);
+    process.exit(1);
+  });
+  const shutdown = () => {
+    server.close(async () => {
+      await mongoose.disconnect();
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+} catch (error) {
+  console.error(`Startup failed: ${error.message}`);
+  process.exit(1);
+}

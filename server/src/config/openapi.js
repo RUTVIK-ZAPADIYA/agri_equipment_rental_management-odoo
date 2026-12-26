@@ -1,38 +1,241 @@
 import { z } from 'zod';
 import { schemas, loginSchema } from '../validators/resources.js';
 import { bookingSchema } from '../modules/bookings/service.js';
-const body = (schema) => ({ required: true, content: { 'application/json': { schema } } });
-const success = { description: 'Successful response. Envelope: { success: true, data: ... }', content: { 'application/json': { schema: { type: 'object', properties: { success: { type: 'boolean' }, data: {} } } } } };
-const responses = { 200: success, 401: { description: 'Authentication required' }, 403: { description: 'Insufficient permission or disallowed Origin' }, 404: { description: 'Record not found' }, 409: { description: 'Duplicate record, linked records, or concurrent change' }, 422: { description: 'Validation failed; error.details contains field errors' }, 429: { description: 'Rate limit exceeded' }, 500: { description: 'Internal error; error.requestId identifies request' } };
+const body = (schema) => ({
+  required: true,
+  content: { 'application/json': { schema } },
+});
+const success = {
+  description: 'Successful response. Envelope: { success: true, data: ... }',
+  content: {
+    'application/json': {
+      schema: {
+        type: 'object',
+        properties: { success: { type: 'boolean' }, data: {} },
+      },
+    },
+  },
+};
+const responses = {
+  200: success,
+  401: { description: 'Authentication required' },
+  403: { description: 'Insufficient permission or disallowed Origin' },
+  404: { description: 'Record not found' },
+  409: {
+    description: 'Duplicate record, linked records, or concurrent change',
+  },
+  422: {
+    description: 'Validation failed; error.details contains field errors',
+  },
+  429: { description: 'Rate limit exceeded' },
+  500: { description: 'Internal error; error.requestId identifies request' },
+};
 const secured = [{ sessionCookie: [] }];
-const idParameter = { name: 'id', in: 'path', required: true, schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' } };
-const jsonSchema = (schema) => { const result = z.toJSONSchema(schema, { target: 'openapi-3.0' }); delete result.$schema; return result; };
+const idParameter = {
+  name: 'id',
+  in: 'path',
+  required: true,
+  schema: { type: 'string', pattern: '^[a-fA-F0-9]{24}$' },
+};
+const jsonSchema = (schema) => {
+  const result = z.toJSONSchema(schema, { target: 'openapi-3.0' });
+  delete result.$schema;
+  return result;
+};
 const paths = {};
 for (const [resource, schema] of Object.entries(schemas)) {
   paths[`/${resource}`] = {
-    get: { tags: [resource], summary: `Search and paginate ${resource}`, security: secured, parameters: ['page', 'limit', 'search', 'village', 'farmer', 'category', 'status', 'active'].map((name) => ({ name, in: 'query', schema: { type: ['page', 'limit'].includes(name) ? 'integer' : 'string' } })), responses },
-    post: { tags: [resource], summary: `Create ${resource}`, security: secured, requestBody: body(jsonSchema(schema)), responses: { ...responses, 201: success } },
+    get: {
+      tags: [resource],
+      summary: `Search and paginate ${resource}`,
+      security: secured,
+      parameters: [
+        'page',
+        'limit',
+        'search',
+        'village',
+        'farmer',
+        'category',
+        'status',
+        'active',
+      ].map((name) => ({
+        name,
+        in: 'query',
+        schema: {
+          type: ['page', 'limit'].includes(name) ? 'integer' : 'string',
+        },
+      })),
+      responses,
+    },
+    post: {
+      tags: [resource],
+      summary: `Create ${resource}`,
+      security: secured,
+      requestBody: body(jsonSchema(schema)),
+      responses: { ...responses, 201: success },
+    },
   };
   paths[`/${resource}/{id}`] = {
     parameters: [idParameter],
-    get: { tags: [resource], summary: 'Get record with populated references', security: secured, responses },
-    patch: { tags: [resource], summary: 'Update record; rate changes require rateReason', security: secured, requestBody: body(jsonSchema(schema.partial())), responses },
-    delete: { tags: [resource], summary: 'Soft deactivate with relationship guards', security: secured, responses },
+    get: {
+      tags: [resource],
+      summary: 'Get record with populated references',
+      security: secured,
+      responses,
+    },
+    patch: {
+      tags: [resource],
+      summary: 'Update record; rate changes require rateReason',
+      security: secured,
+      requestBody: body(jsonSchema(schema.partial())),
+      responses,
+    },
+    delete: {
+      tags: [resource],
+      summary: 'Soft deactivate with relationship guards',
+      security: secured,
+      responses,
+    },
   };
-  if (resource !== 'users') paths[`/${resource}/{id}/history`] = { parameters: [idParameter], get: { tags: [resource], summary: 'Read related history (latest 50 records)', security: secured, responses } };
+  if (resource !== 'users')
+    paths[`/${resource}/{id}/history`] = {
+      parameters: [idParameter],
+      get: {
+        tags: [resource],
+        summary: 'Read related history (latest 50 records)',
+        security: secured,
+        responses,
+      },
+    };
 }
 Object.assign(paths, {
-  '/auth/login': { post: { tags: ['auth'], summary: 'Sign in and set HTTP-only cookie', description: 'All mutation requests require the configured CLIENT_ORIGIN in the Origin header, including API clients.', requestBody: body(jsonSchema(loginSchema)), responses } },
-  '/auth/me': { get: { tags: ['auth'], summary: 'Current user and role permissions', security: secured, responses } },
-  '/auth/logout': { post: { tags: ['auth'], summary: 'Revoke all current sessions for this user', security: secured, responses } },
-  '/dashboard': { get: { tags: ['dashboard'], summary: 'Live MongoDB statistics, revenue trend, bookings, and audit activity', security: secured, responses } },
-  '/equipment-categories': { get: { tags: ['equipment'], summary: 'List equipment categories', security: secured, responses } },
-  '/bookings': {
-    get: { tags: ['bookings'], summary: 'Paginated bookings', security: secured, parameters: ['page', 'limit', 'farmer'].map((name) => ({ name, in: 'query', schema: { type: name === 'farmer' ? 'string' : 'integer' } })), responses },
-    post: { tags: ['bookings'], summary: 'Create booking with immutable agreed pricing snapshot', description: 'Owner/Manager can negotiate group pricing with groupReference and pricingReason. Scheduling and execution belong to Phase 2.', security: secured, requestBody: body(jsonSchema(bookingSchema)), responses: { ...responses, 201: success } },
+  '/auth/login': {
+    post: {
+      tags: ['auth'],
+      summary: 'Sign in and set HTTP-only cookie',
+      description:
+        'All mutation requests require the configured CLIENT_ORIGIN in the Origin header, including API clients.',
+      requestBody: body(jsonSchema(loginSchema)),
+      responses,
+    },
   },
-  '/equipment/{id}/image': { parameters: [idParameter], post: { tags: ['equipment'], summary: 'Upload image to configured Cloudinary (5 MB maximum)', security: secured, requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['image'], properties: { image: { type: 'string', format: 'binary' } } } } } }, responses: { ...responses, 503: { description: 'Cloudinary not configured' } } } },
-  '/notifications': { get: { tags: ['notifications'], summary: 'Latest 30 notifications for current user', security: secured, responses } },
-  '/notifications/{id}/read': { parameters: [idParameter], patch: { tags: ['notifications'], summary: 'Mark own notification read', security: secured, responses } },
+  '/auth/me': {
+    get: {
+      tags: ['auth'],
+      summary: 'Current user and role permissions',
+      security: secured,
+      responses,
+    },
+  },
+  '/auth/logout': {
+    post: {
+      tags: ['auth'],
+      summary: 'Revoke all current sessions for this user',
+      security: secured,
+      responses,
+    },
+  },
+  '/dashboard': {
+    get: {
+      tags: ['dashboard'],
+      summary:
+        'Live MongoDB statistics, revenue trend, bookings, and audit activity',
+      security: secured,
+      responses,
+    },
+  },
+  '/equipment-categories': {
+    get: {
+      tags: ['equipment'],
+      summary: 'List equipment categories',
+      security: secured,
+      responses,
+    },
+  },
+  '/bookings': {
+    get: {
+      tags: ['bookings'],
+      summary: 'Paginated bookings',
+      security: secured,
+      parameters: ['page', 'limit', 'farmer'].map((name) => ({
+        name,
+        in: 'query',
+        schema: { type: name === 'farmer' ? 'string' : 'integer' },
+      })),
+      responses,
+    },
+    post: {
+      tags: ['bookings'],
+      summary: 'Create booking with immutable agreed pricing snapshot',
+      description:
+        'Owner/Manager can negotiate group pricing with groupReference and pricingReason. Scheduling and execution belong to Phase 2.',
+      security: secured,
+      requestBody: body(jsonSchema(bookingSchema)),
+      responses: { ...responses, 201: success },
+    },
+  },
+  '/equipment/{id}/image': {
+    parameters: [idParameter],
+    post: {
+      tags: ['equipment'],
+      summary: 'Upload image to configured Cloudinary (5 MB maximum)',
+      security: secured,
+      requestBody: {
+        required: true,
+        content: {
+          'multipart/form-data': {
+            schema: {
+              type: 'object',
+              required: ['image'],
+              properties: { image: { type: 'string', format: 'binary' } },
+            },
+          },
+        },
+      },
+      responses: {
+        ...responses,
+        503: { description: 'Cloudinary not configured' },
+      },
+    },
+  },
+  '/notifications': {
+    get: {
+      tags: ['notifications'],
+      summary: 'Latest 30 notifications for current user',
+      security: secured,
+      responses,
+    },
+  },
+  '/notifications/{id}/read': {
+    parameters: [idParameter],
+    patch: {
+      tags: ['notifications'],
+      summary: 'Mark own notification read',
+      security: secured,
+      responses,
+    },
+  },
 });
-export const openapi = { openapi: '3.0.3', info: { title: 'Agri Rental API', version: '1.0.0', description: 'Phase 1 modular MERN ERP. Currency fields are integer INR paise. Field areas are acres. Permissions and operational boundaries are documented in docs/architecture.md.' }, servers: [{ url: '/api/v1' }], components: { securitySchemes: { sessionCookie: { type: 'apiKey', in: 'cookie', name: process.env.NODE_ENV === 'production' ? '__Host-agri_session' : 'agri_session' } } }, paths };
+export const openapi = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Agri Rental API',
+    version: '1.0.0',
+    description:
+      'Phase 1 modular MERN ERP. Currency fields are integer INR paise. Field areas are acres. Permissions and operational boundaries are documented in docs/architecture.md.',
+  },
+  servers: [{ url: '/api/v1' }],
+  components: {
+    securitySchemes: {
+      sessionCookie: {
+        type: 'apiKey',
+        in: 'cookie',
+        name:
+          process.env.NODE_ENV === 'production'
+            ? '__Host-agri_session'
+            : 'agri_session',
+      },
+    },
+  },
+  paths,
+};

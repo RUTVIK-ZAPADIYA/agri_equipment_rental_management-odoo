@@ -1,0 +1,115 @@
+# API usage
+
+Base: `/api/v1`. Interactive contracts are served at `/api/docs`; the full OpenAPI document is at `/api/v1/openapi.json`.
+
+## Envelopes
+
+```json
+{
+  "success": true,
+  "data": {
+    "items": [],
+    "pagination": { "page": 1, "limit": 15, "total": 0, "pages": 1 }
+  }
+}
+```
+
+```json
+{
+  "success": false,
+  "error": {
+    "message": "Please check the form fields.",
+    "details": [{ "field": "name", "message": "This field is required." }],
+    "requestId": "request-uuid"
+  }
+}
+```
+
+Creation returns 201; reads, updates, deactivation and logout return 200. Invalid input returns 422 (malicious operator keys/malformed JSON: 400), missing authentication 401, insufficient permission/disallowed origin 403, missing record 404, duplicates/relationship conflicts 409, oversized uploads 413, rate limits 429, and unavailable image integration 503.
+
+## Endpoints
+
+| Endpoint                  | Methods            | Behavior                                                                                     |
+| ------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
+| `/auth/login`             | POST               | Email/password sign-in; HTTP-only cookie                                                     |
+| `/auth/me`                | GET                | Current user and permissions                                                                 |
+| `/auth/logout`            | POST               | Revoke sessions and clear cookie                                                             |
+| `/users`                  | GET, POST          | Team directory / owner-only account creation                                                 |
+| `/users/:id`              | GET, PATCH, DELETE | Read/update/deactivate account                                                               |
+| `/farmers`                | GET, POST          | Search, village filter, paginate / create                                                    |
+| `/villages`               | GET, POST          | Search and paginate / create                                                                 |
+| `/fields`                 | GET, POST          | Search, farmer/village filters, paginate / create                                            |
+| `/equipment`              | GET, POST          | Search, category/status filters, paginate / create                                           |
+| `/rental-services`        | GET, POST          | Search, active filter, paginate / create                                                     |
+| `/<resource>/:id`         | GET, PATCH, DELETE | Read / update / guarded soft deactivation                                                    |
+| `/<resource>/:id/history` | GET                | Related histories for the five non-user resources                                            |
+| `/equipment-categories`   | GET                | Seeded category reference list                                                               |
+| `/equipment/:id/image`    | POST               | Multipart `image` field to Cloudinary                                                        |
+| `/dashboard`              | GET                | Live statistics, six-month payment trend, fleet status, upcoming bookings and audit activity |
+| `/bookings`               | GET, POST          | Paginated reads / standard or negotiated-rate booking creation                               |
+| `/notifications`          | GET                | Current user’s latest 30 notifications                                                       |
+| `/notifications/:id/read` | PATCH              | Mark own notification as read                                                                |
+
+Master-data list query parameters: `page` (default 1), `limit` (default 15, max 100), `search` (max 100 characters). Supported resource filters include `village`, `farmer`, `category`, `status`, and `active`. Search is escaped literal matching, not user-controlled regular expressions. Lists are ordered by creation time and ID descending. History sections return at most 50 recent records; all outstanding invoices contribute to balance calculation regardless of the history display limit.
+
+## Sign in from PowerShell
+
+Use your configured owner credentials; never commit them in example scripts.
+
+```powershell
+$credentials = @{ email = 'owner@example.com'; password = '<password from server/.env>' } | ConvertTo-Json
+$headers = @{ Origin = 'http://127.0.0.1:5173' }
+Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/auth/login' -Method Post -Headers $headers -ContentType 'application/json' -Body $credentials -SessionVariable agriSession
+Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/farmers?page=1&limit=15' -WebSession $agriSession
+```
+
+## Payload examples
+
+Village:
+
+```json
+{
+  "name": "Rampur",
+  "district": "Anand",
+  "state": "Gujarat",
+  "distanceKm": 12.5,
+  "acresPerBigha": 0.4
+}
+```
+
+The conversion above is an example configuration, not a claim about any region’s standard bigha size. Use a verified local value.
+
+Field (provide one of `areaAcres` or `areaBigha`):
+
+```json
+{
+  "identifier": "PLOT-01",
+  "farmer": "<farmer ObjectId>",
+  "village": "<village ObjectId>",
+  "areaAcres": 2.5
+}
+```
+
+Rate change (owner/manager):
+
+```json
+{ "currentRatePaise": 110000, "rateReason": "New season operating costs" }
+```
+
+Group booking (owner/manager, dates must be in the future):
+
+```json
+{
+  "farmer": "<farmer ObjectId>",
+  "field": "<optional owned field ObjectId>",
+  "service": "<service ObjectId>",
+  "startAt": "2027-06-10T09:00:00+05:30",
+  "endAt": "2027-06-10T11:00:00+05:30",
+  "quantity": 2,
+  "negotiatedRatePaise": 90000,
+  "groupReference": "Village collective",
+  "pricingReason": "Group agreement"
+}
+```
+
+Omit `negotiatedRatePaise`, `groupReference`, and `pricingReason` to use the current standard price. The caller cannot supply or overwrite persisted `agreedRatePaise`, `rateUnit`, `rateVersion`, booking number, or creator. Machine/operator assignment and invoice posting are separate Phase 2 operations.

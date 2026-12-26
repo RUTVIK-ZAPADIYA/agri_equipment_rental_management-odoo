@@ -3,18 +3,39 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "engines": { "node": ">=22.12.0 <24.6.0 || >=24.7.0" },
-  "overrides": { "glob": "^15.0.14", "minimatch": "^11.0.27" },
-  "workspaces": ["client", "server"],
+  "engines": {
+    "node": ">=22.12.0 <24.6.0 || >=24.7.0"
+  },
+  "overrides": {
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.27"
+  },
+  "workspaces": [
+    "client",
+    "server"
+  ],
   "scripts": {
     "dev": "concurrently -n api,web -c green,cyan \"npm run dev -w server\" \"npm run dev -w client\"",
     "build": "npm run build -w client",
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
+    "setup": "node server/scripts/setup-local.js",
     "test": "npm run test -w server",
+    "test:replica": "node server/scripts/test-replica.js",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
-  "devDependencies": {"concurrently": "^9.2.1", "eslint": "^9.39.0", "@eslint/js": "^9.39.0", "globals": "^16.5.0", "eslint-plugin-react-hooks": "^7.0.1", "eslint-plugin-react-refresh": "^0.4.24", "prettier": "^3.6.2"}
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "concurrently": "^9.2.1",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.1",
+    "jest": "^30.5.2",
+    "node": "^24.24.0",
+    "prettier": "^3.6.2",
+    "supertest": "^7.3.2"
+  }
 }
