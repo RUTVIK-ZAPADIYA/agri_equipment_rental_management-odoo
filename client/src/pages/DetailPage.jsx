@@ -24,6 +24,7 @@ import { Button } from '../components/ui/button';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
 import { FarmerFields } from '../components/FarmerFields';
+import { ServicePhoto } from '../components/ServiceCard';
 const sum = (rows, key) =>
   (rows || []).reduce((total, r) => total + (r[key] || 0), 0);
 const link = (path, key) => ({
@@ -463,6 +464,11 @@ export function DetailPage({ resource }) {
       ) : (
         <div className="detail-grid">
           <Panel title="Details">
+            {resource === 'rental-services' && (
+              <div className="record-media">
+                <ServicePhoto service={record} />
+              </div>
+            )}
             <Details
               items={[
                 ...recordDetails(config, record),

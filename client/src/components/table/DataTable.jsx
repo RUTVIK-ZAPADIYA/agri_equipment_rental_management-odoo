@@ -78,6 +78,7 @@ function RowMenu({ actions, name }) {
  * filters: [{ key, label, type, options|resource, value(row) | toParams(value), quick }]
  * rowActions(row): [{ label, short, icon, tone, primary, onSelect }]
  * bulkActions: [{ label, icon, tone, eligible(row), confirm, run(row) }]
+ * card: component that shows a row as a card, instead of the table
  */
 export function DataTable({
   id,
@@ -96,6 +97,7 @@ export function DataTable({
   bulkActions = none,
   empty,
   toolbar,
+  card: Card,
   revision = 0,
 }) {
   const saved = usePreferences((s) => s.tables[id]) || {};
@@ -112,7 +114,9 @@ export function DataTable({
   const limit = saved.limit || 15;
   const hidden =
     saved.hidden || columns.filter((c) => c.optional).map((c) => c.key);
-  const visible = columns.filter((c) => !hidden.includes(c.key));
+  const visible = Card
+    ? columns
+    : columns.filter((c) => !hidden.includes(c.key));
   const records = useRecords({
     endpoint,
     params,
@@ -274,36 +278,60 @@ export function DataTable({
         )}
         <div className="toolbar-end">
           {toolbar}
-          <Menu>
-            <Tip label="Columns">
-              <MenuTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label="Choose columns"
-                >
-                  <Columns3 size={16} />
-                </Button>
-              </MenuTrigger>
-            </Tip>
-            <MenuContent label="Visible columns">
-              {columns.slice(1).map((c) => (
-                <MenuCheck
-                  key={c.key}
-                  checked={!hidden.includes(c.key)}
-                  onCheckedChange={(on) =>
-                    setTable(id, {
-                      hidden: on
-                        ? hidden.filter((k) => k !== c.key)
-                        : [...hidden, c.key],
-                    })
-                  }
-                >
-                  {c.label}
-                </MenuCheck>
-              ))}
-            </MenuContent>
-          </Menu>
+          {Card ? (
+            <div className="quick-filter">
+              <select
+                aria-label="Sort by"
+                value={sort ? `${sort.key}:${sort.dir}` : ''}
+                onChange={(e) => {
+                  const [key, dir] = e.target.value.split(':');
+                  setPage(1);
+                  setSort(key ? { key, dir } : null);
+                }}
+              >
+                <option value="">Sort by: default</option>
+                {columns.flatMap((c) => [
+                  <option key={c.key} value={`${c.key}:asc`}>
+                    {c.label} ↑
+                  </option>,
+                  <option key={`${c.key}-desc`} value={`${c.key}:desc`}>
+                    {c.label} ↓
+                  </option>,
+                ])}
+              </select>
+            </div>
+          ) : (
+            <Menu>
+              <Tip label="Columns">
+                <MenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    aria-label="Choose columns"
+                  >
+                    <Columns3 size={16} />
+                  </Button>
+                </MenuTrigger>
+              </Tip>
+              <MenuContent label="Visible columns">
+                {columns.slice(1).map((c) => (
+                  <MenuCheck
+                    key={c.key}
+                    checked={!hidden.includes(c.key)}
+                    onCheckedChange={(on) =>
+                      setTable(id, {
+                        hidden: on
+                          ? hidden.filter((k) => k !== c.key)
+                          : [...hidden, c.key],
+                      })
+                    }
+                  >
+                    {c.label}
+                  </MenuCheck>
+                ))}
+              </MenuContent>
+            </Menu>
+          )}
           <Tip label="Export to CSV">
             <Button
               variant="outline"
@@ -381,6 +409,39 @@ export function DataTable({
         ) : (
           <EmptyState {...empty} />
         )
+      ) : Card ? (
+        <div aria-busy={loading}>
+          <label className="card-select">
+            <input type="checkbox" checked={everyRow} onChange={togglePage} />
+            Select this page
+          </label>
+          <ul className="card-grid">
+            {rows.map((row) => (
+              <li
+                key={row._id}
+                className={`record-card ${selected.has(row._id) ? 'selected' : ''}`}
+              >
+                <Card
+                  row={row}
+                  onOpen={onOpen}
+                  check={
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${rowName(row)}`}
+                      checked={selected.has(row._id)}
+                      onChange={() => toggle(row)}
+                    />
+                  }
+                  menu={
+                    hasActions && (
+                      <RowMenu actions={rowActions(row)} name={rowName(row)} />
+                    )
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <div
           className="table-scroll"

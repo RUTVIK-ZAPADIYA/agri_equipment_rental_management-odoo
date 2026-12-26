@@ -21,6 +21,7 @@ import { DataTable } from '../components/table/DataTable';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
+import { ServiceCard, ServicePhoto } from '../components/ServiceCard';
 import { Permissions } from './users/Permissions';
 import { AccountActivity } from './users/AccountActivity';
 import { Details, Loading, PageHeader } from '../components/common';
@@ -97,6 +98,7 @@ function RecordSheet({
           loading="lazy"
         />
       )}
+      {resource === 'rental-services' && <ServicePhoto service={record} />}
       {history.loading && !history.data ? (
         <Loading rows={1} />
       ) : (
@@ -207,6 +209,7 @@ export function ResourcePage({ resource }) {
         filters={config.filters}
         initial={status ? { status } : undefined}
         serverSearch
+        card={resource === 'rental-services' ? ServiceCard : undefined}
         searchLabel={config.search}
         rowName={titleOf}
         onOpen={setOpen}
