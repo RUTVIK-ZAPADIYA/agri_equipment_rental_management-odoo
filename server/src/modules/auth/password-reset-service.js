@@ -85,19 +85,28 @@ export async function forgotPassword({ email }) {
     throw error;
   }
   if (!reset) return response;
+  // Respond before SMTP delivery so provider latency does not reveal accounts.
+  setImmediate(() => {
+    deliverReset(reset, payload.tokenHash, user.email, code).catch(() => {
+      console.warn('Password reset email delivery could not be completed.');
+    });
+  });
+  return response;
+}
+
+async function deliverReset(reset, tokenHash, email, code) {
   try {
-    await sendLoginOtp(user.email, code, 'password reset');
+    await sendLoginOtp(email, code, 'password reset');
     await PasswordReset.updateOne(
-      { _id: reset._id, tokenHash: payload.tokenHash, state: 'sending' },
+      { _id: reset._id, tokenHash, state: 'sending' },
       { $set: { state: 'issued' } },
     );
   } catch {
     await PasswordReset.updateOne(
-      { _id: reset._id, tokenHash: payload.tokenHash, state: 'sending' },
+      { _id: reset._id, tokenHash, state: 'sending' },
       { $set: { state: 'failed' }, $unset: { codeHash: 1 } },
     );
   }
-  return response;
 }
 
 export async function resetPassword({ challengeId, otp, password }) {

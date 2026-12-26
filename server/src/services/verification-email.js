@@ -24,9 +24,11 @@ export function verificationEmail(otp, purpose) {
       : registering
         ? 'Enter this code on the registration screen to verify your email and request access from the business owner.'
         : 'Enter this code on the sign-in screen to open your AgriDesk workspace.';
-  const safety = registering
-    ? 'If you didn’t request an account, you can ignore this email.'
-    : 'If you didn’t try to sign in, change your password and contact your business owner.';
+  const safety = resetting
+    ? 'If you did not request a password reset, you can ignore this email. Your password will change only after this code is verified.'
+    : registering
+      ? 'If you didn’t request an account, you can ignore this email.'
+      : 'If you didn’t try to sign in, change your password and contact your business owner.';
   const minutes = env.OTP_EXPIRES_MINUTES;
   const expiry = `Expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
   const label = resetting
