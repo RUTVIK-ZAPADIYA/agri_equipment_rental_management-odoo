@@ -64,6 +64,33 @@ async function reference(model, recordId, session) {
 }
 async function prepare(resource, input, old, req, session) {
   const data = { ...input };
+  if (
+    ['farmers', 'fields'].includes(resource) &&
+    data.village &&
+    typeof data.village === 'object'
+  ) {
+    const location = data.village;
+    let village = await M.Village.findOne({ ...live, ...location })
+      .collation({ locale: 'en', strength: 2 })
+      .session(session);
+    if (!village) {
+      assert(
+        can(req.user.role, 'villages:write'),
+        403,
+        'You cannot create villages.',
+      );
+      assert(
+        data.areaBigha === undefined,
+        422,
+        'Add the village with its bigha conversion first, or enter acres.',
+      );
+      [village] = await M.Village.create([{ ...location, distanceKm: 0 }], {
+        session,
+      });
+      await audit(req, 'create', 'villages', village, session);
+    }
+    data.village = village._id;
+  }
   const merged = { ...old?.toObject(), ...data };
   if (['farmers', 'fields'].includes(resource))
     await reference(M.Village, merged.village, session);
