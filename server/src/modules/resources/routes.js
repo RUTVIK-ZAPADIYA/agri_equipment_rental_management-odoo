@@ -25,7 +25,7 @@ export function resourceRouter(resource) {
   );
   router.delete(
     '/:id',
-    authorize(`${resource}:write`),
+    authorize(resource === 'users' ? 'users:write' : 'records:delete'),
     controller.remove(resource),
   );
   return router;
