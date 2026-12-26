@@ -17,6 +17,10 @@ const password = z
     'Password must be at most 72 UTF-8 bytes.',
   );
 const positive = z.number().positive().max(1e9);
+const villageReference = z.union([
+  id,
+  z.object({ state: required, district: required, name: required }).strict(),
+]);
 export const schemas = {
   villages: z
     .object({
@@ -35,7 +39,7 @@ export const schemas = {
       alternatePhone: phone.or(z.literal('')).optional(),
       email: z.email().or(z.literal('')).optional(),
       address: text.optional(),
-      village: id,
+      village: villageReference,
       notes: text.optional(),
     })
     .strict(),
@@ -43,7 +47,7 @@ export const schemas = {
     .object({
       identifier: required,
       farmer: id,
-      village: id,
+      village: villageReference,
       areaAcres: positive.optional(),
       areaBigha: positive.optional(),
       location: text.optional(),
