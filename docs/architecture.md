@@ -63,7 +63,7 @@ RentalRate is append-only through the API. Each Booking copies `agreedRatePaise`
 | Operator | Farmer/village/field/equipment/service reads; booking reads                                      |
 | Mechanic | Equipment and village reads                                                                      |
 
-UI route/action visibility follows the same permissions, and the server independently checks every protected endpoint. Farmers do not become users. Only an owner can create or change team accounts. An owner cannot deactivate their own account or remove their own owner role.
+UI route/action visibility follows the same permissions, and the server independently checks every protected endpoint. Farmers do not become users. Owners create, activate and manage internal accounts. Public registration verifies an email before creating an inactive Staff account pending owner approval. An owner cannot deactivate their own account or remove their own owner role. See [registration workflow](registration.md).
 
 ## Authentication and security
 

@@ -62,12 +62,10 @@ authRouter.post('/resend-otp', otpLimit, async (req, res) =>
   }),
 );
 authRouter.post('/resend-registration-otp', otpLimit, async (req, res) =>
-  res
-    .set('Cache-Control', 'no-store')
-    .json({
-      success: true,
-      data: await resendRegistration(resendOtpSchema.parse(req.body)),
-    }),
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: await resendRegistration(resendOtpSchema.parse(req.body)),
+  }),
 );
 authRouter.post('/verify-registration', otpLimit, async (req, res) =>
   res

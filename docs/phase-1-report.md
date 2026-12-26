@@ -24,6 +24,7 @@ They include timestamps, ObjectId references, required fields, numeric/enum vali
 ## 5. API endpoints implemented
 
 - `/api/v1/auth/login`, `/auth/verify-otp`, `/auth/resend-otp`, `/auth/me`, `/auth/logout`.
+- `/api/v1/auth/register`, `/auth/verify-registration`, `/auth/resend-registration-otp` for email-verified team registration pending owner approval.
 - CRUD lists/details for `/users`, `/farmers`, `/villages`, `/fields`, `/equipment`, `/rental-services`.
 - Profile histories for farmers, villages, fields, equipment, and services.
 - `/equipment-categories`, `/equipment/:id/image`, `/dashboard`.
@@ -43,14 +44,16 @@ The seed creates eight equipment categories and the requested defaults: Tractor 
 
 Updated with mandatory email OTP after password verification, resend/expiry/attempt limits, single-use challenge storage, session restoration, and retryable logout. See [email configuration and complete workflow](email-otp.md). Tests use a private SMTP receiver; real provider delivery requires SMTP credentials and a real registered account email. The original 24 business models are supplemented by the LoginChallenge authentication model.
 
+The login page also offers registration with full name, email, password and confirmation. RegistrationRequest temporarily holds a hashed password and OTP challenge; verified registrations create inactive Staff users pending owner approval. Owners approve from Team members; registrants cannot choose privileged roles. See [registration workflow](registration.md).
+
 Implemented and tested: bcrypt password hashing, JWT verification, HTTP-only cookies, production Secure cookies, SameSite Strict, explicit mutation-origin checks, role permissions, protected routes/APIs, active-account checks, logout revocation, and session invalidation after password/role/status changes. Only owners manage internal users; farmers remain customers. Setup generates random local secrets and stores initial credentials in the Git-ignored `server/.env`.
 
 ## 8. Testing results
 
 | Check                                                                                                      | Result                                    |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Jest/Supertest against local standalone MongoDB                                                            | 76 passed                                 |
-| Same integration suite against an isolated MongoDB replica set                                             | 77 passed, including transaction rollback |
+| Jest/Supertest against local standalone MongoDB                                                            | 93 passed                                 |
+| Same integration suite against an isolated MongoDB replica set                                             | 94 passed, including transaction rollback |
 | Authentication, authorization, CRUD, relationship guards, validation and invalid requests                  | Passed                                    |
 | Farmer histories, outstanding balance, dashboard aggregates, versioned rates, negotiated booking snapshots | Passed                                    |
 | Frontend production build                                                                                  | Passed                                    |

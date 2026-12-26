@@ -53,6 +53,7 @@ npm.cmd audit
 - [Architecture, schemas, permissions, and production operation](docs/architecture.md)
 - [API usage](docs/api.md)
 - [Email OTP configuration and login/logout workflow](docs/email-otp.md)
+- [Register from the login page and approve team access](docs/registration.md)
 - [Phase 1 completion report and Phase 2 scope](docs/phase-1-report.md)
 
 ## Scope

@@ -2,6 +2,8 @@
 
 Login now requires **password + a six-digit email OTP** for every internal role. Password-only login is no longer supported. Farmers remain customers; OTPs are sent only to a registered, active internal user’s email address.
 
+New team members can choose **Register** on the login page, verify their email, and wait for owner approval. Registration uses its own verification code and creates no active session. See [registration and approval](registration.md).
+
 ## Configure email
 
 The existing `server/.env` has been extended with missing email settings without overwriting any existing values or secrets. New installations get these values from `npm run setup`. A complete reference is in `server/.env.example`.
