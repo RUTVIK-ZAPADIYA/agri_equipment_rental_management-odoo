@@ -32,7 +32,8 @@ export function errorHandler(error, req, res, _next) {
   }
   if (status >= 500) {
     if (env.NODE_ENV !== 'test') console.error(`[${req.requestId}]`, error);
-    if (!(error instanceof ApiError)) message = 'An unexpected server error occurred.';
+    if (!(error instanceof ApiError))
+      message = 'An unexpected server error occurred.';
   }
   res.status(status).json({
     success: false,
