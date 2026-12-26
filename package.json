@@ -23,6 +23,7 @@
     "seed": "npm run seed -w server",
     "seed:demo": "npm run seed:demo -w server",
     "setup": "node server/scripts/setup-local.js",
+    "push:keys": "npm run push:keys -w server",
     "email:verify": "node server/scripts/check-email.js",
     "test": "npm run test -w server",
     "test:replica": "node server/scripts/test-replica.js",

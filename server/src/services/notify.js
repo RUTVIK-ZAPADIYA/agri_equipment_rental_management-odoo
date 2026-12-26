@@ -1,7 +1,10 @@
 import { Notification, User } from '../models/index.js';
 import { allows } from '../config/permissions.js';
 import { emailTeam } from '../modules/automation/notificationEngine.js';
+import { queuePush } from '../modules/automation/push.js';
 import { getSettings } from '../modules/automation/settings.js';
+// These also reach a device whose portal is closed.
+const pushed = ['duty.assigned'];
 export const indiaTime = (value) =>
   new Date(value).toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata',
@@ -37,10 +40,11 @@ export async function notify(
     if (settings.muted.inApp.includes(event)) return;
   }
   if (!key) {
-    await Notification.create(
+    const notices = await Notification.create(
       people.map((user) => ({ user, ...text })),
       { session, ordered: true },
     );
+    if (pushed.includes(event)) await queuePush(notices, session);
     return;
   }
   for (const user of people)

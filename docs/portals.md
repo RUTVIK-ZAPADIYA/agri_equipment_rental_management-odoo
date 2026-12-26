@@ -48,7 +48,7 @@ Anyone with **Report breakdowns** can report one. A mechanic accepts it, or a ma
 
 ## Working without a connection
 
-The operator portal can be installed from the browser menu or from **Account**. It needs HTTPS (or `localhost`) and a production build; `npm run dev` does not register the service worker.
+The operator portal can be installed from the browser menu or from **Account**. It needs HTTPS (or `localhost`). Under `npm run dev` the service worker runs without stored files, so opening the portal offline needs a production build.
 
 - Jobs are stored on the phone at every successful sync. API answers are not cached anywhere else.
 - Every entry is written to IndexedDB first and then sent. Until the server accepts it, the portal shows **Saved on this device · not sent yet**.
@@ -61,6 +61,8 @@ The operator portal can be installed from the browser menu or from **Account**. 
 A session lasts at most `JWT_EXPIRES_IN` (12 hours at most). The operator can keep recording offline after that, but must sign in again before the entries are sent.
 
 ## Notifications and audit trail
+
+A new job shows a banner in the operator portal until it is opened or put off. After **Turn on new job notifications**, the device also shows it while the portal is in the background or closed. The closed portal is reached by web push, which needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in `server/.env` (`npm run push:keys` creates them), HTTPS (or `localhost`) and, on iPhones, the installed portal. A push is queued in the same transaction as the assignment and repeated after a failure for up to a day. Signing out, a new password or deactivation stops it for that person's devices.
 
 Open pages receive new notifications live. Notifications are created from real events: new requests, assignments, instructions, delays, breakdowns, services due, part requests and approvals. Each API process checks for delayed jobs and services due every five minutes. Repeated checks do not create duplicates.
 

@@ -4,6 +4,7 @@ import { EmptyState } from '../../components/common';
 import { useAuth } from '../../store/auth';
 import { number, time } from '../../utils/format';
 import { group, place, useJobs } from './jobView';
+import { AllowNotifications } from './NewJob';
 import { Freshness, Gate, JobCard, Unsent } from './parts';
 import { useField } from './store';
 export function Today() {
@@ -24,6 +25,7 @@ export function Today() {
     <>
       <h1>Hello, {name.split(' ')[0]}</h1>
       <Freshness />
+      <AllowNotifications />
       <Gate>
         {unanswered.length > 0 && (
           <section>

@@ -3,6 +3,7 @@ import { access, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ensureEmailEnv } from './email-env.js';
+import { ensurePushEnv } from './push-env.js';
 const envPath = new URL('../.env', import.meta.url);
 let exists = true;
 try {
@@ -34,6 +35,7 @@ if (!exists) {
     'Using existing server/.env; configuration and credentials were preserved.',
   );
 await ensureEmailEnv(envPath);
+await ensurePushEnv(envPath);
 const child = spawn(
   process.execPath,
   ['scripts/dev.js', '--run', 'src/seed.js'],

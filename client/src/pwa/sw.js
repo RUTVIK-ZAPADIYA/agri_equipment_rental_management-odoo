@@ -69,6 +69,38 @@ self.addEventListener('fetch', (event) => {
         .then((hit) => hit || fetch(request)),
     );
 });
+// Arrives while the portal is closed. One in front already shows its own banner.
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      const notice = event.data?.json();
+      if (!notice?.title) return;
+      const open = await self.clients.matchAll({ type: 'window' });
+      if (open.some((client) => client.focused)) return;
+      await self.registration.showNotification(notice.title, {
+        body: notice.message,
+        icon: '/agri/app-192.png',
+        badge: '/agri/app-192.png',
+        tag: notice.id,
+        data: { path: notice.path },
+      });
+    })(),
+  );
+});
+// A tapped notification opens its job, in the portal that is already open if there is one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { path } = event.notification.data || {};
+  if (!path) return;
+  event.waitUntil(
+    (async () => {
+      const [client] = await self.clients.matchAll({ type: 'window' });
+      if (!client) return self.clients.openWindow('/operator' + path);
+      client.postMessage({ open: path });
+      await client.focus();
+    })(),
+  );
+});
 self.addEventListener('sync', (event) => {
   if (event.tag !== 'agridesk-outbox') return;
   event.waitUntil(

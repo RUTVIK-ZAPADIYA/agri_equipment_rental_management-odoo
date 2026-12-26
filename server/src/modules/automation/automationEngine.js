@@ -1,6 +1,7 @@
 import { notifyHolders } from '../../services/notify.js';
 import { dispatch } from './eventDispatcher.js';
 import { deliver } from './notificationEngine.js';
+import { deliverPush } from './push.js';
 import { active, available, getSettings } from './settings.js';
 const second = 1000;
 const day = 86400000;
@@ -73,6 +74,7 @@ export function startAutomation(passes = []) {
     every(2 * second, 'events', whenActive(runEvents)),
     // Messages already promised still go out while decisions are paused.
     every(5 * second, 'email', runDeliveries),
+    every(2 * second, 'push', () => deliverPush()),
     ...passes.map(([ms, name, work]) => every(ms, name, whenActive(work))),
   ];
   return () => Promise.all(stops.map((stop) => stop()));

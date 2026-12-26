@@ -10,6 +10,7 @@ import {
   TriangleAlert,
   UserRound,
 } from 'lucide-react';
+import { NewJobBanner } from '../portals/operator/NewJob';
 import { useField } from '../portals/operator/store';
 import { useApi } from '../hooks/useApi';
 import { useLive } from '../hooks/useLive';
@@ -80,6 +81,7 @@ export function OperatorLayout() {
         <Status />
       </header>
       <main id="main" tabIndex={-1}>
+        <NewJobBanner notices={alerts.data} />
         <Outlet />
       </main>
       <nav aria-label="Main navigation">

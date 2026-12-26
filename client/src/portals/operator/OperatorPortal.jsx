@@ -1,10 +1,16 @@
 import { useEffect } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { OperatorLayout } from '../../layouts/OperatorLayout';
 import { useLive, useLiveConnection } from '../../hooks/useLive';
 import { prepareInstall } from '../../pwa/install';
 import { useAuth } from '../../store/auth';
 import { useToasts } from '../../store/toasts';
+import {
+  connectPush,
+  isNewJob,
+  signalNewJob,
+  usePermission,
+} from './jobAlerts';
 import { useField } from './store';
 import { Today } from './Today';
 import { Jobs } from './Jobs';
@@ -16,11 +22,27 @@ import { Account } from './Account';
 export default function OperatorPortal() {
   const user = useAuth((s) => s.user._id);
   const toast = useToasts((s) => s.add);
+  const navigate = useNavigate();
+  const online = useField((s) => s.state === 'online');
+  const allowed = usePermission((s) => s.state === 'granted');
+  useEffect(() => {
+    if (online && allowed) connectPush();
+  }, [user, online, allowed]);
   useLiveConnection();
   useLive((notice) => {
     useField.getState().sync();
-    if (notice && !document.hidden) toast(notice.title);
+    // A new job has its own banner, which stays until it is answered.
+    if (isNewJob(notice)) signalNewJob(notice, navigate);
+    else if (notice && !document.hidden) toast(notice.title);
   });
+  useEffect(() => {
+    const opened = (event) => {
+      if (event.data?.open) navigate(event.data.open);
+    };
+    navigator.serviceWorker?.addEventListener('message', opened);
+    return () =>
+      navigator.serviceWorker?.removeEventListener('message', opened);
+  }, [navigate]);
   useEffect(() => {
     prepareInstall();
     const { open, sync, read } = useField.getState();

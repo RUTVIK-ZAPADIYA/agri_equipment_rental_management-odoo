@@ -10,6 +10,7 @@ import { useAuth } from '../../store/auth';
 import { usePreferences } from '../../store/preferences';
 import { useToasts } from '../../store/toasts';
 import { errorMessage, plural } from '../../utils/format';
+import { AllowNotifications } from './NewJob';
 import { useField } from './store';
 export function Account() {
   const { user, logout } = useAuth();
@@ -60,6 +61,7 @@ export function Account() {
           Install on this phone
         </button>
       )}
+      <AllowNotifications explain />
       <div className="op-form">
         <FieldInput label="Appearance">
           <select

@@ -27,6 +27,7 @@ import { siteCatalog } from '../modules/public/service.js';
 import { publicRequests } from '../modules/public/requests.js';
 import { operations } from '../modules/operations/routes.js';
 import { automation } from '../modules/automation/routes.js';
+import { pushKey, saveDevice } from '../modules/automation/push.js';
 export const api = Router();
 import { preview, confirmMeasurement } from '../modules/operations/jobs.js';
 api.post('/field-confirmation/preview', async (req, res) =>
@@ -216,6 +217,16 @@ api.patch('/notifications/:id/read', authenticate, async (req, res) => {
   assert(record, 404, 'Notification not found.');
   res.json({ success: true, data: record });
 });
+api.get('/push/key', authenticate, (_req, res) =>
+  res.json({ success: true, data: { publicKey: pushKey() } }),
+);
+api.post(
+  '/push/devices',
+  authenticate,
+  authorize('jobs:work'),
+  async (req, res) =>
+    res.status(201).json({ success: true, data: await saveDevice(req) }),
+);
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },

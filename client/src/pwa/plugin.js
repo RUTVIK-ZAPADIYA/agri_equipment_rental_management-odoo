@@ -32,9 +32,46 @@ function filesFor(bundle) {
     if (/sans-latin-wght-normal[^/]*\.woff2$/.test(f)) files.add(f);
   return [...files].map((f) => '/' + f).sort();
 }
+async function compile(config, precache) {
+  const result = await build({
+    configFile: false,
+    envDir: config.envDir,
+    publicDir: false,
+    logLevel: 'warn',
+    define: { __PRECACHE__: JSON.stringify(precache) },
+    build: {
+      write: false,
+      rollupOptions: {
+        input: worker,
+        output: { format: 'iife', entryFileNames: 'sw.js' },
+      },
+    },
+  });
+  return result.output[0].code;
+}
+/** Development: the same worker without stored files, so edits always show. */
+const devWorker = {
+  name: 'operator-worker-dev',
+  apply: 'serve',
+  configureServer(server) {
+    server.middlewares.use('/sw.js', async (_req, res, next) => {
+      try {
+        const code = await compile(server.config, {
+          version: 'dev',
+          files: [],
+        });
+        res.setHeader('Content-Type', 'text/javascript');
+        res.setHeader('Cache-Control', 'no-store');
+        res.end(code);
+      } catch (error) {
+        next(error);
+      }
+    });
+  },
+};
 export function operatorWorker() {
   let config;
-  return {
+  const buildWorker = {
     name: 'operator-worker',
     apply: 'build',
     enforce: 'post',
@@ -48,26 +85,13 @@ export function operatorWorker() {
           .update(files.join() + html)
           .digest('hex')
           .slice(0, 12);
-        const result = await build({
-          configFile: false,
-          envDir: config.envDir,
-          publicDir: false,
-          logLevel: 'warn',
-          define: { __PRECACHE__: JSON.stringify({ version, files }) },
-          build: {
-            write: false,
-            rollupOptions: {
-              input: worker,
-              output: { format: 'iife', entryFileNames: 'sw.js' },
-            },
-          },
-        });
         this.emitFile({
           type: 'asset',
           fileName: 'sw.js',
-          source: result.output[0].code,
+          source: await compile(config, { version, files }),
         });
       },
     },
   };
+  return [buildWorker, devWorker];
 }

@@ -20,7 +20,7 @@ export function prepareInstall() {
   window.addEventListener('appinstalled', () =>
     useInstall.setState({ prompt: null }),
   );
-  if (import.meta.env.PROD && 'serviceWorker' in navigator)
+  if ('serviceWorker' in navigator)
     navigator.serviceWorker
       .register('/sw.js', { scope: '/operator/', updateViaCache: 'none' })
       .catch(() => {});

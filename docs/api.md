@@ -53,6 +53,8 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 | `/notifications`               | GET                | Current user’s latest 30 notifications                                                       |
 | `/notifications/:id/read`      | PATCH              | Mark own notification as read                                                                |
 | `/notifications/read-all`      | POST               | Mark all own notifications as read                                                           |
+| `/push/key`                    | GET                | Public key for push notifications, or null while they are off                                |
+| `/push/devices`                | POST               | Register the caller's browser for push notifications                                         |
 | `/users/:id/permissions`       | PUT                | Permissions added to (`grants`) or withdrawn from (`revokes`) the role                       |
 | `/users/:id/activity`          | GET                | Recent actions of one account; needs `audit:read`                                            |
 | `/portal/<role>`               | GET                | Dashboard data of the manager, staff, operator or mechanic portal                            |

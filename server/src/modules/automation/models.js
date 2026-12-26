@@ -158,6 +158,43 @@ export const Delivery = model(
     [{ 'entity.id': 1, createdAt: -1 }, {}],
   ],
 );
+/** A browser that shows notifications while the portal is closed. */
+export const PushDevice = model(
+  'PushDevice',
+  {
+    user: ref('User', true),
+    // The sign-in it belongs to; a later sign-out ends it.
+    tokenVersion: { type: Number, required: true },
+    endpoint: { type: String, required: true, unique: true },
+    keys: {
+      p256dh: { type: String, required: true },
+      auth: { type: String, required: true },
+    },
+    seenAt: Date,
+  },
+  [[{ user: 1, seenAt: -1 }, {}]],
+);
+/** The push queue: one row per notification and device, kept for three days. */
+export const PushMessage = model(
+  'PushMessage',
+  {
+    key: { type: String, required: true, unique: true },
+    device: ref('PushDevice', true),
+    user: ref('User', true),
+    payload: Schema.Types.Mixed,
+    status: {
+      type: String,
+      enum: ['Queued', 'Sending', 'Sent', 'Skipped', 'Failed', 'Expired'],
+      default: 'Queued',
+    },
+    ...queueRow,
+    expiresAt: Date,
+  },
+  [
+    [{ status: 1, nextAt: 1 }, {}],
+    [{ createdAt: 1 }, { expireAfterSeconds: 3 * 86400 }],
+  ],
+);
 /** Lets one server at a time run a pass that must stay in order. */
 export const AutomationLease = model('AutomationLease', {
   name: { type: String, required: true, unique: true },

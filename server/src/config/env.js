@@ -47,6 +47,17 @@ const schema = z.object({
     .default(''),
   RAZORPAY_KEY_SECRET: z.string().trim().default(''),
   RAZORPAY_WEBHOOK_SECRET: z.string().trim().default(''),
+  // Push notifications stay off without this pair. See scripts/push-env.js.
+  VAPID_PUBLIC_KEY: z
+    .string()
+    .trim()
+    .regex(/^([\w-]{87})?$/, 'Create the push keys with npm run push:keys.')
+    .default(''),
+  VAPID_PRIVATE_KEY: z
+    .string()
+    .trim()
+    .regex(/^([\w-]{43})?$/, 'Create the push keys with npm run push:keys.')
+    .default(''),
   OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(10).default(5),
   OTP_RESEND_SECONDS: z.coerce.number().int().min(30).max(300).default(60),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),

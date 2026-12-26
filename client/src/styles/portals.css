@@ -567,6 +567,30 @@ body:has(.op-shell) .toast-container {
   background: var(--danger-bg);
   color: var(--danger-ink);
 }
+.op-new-job {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 12px;
+  margin-bottom: 18px;
+  padding: 14px 15px;
+  border: 2px solid var(--brand);
+  border-radius: 10px;
+  background: var(--selected);
+  overflow-wrap: anywhere;
+  animation: rise 0.3s var(--ease);
+}
+.op-new-job > svg {
+  color: var(--link);
+}
+.op-new-job strong {
+  font-size: 18px;
+}
+.op-new-job small {
+  color: var(--muted);
+}
+.op-new-job > .op-pair {
+  grid-column: 1 / -1;
+}
 .op-queue {
   margin-top: 16px;
 }

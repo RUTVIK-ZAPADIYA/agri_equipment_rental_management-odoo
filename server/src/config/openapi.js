@@ -291,6 +291,7 @@ Object.assign(paths, {
 import { commands, views } from '../modules/operations/routes.js';
 import { businessSchema, paymentReport } from '../modules/billing/routes.js';
 import { profileSchema } from '../modules/users/profile.js';
+import { deviceSchema } from '../modules/automation/push.js';
 import { transitionSchema } from '../modules/bookings/lifecycle.js';
 for (const [name, spec] of Object.entries(commands))
   paths['/operations/' + name] = {
@@ -469,6 +470,23 @@ paths['/users/{id}/activity'] = {
 };
 paths['/notifications/read-all'] = {
   post: { tags: ['notifications'], security: secured, responses },
+};
+paths['/push/key'] = {
+  get: {
+    tags: ['notifications'],
+    summary: 'Public key for push notifications, or null while they are off',
+    security: secured,
+    responses,
+  },
+};
+paths['/push/devices'] = {
+  post: {
+    tags: ['notifications'],
+    summary: 'Register this browser for push notifications · jobs:work',
+    security: secured,
+    requestBody: body(jsonSchema(deviceSchema)),
+    responses: { ...responses, 201: success },
+  },
 };
 // Field devices repeat submissions safely by sending the same operation ID.
 const deviceHeaders = ['X-Operation-Id', 'X-Device-Time'].map((name) => ({
