@@ -762,6 +762,9 @@ describe('CRUD deactivation and schema integrity', () => {
         'Expense',
         'Notification',
         'AuditLog',
+        'PartRequest',
+        'Task',
+        'SyncOperation',
       ].sort(),
     );
     for (const model of Object.values(M)) {
