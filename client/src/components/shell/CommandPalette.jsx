@@ -14,7 +14,7 @@ import {
   Users,
   MapPin,
 } from 'lucide-react';
-import { allowedGroups, quickActions } from '../../navigation/nav';
+import { navigationFor, quickActions } from '../../navigation/nav';
 import { useAsync, useCollection } from '../../hooks/useApi';
 import { useDebounced } from '../../hooks/useDebounced';
 import { useAuth } from '../../store/auth';
@@ -86,6 +86,7 @@ const matches = (needle, ...values) =>
 export function CommandPalette({ onClose }) {
   const navigate = useNavigate();
   const can = useAuth((s) => s.can);
+  const role = useAuth((s) => s.user.role);
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
   const query = useDebounced(typed.trim(), 220);
@@ -117,7 +118,7 @@ export function CommandPalette({ onClose }) {
   );
   // Bookings and payments have no search on the API, so recent records are matched here.
   const bookings = useCollection(
-    searching && can('farmers:read') ? '/bookings' : null,
+    searching && can('bookings:read') ? '/bookings' : null,
     {},
     { max: 500 },
   );
@@ -128,7 +129,7 @@ export function CommandPalette({ onClose }) {
   );
   const results = useMemo(() => {
     const needle = typed.trim().toLowerCase();
-    const pages = allowedGroups(can)
+    const pages = navigationFor(role, can)
       .flatMap((g) =>
         g.items.map((i) => ({
           id: i.to,
@@ -202,7 +203,7 @@ export function CommandPalette({ onClose }) {
           position: position++,
         })),
       }));
-  }, [typed, can, searching, found.data, bookings.data, payments.data]);
+  }, [typed, can, role, searching, found.data, bookings.data, payments.data]);
   const flat = results.flatMap((r) => r.items);
   const go = (item) => {
     onClose();

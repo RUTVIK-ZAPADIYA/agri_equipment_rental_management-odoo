@@ -2,6 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import * as M from '../../models/index.js';
 import { assert } from '../../utils/errors.js';
+import { indiaTime, notifyHolders } from '../../services/notify.js';
+import { bookingValues, related } from '../automation/describe.js';
+import { emailFarmer, rupees } from '../automation/notificationEngine.js';
+import { getSettings } from '../automation/settings.js';
 import { amount, id, label, form, create, one, safeMoney } from './shared.js';
 export async function issueInvoice(booking, details, s) {
   // Round once at the paise boundary after multiplying the measured millionths.
@@ -13,7 +17,9 @@ export async function issueInvoice(booking, details, s) {
   const totalPaise = safeMoney(
     subtotalPaise - discountPaise + (details.chargesPaise || 0),
   );
-  return create(
+  const { billing } = await getSettings(s);
+  const issuedAt = new Date();
+  const invoice = await create(
     M.Invoice,
     {
       number: 'INV-' + randomUUID().slice(0, 12).toUpperCase(),
@@ -28,11 +34,42 @@ export async function issueInvoice(booking, details, s) {
       taxPaise: 0,
       paidPaise: 0,
       status: totalPaise ? 'Issued' : 'Paid',
-      issuedAt: new Date(),
+      issuedAt,
+      dueAt: new Date(+issuedAt + billing.dueDays * 86400000),
     },
     s,
   );
+  const about = await related(booking);
+  await emailFarmer(about.farmer, 'invoice.issued', {
+    session: s,
+    values: { ...bookingValues(booking, about), invoice: invoice.number },
+    facts: [
+      ['Invoice', invoice.number],
+      ['Booking', booking.number],
+      ['Quantity', `${invoice.quantity} ${invoice.unit.toLowerCase()}`],
+      [
+        'Rate',
+        `${rupees(invoice.agreedRatePaise)} / ${invoice.unit.toLowerCase()}`,
+      ],
+      ...(discountPaise ? [['Discount', rupees(discountPaise)]] : []),
+      ...(invoice.chargesPaise
+        ? [
+            [
+              'Other charges',
+              [rupees(invoice.chargesPaise), invoice.chargesNote]
+                .filter(Boolean)
+                .join(' · '),
+            ],
+          ]
+        : []),
+      ['Total', rupees(totalPaise)],
+      ['Pay by', day(invoice.dueAt)],
+    ],
+    record: invoice,
+  });
+  return invoice;
 }
+export const day = (value) => indiaTime(value).split(',')[0];
 export const billingCommands = {
   payment: {
     permission: 'billing:write',
@@ -75,6 +112,7 @@ export const billingCommands = {
         409,
         'Payment exceeds the outstanding balance or the invoice is closed.',
       );
+      const before = { paidPaise: invoice.paidPaise, status: invoice.status };
       const payment = await create(
         M.Payment,
         { ...d, farmer: invoice.farmer, receivedBy: req.user._id },
@@ -84,6 +122,37 @@ export const billingCommands = {
       invoice.status =
         invoice.paidPaise === invoice.totalPaise ? 'Paid' : 'Partially Paid';
       await invoice.save({ session: s });
+      const farmer = await M.Farmer.findById(invoice.farmer).session(s);
+      await emailFarmer(farmer, 'payment.received', {
+        session: s,
+        values: { invoice: invoice.number },
+        facts: [
+          ['Invoice', invoice.number],
+          ['Received', rupees(d.amountPaise)],
+          ['Method', d.method],
+          ...(d.reference ? [['Reference', d.reference]] : []),
+          ['Paid', rupees(invoice.paidPaise)],
+          ['Balance', rupees(invoice.totalPaise - invoice.paidPaise)],
+        ],
+        record: invoice,
+        key: 'payment:' + payment._id,
+      });
+      if (invoice.status === 'Paid')
+        await notifyHolders(
+          'billing:write',
+          'Invoice paid',
+          `${invoice.number} · ${farmer.name} · ${rupees(invoice.totalPaise)}`,
+          { session: s, except: req.user._id },
+        );
+      req.change = {
+        before,
+        after: {
+          paidPaise: invoice.paidPaise,
+          status: invoice.status,
+          amountPaise: d.amountPaise,
+          method: d.method,
+        },
+      };
       return payment;
     },
   },

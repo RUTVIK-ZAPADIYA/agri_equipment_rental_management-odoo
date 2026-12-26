@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
-import { can } from '../config/permissions.js';
+import { allows } from '../config/permissions.js';
 import { User } from '../models/index.js';
 import { ApiError, assert } from '../utils/errors.js';
 export const cookieName =
@@ -83,6 +83,6 @@ export async function authenticate(req, _res, next) {
   }
 }
 export const authorize = (permission) => (req, _res, next) =>
-  can(req.user.role, permission)
+  allows(req.user, permission)
     ? next()
     : next(new ApiError(403, 'You do not have permission for this action.'));

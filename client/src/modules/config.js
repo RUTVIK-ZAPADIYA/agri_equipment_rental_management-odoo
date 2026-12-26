@@ -65,6 +65,16 @@ export const modules = {
         section: 'Farmer',
         label: 'Email address',
         type: 'email',
+        hint: 'Confirmations, bills and reminders are sent here.',
+      },
+      {
+        key: 'language',
+        section: 'Farmer',
+        label: 'Language of messages',
+        type: 'select',
+        options: ['English', 'Hindi'],
+        default: 'English',
+        required: true,
       },
       {
         key: 'village',
@@ -363,6 +373,15 @@ export const modules = {
         default: 0,
       },
       {
+        key: 'serviceIntervalHours',
+        section: 'Operation',
+        label: 'Service every (engine hours)',
+        type: 'number',
+        min: 1,
+        nullable: true,
+        hint: 'Optional. The next service is then planned automatically.',
+      },
+      {
         key: 'notes',
         section: 'Purchase and notes',
         label: 'Notes',
@@ -422,6 +441,55 @@ export const modules = {
         label: 'Equipment categories',
         reference: 'equipment-categories',
         type: 'multiselect',
+        hint: 'Needed for automatic allocation.',
+      },
+      {
+        key: 'equipmentMode',
+        section: 'Service',
+        label: 'Equipment for one job',
+        type: 'select',
+        required: true,
+        when: (v) => v.categories?.length > 1,
+        options: [
+          ['one', 'Any one of these categories'],
+          ['pair', 'A main machine and an implement'],
+        ],
+        read: (r) =>
+          r?.implementCategories
+            ? r.implementCategories.length
+              ? 'pair'
+              : 'one'
+            : '',
+        write: (mode, values) =>
+          mode === 'one' || !(values.categories?.length > 1)
+            ? { implementCategories: [] }
+            : {},
+      },
+      {
+        key: 'implementCategories',
+        section: 'Service',
+        label: 'Which of them are implements',
+        reference: 'equipment-categories',
+        type: 'multiselect',
+        required: true,
+        when: (v) => v.categories?.length > 1 && v.equipmentMode === 'pair',
+        write: (list, values) =>
+          values.categories?.length > 1 && values.equipmentMode === 'pair'
+            ? { implementCategories: list }
+            : {},
+      },
+      {
+        key: 'withOperator',
+        section: 'Service',
+        label: 'Operator',
+        type: 'select',
+        required: true,
+        options: [
+          ['yes', 'Comes with an operator'],
+          ['no', 'The farmer uses it alone'],
+        ],
+        read: (r) => ((r?.withOperator ?? r?.unit !== 'Day') ? 'yes' : 'no'),
+        write: (v) => ({ withOperator: v === 'yes' }),
       },
       {
         key: 'unit',
@@ -431,6 +499,16 @@ export const modules = {
         options: ['Hour', 'Acre', 'Day'],
         required: true,
         default: 'Hour',
+      },
+      {
+        key: 'acresPerHour',
+        section: 'Pricing',
+        label: 'Acres per hour',
+        type: 'number',
+        min: 0.01,
+        nullable: true,
+        when: (v) => v.unit === 'Acre',
+        hint: 'Optional. Used to check that the booked time is long enough.',
       },
       {
         key: 'currentRatePaise',
@@ -462,7 +540,13 @@ export const modules = {
     columns: [
       col('name', 'Team member'),
       col('email', 'Email'),
+      col('phone', 'Phone', null, { optional: true }),
       col('role', 'Role', 'badge'),
+      col('employee.name', 'Employee record', null, {
+        render: (r) =>
+          r.role === 'Owner' ? '—' : r.employee?.name || 'Not linked',
+      }),
+      col('lastLoginAt', 'Last sign-in', 'datetime'),
       col('registrationStatus', 'Registration', 'badge', {
         value: registration,
       }),
@@ -498,6 +582,12 @@ export const modules = {
       { key: 'name', label: 'Full name', required: true },
       { key: 'email', label: 'Email address', type: 'email', required: true },
       {
+        key: 'phone',
+        label: 'Phone',
+        type: 'tel',
+        hint: 'Needed to create an employee record.',
+      },
+      {
         key: 'password',
         label: 'Password',
         type: 'password',
@@ -512,6 +602,12 @@ export const modules = {
         options: ['Owner', 'Manager', 'Staff', 'Operator', 'Mechanic'],
         required: true,
         default: 'Staff',
+        hint: 'Changing the role removes extra permissions given earlier.',
+      },
+      {
+        key: 'employee',
+        label: 'Employee record',
+        reference: 'operations/employees',
       },
       {
         key: 'active',

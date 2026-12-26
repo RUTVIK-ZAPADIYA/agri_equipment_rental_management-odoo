@@ -23,7 +23,144 @@ const linked = (key, label, resource) => ({
 });
 const equipment = linked('equipment', 'Equipment', 'equipment');
 const open = ['Issued', 'Partially Paid'];
+const jobStatuses = [
+  'Scheduled',
+  'In Progress',
+  'Awaiting confirmation',
+  'Awaiting verification',
+  'Returned',
+  'Completed',
+  'Cancelled',
+];
+const repairStatuses = [
+  'Reported',
+  'Planned',
+  'In Progress',
+  'Awaiting approval',
+  'Completed',
+  'Dismissed',
+];
+const byServer = (options) => ({
+  key: 'status',
+  label: 'Statuses',
+  quick: true,
+  options,
+  toParams: (status) => ({ status }),
+});
 export const views = {
+  tasks: {
+    label: 'Tasks',
+    title: 'Tasks & inquiries',
+    description: 'Farmer inquiries, follow-ups, collections and assigned work.',
+    server: true,
+    search: 'Search tasks…',
+    columns: [
+      col('title', 'Task'),
+      col('kind', 'Type', 'badge'),
+      col('farmer.name', 'Farmer'),
+      col('farmer.phone', 'Phone'),
+      col('assignee.name', 'Assigned to', null, {
+        render: (r) => r.assignee?.name || 'Not assigned',
+      }),
+      col('dueAt', 'Due', 'datetime'),
+      col('status', 'Status', 'badge'),
+      col('createdBy.name', 'Created by', null, { optional: true }),
+      col('completedAt', 'Completed', 'datetime', { optional: true }),
+    ],
+    filters: [
+      byServer(['Open', 'Done']),
+      oneOf(
+        'kind',
+        'Types',
+        ['Farmer inquiry', 'Task', 'Payment collection', 'Follow-up'],
+        { quick: true },
+      ),
+      range('dueAt', 'Due'),
+    ],
+    empty: {
+      title: 'Nothing on the list',
+      description: 'Register an inquiry or a task to keep track of it here.',
+    },
+  },
+  auditLog: {
+    label: 'Audit trail',
+    title: 'Audit trail',
+    description:
+      'Who changed what, and when. Entries cannot be edited or removed.',
+    server: true,
+    search: 'Search action or record…',
+    columns: [
+      col('summary', 'Event'),
+      col('actor.name', 'Person', null, {
+        render: (r) => r.actor?.name || 'Farmer or system',
+      }),
+      col('role', 'Role'),
+      col('resource', 'Record type'),
+      col('createdAt', 'When', 'datetime'),
+      col('resourceId', 'Record ID', null, { optional: true }),
+    ],
+    filters: [
+      oneOf('role', 'Roles', [
+        'Owner',
+        'Manager',
+        'Staff',
+        'Operator',
+        'Mechanic',
+      ]),
+      range('createdAt', 'Date'),
+    ],
+    empty: {
+      title: 'No events yet',
+      description: 'Changes made by the team are recorded here.',
+    },
+  },
+  partsAvailable: {
+    label: 'Availability',
+    title: 'Spare parts',
+    description: 'What is on the shelf. Request a part from an open repair.',
+    server: true,
+    search: 'Search SKU or part name…',
+    columns: [
+      col('name', 'Part'),
+      col('sku', 'SKU'),
+      col('stock', 'In stock', 'number'),
+      col('level', 'Stock level', 'badge', {
+        value: (r) =>
+          r.stock === 0
+            ? 'Out of stock'
+            : r.stock <= r.reorderLevel
+              ? 'Low stock'
+              : 'In stock',
+      }),
+    ],
+    empty: {
+      title: 'No spare parts yet',
+      description: 'Parts appear here once the office adds them.',
+    },
+  },
+  partRequests: {
+    label: 'Requests',
+    title: 'Spare part requests',
+    description: 'Parts mechanics need for open repairs.',
+    search: 'Search part or machine…',
+    columns: [
+      col('part.name', 'Part'),
+      col('quantity', 'Quantity', 'number'),
+      col('part.stock', 'In stock', 'number'),
+      col('equipment.name', 'For machine'),
+      col('maintenance.description', 'Repair'),
+      col('requestedBy.name', 'Requested by'),
+      col('createdAt', 'Requested', 'datetime'),
+      col('status', 'Status', 'badge'),
+      col('note', 'Note', null, { optional: true }),
+      col('decisionNote', 'Reason', null, { optional: true }),
+    ],
+    filters: [byServer(['Requested', 'Issued', 'Rejected'])],
+    empty: {
+      title: 'No requests',
+      description: 'Requests are made from a repair that is in progress.',
+    },
+  },
   invoices: {
     label: 'Invoices',
     title: 'Billing & invoices',
@@ -210,12 +347,11 @@ export const views = {
       col('completedAt', 'Completed', 'datetime', { optional: true }),
       col('downtimeMinutes', 'Downtime', 'duration', { optional: true }),
       col('costPaise', 'Repair cost', 'money'),
+      col('reportedBy.name', 'Reported by', null, { optional: true }),
       col('work', 'Work performed', null, { optional: true }),
     ],
     filters: [
-      oneOf('status', 'Statuses', ['Planned', 'In Progress', 'Completed'], {
-        quick: true,
-      }),
+      byServer(repairStatuses),
       oneOf('kind', 'Type', ['Preventive', 'Breakdown']),
       equipment,
       range('dueAt', 'Due date'),
@@ -411,18 +547,7 @@ export const views = {
       col('fuelLitres', 'Fuel', 'litres'),
     ],
     filters: [
-      oneOf(
-        'status',
-        'Statuses',
-        [
-          'Scheduled',
-          'In Progress',
-          'Awaiting confirmation',
-          'Completed',
-          'Cancelled',
-        ],
-        { quick: true },
-      ),
+      byServer(jobStatuses),
       equipment,
       range('completedAt', 'Completed'),
     ],

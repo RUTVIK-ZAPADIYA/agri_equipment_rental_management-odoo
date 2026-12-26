@@ -29,9 +29,10 @@ import {
 } from '../ui/menu';
 import { EmptyState, ErrorState, Loading } from '../common';
 import { AttentionList, NoticeList } from './Notices';
-import { currentItem, quickActions } from '../../navigation/nav';
+import { currentItem, navigationFor, quickActions } from '../../navigation/nav';
 import { useApi } from '../../hooks/useApi';
 import { useAttention } from '../../hooks/useAttention';
+import { useLive, useLiveConnection } from '../../hooks/useLive';
 import { useAuth } from '../../store/auth';
 import { useToasts } from '../../store/toasts';
 import { useFinancialYear, usePreferences } from '../../store/preferences';
@@ -48,7 +49,7 @@ const watchConnection = (notify) => {
     window.removeEventListener('offline', notify);
   };
 };
-function Connection() {
+export function Connection() {
   const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
   return (
     <span className={`connection ${online ? '' : 'offline'}`} role="status">
@@ -59,8 +60,10 @@ function Connection() {
 }
 function Breadcrumbs() {
   const location = useLocation();
-  const current = currentItem(location);
-  const nested = location.pathname.split('/').filter(Boolean).length > 1;
+  const can = useAuth((s) => s.can);
+  const role = useAuth((s) => s.user.role);
+  const current = currentItem(location, navigationFor(role, can));
+  const nested = current && location.pathname !== current.to.split('?')[0];
   if (!current)
     return (
       <nav className="breadcrumbs" aria-label="Breadcrumb">
@@ -113,13 +116,20 @@ function YearPicker() {
     </Menu>
   );
 }
-function Notifications() {
+export function Notifications() {
   const [open, setOpen] = useState(false);
   const muted = usePreferences((s) => s.mutedAlerts);
   const notices = useApi('/notifications');
   const attention = useAttention();
   const refresh = notices.reload;
   const refreshCounts = attention.reload;
+  const toast = useToasts((s) => s.add);
+  useLiveConnection();
+  useLive((notice) => {
+    refresh();
+    refreshCounts();
+    if (notice && !document.hidden) toast(notice.title);
+  });
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) {
@@ -194,15 +204,36 @@ function Notifications() {
     </Popover>
   );
 }
-export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
+export function QuickCreate({ label = 'Create' }) {
+  const navigate = useNavigate();
+  const can = useAuth((s) => s.can);
+  const actions = quickActions.filter((a) => can(a.permission));
+  if (!actions.length) return null;
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <Button className="quick-create">
+          <Plus size={16} />
+          <span>{label}</span>
+        </Button>
+      </MenuTrigger>
+      <MenuContent label="Quick create">
+        {actions.map((a) => (
+          <MenuItem key={a.to} icon={a.icon} onSelect={() => navigate(a.to)}>
+            {a.label}
+          </MenuItem>
+        ))}
+      </MenuContent>
+    </Menu>
+  );
+}
+export function ProfileMenu() {
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
-  const can = useAuth((s) => s.can);
   const logout = useAuth((s) => s.logout);
   const toast = useToasts((s) => s.add);
   const set = usePreferences((s) => s.set);
   const [leaving, setLeaving] = useState(false);
-  const actions = quickActions.filter((a) => can(a.permission));
   const dark = useAppliedTheme() === 'dark';
   async function signOut() {
     setLeaving(true);
@@ -213,6 +244,49 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
       setLeaving(false);
     }
   }
+  return (
+    <Menu>
+      <MenuTrigger asChild>
+        <button
+          type="button"
+          className="profile"
+          aria-label={`Account menu for ${user.name}`}
+          disabled={leaving}
+        >
+          <span className="avatar">{initials(user.name)}</span>
+          <span className="profile-name">
+            <strong>{user.name}</strong>
+            <small>{user.role}</small>
+          </span>
+          <ChevronDown size={14} />
+        </button>
+      </MenuTrigger>
+      <MenuContent label={user.email}>
+        <MenuItem
+          icon={UserRound}
+          onSelect={() => navigate('/settings?section=account')}
+        >
+          Your account
+        </MenuItem>
+        <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
+          Settings
+        </MenuItem>
+        <MenuItem
+          icon={dark ? Sun : Moon}
+          onSelect={() => set({ theme: dark ? 'light' : 'dark' })}
+        >
+          {dark ? 'Light theme' : 'Dark theme'}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem icon={LogOut} onSelect={signOut}>
+          Sign out
+        </MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}
+export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
+  const can = useAuth((s) => s.can);
   return (
     <header className="topbar">
       <button
@@ -234,27 +308,7 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
       <div className="topbar-right">
         <Connection />
         {can('accounts:write') && <YearPicker />}
-        {actions.length > 0 && (
-          <Menu>
-            <MenuTrigger asChild>
-              <Button className="quick-create">
-                <Plus size={16} />
-                <span>Create</span>
-              </Button>
-            </MenuTrigger>
-            <MenuContent label="Quick create">
-              {actions.map((a) => (
-                <MenuItem
-                  key={a.to}
-                  icon={a.icon}
-                  onSelect={() => navigate(a.to)}
-                >
-                  {a.label}
-                </MenuItem>
-              ))}
-            </MenuContent>
-          </Menu>
-        )}
+        <QuickCreate />
         <Notifications />
         <Tip label="Help">
           <Button
@@ -267,44 +321,7 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
             <CircleHelp size={18} />
           </Button>
         </Tip>
-        <Menu>
-          <MenuTrigger asChild>
-            <button
-              type="button"
-              className="profile"
-              aria-label={`Account menu for ${user.name}`}
-              disabled={leaving}
-            >
-              <span className="avatar">{initials(user.name)}</span>
-              <span className="profile-name">
-                <strong>{user.name}</strong>
-                <small>{user.role}</small>
-              </span>
-              <ChevronDown size={14} />
-            </button>
-          </MenuTrigger>
-          <MenuContent label={user.email}>
-            <MenuItem
-              icon={UserRound}
-              onSelect={() => navigate('/settings?section=account')}
-            >
-              Your account
-            </MenuItem>
-            <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
-              Settings
-            </MenuItem>
-            <MenuItem
-              icon={dark ? Sun : Moon}
-              onSelect={() => set({ theme: dark ? 'light' : 'dark' })}
-            >
-              {dark ? 'Light theme' : 'Dark theme'}
-            </MenuItem>
-            <MenuSeparator />
-            <MenuItem icon={LogOut} onSelect={signOut}>
-              Sign out
-            </MenuItem>
-          </MenuContent>
-        </Menu>
+        <ProfileMenu />
       </div>
     </header>
   );

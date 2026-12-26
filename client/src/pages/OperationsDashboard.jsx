@@ -52,7 +52,7 @@ export function OperationsDashboard() {
   const can = useAuth((s) => s.can);
   const [booking, setBooking] = useState(null);
   const attention = useAttention();
-  const today = useTodaysBookings(can('farmers:read'));
+  const today = useTodaysBookings(can('bookings:read'));
   const queue = useApi(can('dispatch:write') ? '/bookings' : null, {
     queue: 'true',
     limit: 8,
@@ -94,7 +94,7 @@ export function OperationsDashboard() {
             )}
           </Panel>
         </div>
-        {can('farmers:read') && (
+        {can('bookings:read') && (
           <div className="widget large">
             <Panel title="Today’s bookings" flush actions={more('/bookings')}>
               <List

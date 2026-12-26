@@ -17,8 +17,12 @@ import { audit } from '../services/audit.js';
 import { createBooking } from '../modules/bookings/service.js';
 import { changeBooking } from '../modules/bookings/lifecycle.js';
 import { z } from 'zod';
+import { userRouter } from '../modules/users/routes.js';
+import { portals } from '../modules/portals/routes.js';
 import { siteCatalog } from '../modules/public/service.js';
+import { publicRequests } from '../modules/public/requests.js';
 import { operations } from '../modules/operations/routes.js';
+import { automation } from '../modules/automation/routes.js';
 export const api = Router();
 import { preview, confirmMeasurement } from '../modules/operations/jobs.js';
 api.post('/field-confirmation/preview', async (req, res) =>
@@ -37,8 +41,12 @@ api.get('/public/catalog', async (_req, res) =>
     .set('Cache-Control', 'public, max-age=60')
     .json({ success: true, data: await siteCatalog() }),
 );
+api.use('/public/requests', publicRequests);
 api.use('/operations', operations);
+api.use('/automation', automation);
 api.use('/auth', authRouter);
+api.use('/portal', portals);
+api.use('/users', userRouter);
 for (const resource of resources)
   api.use(`/${resource}`, resourceRouter(resource));
 api.get(
@@ -60,11 +68,24 @@ api.get(
 api.get(
   '/bookings',
   authenticate,
-  authorize('farmers:read'),
+  authorize('bookings:read'),
   async (req, res) => {
-    const { page, limit, farmer, status, season, from, to, queue } = listSchema
+    const {
+      page,
+      limit,
+      search,
+      farmer,
+      status,
+      season,
+      from,
+      to,
+      queue,
+      checkout,
+    } = listSchema
       .extend({
         queue: z.literal('true').optional(),
+        // Confirmed tool hires, whether or not a tool was reserved already.
+        checkout: z.literal('true').optional(),
         season: z.string().max(100).optional(),
         from: z.iso.datetime().optional(),
         to: z.iso.datetime().optional(),
@@ -73,6 +94,13 @@ api.get(
     const filter = farmer ? { farmer } : {};
     if (status) filter.status = status;
     if (season) filter.season = season;
+    if (search)
+      filter.number = {
+        $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+        $options: 'i',
+      };
+    if (checkout)
+      Object.assign(filter, { status: 'Confirmed', rateUnit: 'Day' });
     if (queue) {
       filter.status = 'Confirmed';
       filter.allocated = { $ne: true };
@@ -116,14 +144,15 @@ api.get(
 api.post(
   '/bookings',
   authenticate,
-  authorize('farmers:write'),
+  authorize('bookings:write'),
   async (req, res) =>
     res.status(201).json({ success: true, data: await createBooking(req) }),
 );
 api.post(
   '/bookings/:id/transition',
   authenticate,
-  authorize('farmers:write'),
+  // The exact permission depends on the action; see bookings/lifecycle.js.
+  authorize('bookings:read'),
   async (req, res) =>
     res.json({ success: true, data: await changeBooking(req) }),
 );
@@ -135,6 +164,13 @@ api.get('/notifications', authenticate, async (req, res) =>
       .limit(30),
   }),
 );
+api.post('/notifications/read-all', authenticate, async (req, res) => {
+  const { modifiedCount } = await Notification.updateMany(
+    { user: req.user._id, readAt: null },
+    { $set: { readAt: new Date() } },
+  );
+  res.json({ success: true, data: { read: modifiedCount } });
+});
 api.patch('/notifications/:id/read', authenticate, async (req, res) => {
   const record = await Notification.findOneAndUpdate(
     { _id: id.parse(req.params.id), user: req.user._id },

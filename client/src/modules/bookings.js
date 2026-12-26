@@ -1,8 +1,11 @@
 import {
   CalendarClock,
+  Bot,
+  ChevronsUp,
   CircleCheck,
   CircleX,
   PackageCheck,
+  Repeat,
   Route,
   Undo2,
 } from 'lucide-react';
@@ -16,11 +19,8 @@ const transition = (b, type, fields = []) => ({
 /** Actions the booking's state and the user's permissions allow right now. */
 export function bookingActions(b, can) {
   const actions = [];
-  const editable =
-    !b.allocated &&
-    ['Pending', 'Confirmed'].includes(b.status) &&
-    can('farmers:write');
-  if (editable && b.status === 'Pending')
+  const open = !b.allocated && ['Pending', 'Confirmed'].includes(b.status);
+  if (open && b.status === 'Pending' && can('bookings:approve'))
     actions.push({
       label: 'Confirm',
       icon: CircleCheck,
@@ -50,6 +50,21 @@ export function bookingActions(b, can) {
           ref('equipment', 'Machine', 'equipment'),
           ref('implement', 'Additional implement', 'equipment', true),
           ref('employee', 'Operator', 'operations/employees'),
+          ['instructions', 'Instructions for the operator', 'text', null, true],
+          [
+            'requiresVerification',
+            'Manager must verify the work before it is billed',
+            'checkbox',
+            null,
+            true,
+          ],
+          [
+            'photosRequired',
+            'Photographs are required',
+            'checkbox',
+            null,
+            true,
+          ],
         ],
         {
           data: { booking: b._id },
@@ -58,6 +73,76 @@ export function bookingActions(b, can) {
         },
       ),
     });
+  if (open && can('dispatch:write')) {
+    if (!['Queued', 'Waiting'].includes(b.queue?.state))
+      actions.push({
+        label: 'Allocate automatically',
+        icon: Bot,
+        action: command('requeueBooking', 'Allocate automatically', [], {
+          data: { booking: b._id },
+          description:
+            'The request joins the automatic queue at the place it had when it arrived.',
+          success: 'Added to the automatic queue.',
+        }),
+      });
+    else
+      actions.push({
+        label: 'Move to front of queue',
+        icon: ChevronsUp,
+        action: command(
+          'prioritizeBooking',
+          'Move to front of queue',
+          [['reason', 'Reason']],
+          {
+            data: { booking: b._id },
+            description:
+              'Earlier requests are served after this one. Your reason is kept on record.',
+          },
+        ),
+      });
+  }
+  if (b.status === 'Confirmed' && b.allocated && can('dispatch:write'))
+    actions.push(
+      {
+        label: 'Move to a new time',
+        icon: CalendarClock,
+        action: command(
+          'moveBooking',
+          'Move ' + b.number,
+          [
+            ['startAt', 'New start', 'datetime-local'],
+            ['endAt', 'New end', 'datetime-local'],
+            ['reason', 'Reason'],
+          ],
+          {
+            data: { booking: b._id },
+            description:
+              'A free machine and operator are reserved for the new time. If none are free, nothing changes.',
+            success: 'Booking moved. The farmer and the operator are told.',
+          },
+        ),
+      },
+      b.rateUnit !== 'Day' && {
+        label: 'Change machine or operator',
+        icon: Repeat,
+        action: command(
+          'reassign',
+          'Reassign ' + b.number,
+          [
+            ref('equipment', 'Machine', 'equipment'),
+            ref('implement', 'Additional implement', 'equipment', true),
+            ref('employee', 'Operator', 'operations/employees'),
+            ['reason', 'Reason'],
+          ],
+          {
+            data: { booking: b._id },
+            description:
+              'Both operators are told. The earlier duty stays on record as reassigned.',
+            success: 'Duty reassigned.',
+          },
+        ),
+      },
+    );
   if (b.status === 'Confirmed' && b.allocated && can('dispatch:write'))
     actions.push({
       label: 'Release allocation',
@@ -68,12 +153,7 @@ export function bookingActions(b, can) {
           'Frees the machine and operator, and cancels the scheduled job.',
       }),
     });
-  if (
-    b.status === 'Confirmed' &&
-    !b.allocated &&
-    b.rateUnit === 'Day' &&
-    can('billing:write')
-  )
+  if (b.status === 'Confirmed' && b.rateUnit === 'Day' && can('billing:write'))
     actions.push({
       label: 'Check out tool',
       icon: PackageCheck,
@@ -89,25 +169,24 @@ export function bookingActions(b, can) {
         { data: { booking: b._id } },
       ),
     });
-  if (editable)
-    actions.push(
-      {
-        label: 'Reschedule',
-        icon: CalendarClock,
-        action: transition(b, 'Reschedule', [
-          ['startAt', 'New start', 'datetime-local'],
-          ['endAt', 'New end', 'datetime-local'],
-          ['reason', 'Reason for rescheduling'],
-        ]),
-      },
-      {
-        label: 'Cancel booking',
-        icon: CircleX,
-        tone: 'danger',
-        action: transition(b, 'Cancel', [['reason', 'Cancellation reason']]),
-      },
-    );
-  return actions;
+  if (open && can('bookings:write'))
+    actions.push({
+      label: 'Reschedule',
+      icon: CalendarClock,
+      action: transition(b, 'Reschedule', [
+        ['startAt', 'New start', 'datetime-local'],
+        ['endAt', 'New end', 'datetime-local'],
+        ['reason', 'Reason for rescheduling'],
+      ]),
+    });
+  if (open && can('bookings:cancel'))
+    actions.push({
+      label: 'Cancel booking',
+      icon: CircleX,
+      tone: 'danger',
+      action: transition(b, 'Cancel', [['reason', 'Cancellation reason']]),
+    });
+  return actions.filter(Boolean);
 }
 export const priorities = { 1: 'High', 2: 'Normal', 3: 'Low' };
 export const bookingStatuses = [

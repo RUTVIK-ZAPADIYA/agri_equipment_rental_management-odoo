@@ -153,14 +153,14 @@ function farmerActivity(record, h) {
       title: `Booking ${b.number}`,
       note: `${b.service?.name || 'Service'} for ${datetime(b.startAt)} · ${b.status}`,
     })),
-    ...h.invoices
+    ...(h.invoices || [])
       .filter((i) => i.issuedAt)
       .map((i) => ({
         at: i.issuedAt,
         title: `Invoice ${i.number}`,
         note: money(i.totalPaise),
       })),
-    ...h.payments.map((p) => ({
+    ...(h.payments || []).map((p) => ({
       at: p.paidAt,
       title: 'Payment received',
       note: `${money(p.amountPaise)} by ${p.method}`,
@@ -202,8 +202,12 @@ function sections(resource, record, h, can) {
   if (resource === 'farmers')
     return {
       figures: [
-        ['Outstanding balance', money(h.outstandingPaise)],
-        ['Paid in total', money(sum(h.payments, 'amountPaise'))],
+        ...(h.invoices
+          ? [
+              ['Outstanding balance', money(h.outstandingPaise)],
+              ['Paid in total', money(sum(h.payments, 'amountPaise'))],
+            ]
+          : []),
         ['Bookings', h.bookings.length],
         ['Land', acres(sum(h.fields, 'areaAcres'))],
       ],
@@ -214,12 +218,16 @@ function sections(resource, record, h, can) {
         tab('bookings', 'Bookings', () => (
           <Related name="bookings" rows={h.bookings} />
         )),
-        tab('payments', 'Payments', () => (
-          <div className="stack">
-            <Related name="invoices" rows={h.invoices} />
-            <Related name="payments" rows={h.payments} />
-          </div>
-        )),
+        ...(h.invoices
+          ? [
+              tab('payments', 'Payments', () => (
+                <div className="stack">
+                  <Related name="invoices" rows={h.invoices} />
+                  <Related name="payments" rows={h.payments} />
+                </div>
+              )),
+            ]
+          : []),
         tab('activity', 'Activity', () => (
           <Panel title="Activity">
             <Timeline items={farmerActivity(record, h)} />
@@ -407,7 +415,7 @@ export function DetailPage({ resource }) {
   const tab = params.get('tab') || 'overview';
   const active = content?.tabs.find((t) => t.id === tab);
   const canBook =
-    can('farmers:write') &&
+    can('bookings:write') &&
     (resource === 'farmers' ||
       (resource === 'rental-services' && record.active));
   return (

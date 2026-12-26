@@ -20,7 +20,7 @@ import {
   cookieOptions,
 } from '../../middleware/security.js';
 import { User } from '../../models/index.js';
-import { permissions } from '../../config/permissions.js';
+import { effective } from '../../config/permissions.js';
 import { env } from '../../config/env.js';
 import { audit } from '../../services/audit.js';
 import { forgotPassword, resetPassword } from './password-reset-service.js';
@@ -102,13 +102,13 @@ authRouter.post('/verify-otp', otpLimit, async (req, res) => {
   });
   res.set('Cache-Control', 'no-store').json({
     success: true,
-    data: { user, permissions: permissions[user.role] },
+    data: { user, permissions: effective(user) },
   });
 });
 authRouter.get('/me', authenticate, (req, res) =>
   res.set('Cache-Control', 'no-store').json({
     success: true,
-    data: { user: req.user, permissions: permissions[req.user.role] },
+    data: { user: req.user, permissions: effective(req.user) },
   }),
 );
 authRouter.post(

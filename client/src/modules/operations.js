@@ -20,7 +20,101 @@ export const command = (name, title, fields, extra = {}) => ({
   fields,
   ...extra,
 });
+const review = (name, title, data, permission) => ({
+  approve: command(name, title, [['note', 'Note', 'text', null, true]], {
+    data: { ...data, decision: 'Approve' },
+    permission,
+  }),
+  back: command(
+    name,
+    'Return for correction',
+    [['note', 'What needs to be corrected']],
+    { data: { ...data, decision: 'Return' }, permission },
+  ),
+});
+const taskKinds = ['Farmer inquiry', 'Task', 'Payment collection', 'Follow-up'];
+const channels = ['Phone', 'WhatsApp', 'Walk-in', 'Email', 'Other'];
+export const taskForm = command('task', 'New task or inquiry', [
+  select('kind', 'Type', taskKinds),
+  ['title', 'What is it about'],
+  ref('farmer', 'Farmer', 'farmers', true),
+  [
+    ...ref('invoice', 'Invoice', 'operations/invoices', true),
+    {
+      when: (v, can) => v.kind === 'Payment collection' && can('billing:write'),
+    },
+  ],
+  ['channel', 'Contacted by', 'select', channels, true],
+  [
+    ...ref('assignee', 'Assign to', 'users', true),
+    { when: (v, can) => can('tasks:assign') && can('users:read') },
+  ],
+  ['dueAt', 'Due', 'datetime-local', null, true],
+  ['details', 'Details', 'textarea', null, true],
+]);
+export const breakdownForm = (fields, data) =>
+  command(
+    'reportBreakdown',
+    'Report a breakdown',
+    [
+      ...fields,
+      ['description', 'What is wrong'],
+      ['machineDown', 'The machine cannot be used', 'checkbox', null, true],
+    ],
+    {
+      data,
+      permission: 'maintenance:report',
+      success: 'Breakdown reported to the workshop and the office.',
+    },
+  );
 export const areas = {
+  tasks: {
+    title: 'Tasks & inquiries',
+    permission: 'tasks:work',
+    tabs: ['tasks'],
+    actions: [taskForm],
+    rowActions: (tab, t) =>
+      t.status === 'Open'
+        ? [
+            command('completeTask', 'Complete', [['outcome', 'Outcome']], {
+              data: { task: t._id },
+            }),
+            command(
+              'taskNote',
+              'Log contact',
+              [
+                ['note', 'What was discussed'],
+                ['channel', 'Contacted by', 'select', channels, true],
+              ],
+              { data: { task: t._id } },
+            ),
+            ...(t.assignee
+              ? []
+              : [
+                  command('assignTask', 'Take this', [], {
+                    data: { task: t._id },
+                    description: 'This item moves to your own list.',
+                  }),
+                ]),
+            command(
+              'assignTask',
+              'Assign',
+              [ref('assignee', 'Assign to', 'users')],
+              { data: { task: t._id }, permission: 'tasks:assign' },
+            ),
+          ]
+        : [],
+  },
+  audit: {
+    title: 'Audit trail',
+    permission: 'audit:read',
+    tabs: ['auditLog'],
+  },
+  parts: {
+    title: 'Spare parts',
+    permission: 'parts:read',
+    tabs: ['partsAvailable', 'partRequests'],
+  },
   accounts: {
     title: 'Accounts & payroll',
     permission: 'accounts:write',
@@ -99,36 +193,113 @@ export const areas = {
             { hint: 'Preventive work needs a date or engine hours.' },
           ],
           ['dueHours', 'Due engine hours', 'number', null, true],
+          [
+            'requiresApproval',
+            'A manager must approve the finished work',
+            'checkbox',
+            null,
+            true,
+          ],
         ],
         { permission: 'dispatch:write' },
       ),
+      breakdownForm([ref('equipment', 'Equipment', 'equipment')]),
     ],
-    rowActions: (tab, row) =>
-      row.status === 'Planned'
+    rowActions: (tab, row) => {
+      const data = { record: row._id };
+      const accept = command('acceptRepair', 'Accept', [], {
+        data,
+        only: 'Mechanic',
+        description: 'You take responsibility for this repair.',
+      });
+      const assign = command(
+        'assignRepair',
+        'Assign mechanic',
+        [ref('mechanic', 'Mechanic', 'operations/employees')],
+        { data, permission: 'dispatch:write' },
+      );
+      if (row.status === 'Reported')
+        return [
+          accept,
+          assign,
+          command(
+            'dismissReport',
+            'Close report',
+            [['reason', 'Why no repair is needed']],
+            { data, permission: 'maintenance:verify' },
+          ),
+        ];
+      if (row.status === 'Awaiting approval') {
+        const { approve, back } = review(
+          'approveRepair',
+          'Approve repair',
+          data,
+          'maintenance:verify',
+        );
+        return [approve, back];
+      }
+      return row.status === 'Planned'
         ? [
+            ...(row.acceptedAt ? [] : [accept]),
             command('beginRepair', 'Begin service', [], {
               data: { record: row._id },
+              description:
+                'The machine is taken out of the fleet until the work is finished.',
             }),
+            assign,
           ]
         : row.status === 'In Progress'
           ? [
+              command(
+                'logRepair',
+                'Record repair work',
+                [['note', 'What was done']],
+                { data },
+              ),
+              command(
+                'inspectRepair',
+                'Record inspection',
+                [
+                  ['note', 'Findings'],
+                  ['engineHours', 'Engine hours now', 'number', null, true],
+                ],
+                { data },
+              ),
+              command(
+                'requestPart',
+                'Request spare part',
+                [
+                  ref('part', 'Spare part', 'operations/partsAvailable'),
+                  num('quantity', 'Quantity'),
+                  ['note', 'Note', 'text', null, true],
+                ],
+                { data, permission: 'parts:request' },
+              ),
               command(
                 'finishRepair',
                 'Complete service',
                 [
                   ['work', 'Work performed'],
-                  cash('costPaise', 'Repair expense excluding stock (₹)'),
+                  [
+                    ...cash(
+                      'costPaise',
+                      'Repair expense excluding stock (₹)',
+                      true,
+                    ),
+                    { when: (_v, can) => can('maintenance:expense') },
+                  ],
                 ],
                 { data: { record: row._id } },
               ),
             ]
-          : [],
+          : [];
+    },
   },
 
   inventory: {
     title: 'Fuel & inventory',
     permission: 'stock:write',
-    tabs: ['parts', 'lowStock', 'movements', 'fuelLog'],
+    tabs: ['parts', 'lowStock', 'partRequests', 'movements', 'fuelLog'],
     actions: [
       command('fuel', 'Record diesel', [
         ref('equipment', 'Equipment', 'equipment'),
@@ -146,28 +317,39 @@ export const areas = {
       ]),
     ],
     rowActions: (tab, row) =>
-      ['parts', 'lowStock'].includes(tab)
+      tab === 'partRequests' && row.status === 'Requested'
         ? [
-            command(
-              'stock',
-              'Receive',
-              [
-                num('quantity', 'Units received'),
-                cash('unitCostPaise', 'Purchase price per unit (₹)'),
-              ],
-              { data: { part: row._id, type: 'Purchase' } },
-            ),
-            command(
-              'stock',
-              'Use',
-              [
-                num('quantity', 'Units consumed'),
-                ref('equipment', 'Equipment', 'equipment'),
-              ],
-              { data: { part: row._id, type: 'Consumption' } },
-            ),
+            command('issuePart', 'Issue part', [], {
+              data: { request: row._id },
+              description:
+                'Stock is reduced and the part is charged to this repair.',
+            }),
+            command('rejectPart', 'Reject', [['reason', 'Reason']], {
+              data: { request: row._id },
+            }),
           ]
-        : [],
+        : ['parts', 'lowStock'].includes(tab)
+          ? [
+              command(
+                'stock',
+                'Receive',
+                [
+                  num('quantity', 'Units received'),
+                  cash('unitCostPaise', 'Purchase price per unit (₹)'),
+                ],
+                { data: { part: row._id, type: 'Purchase' } },
+              ),
+              command(
+                'stock',
+                'Use',
+                [
+                  num('quantity', 'Units consumed'),
+                  ref('equipment', 'Equipment', 'equipment'),
+                ],
+                { data: { part: row._id, type: 'Consumption' } },
+              ),
+            ]
+          : [],
   },
 
   tools: {
@@ -236,8 +418,50 @@ export const areas = {
     title: 'Field jobs',
     permission: 'jobs:work',
     tabs: ['jobs', 'measurements'],
-    rowActions: (tab, j) =>
-      j.status === 'Scheduled'
+    rowActions: (tab, j) => {
+      const instruct = command(
+        'instruct',
+        'Send instruction',
+        [['message', 'Instruction for the operator']],
+        { data: { job: j._id }, permission: 'dispatch:write' },
+      );
+      const measure = [
+        num('endReading', 'Ending engine hours'),
+        num('areaAcres', 'Area covered (acres)'),
+        ['fuelLitres', 'Fuel consumed (litres)', 'number', null, true],
+        ['notes', 'Notes', 'text', null, true],
+      ];
+      if (j.status === 'Awaiting verification') {
+        const { approve, back } = review(
+          'verifyJob',
+          'Verify and issue invoice',
+          { job: j._id },
+          'jobs:verify',
+        );
+        approve.fields = [
+          [
+            ...cash('chargesPaise', 'Extra charge (₹)', true),
+            { when: (_v, can) => can('rates:write') },
+          ],
+          [
+            'chargesNote',
+            'What the charge is for',
+            'text',
+            null,
+            false,
+            { when: (v) => Number(v.chargesPaise) > 0 },
+          ],
+          ...approve.fields,
+        ];
+        return [approve, back];
+      }
+      if (j.status === 'Returned')
+        return [
+          command('resubmit', 'Correct measurements', measure, {
+            data: { job: j._id },
+          }),
+        ];
+      return j.status === 'Scheduled'
         ? [
             command(
               'start',
@@ -245,21 +469,17 @@ export const areas = {
               [num('startReading', 'Starting engine hours')],
               { data: { job: j._id } },
             ),
+            instruct,
           ]
         : j.status === 'In Progress'
           ? [
-              command(
-                'finish',
-                'Complete fieldwork',
-                [
-                  num('endReading', 'Ending engine hours'),
-                  num('areaAcres', 'Area covered (acres)'),
-                  num('fuelLitres', 'Fuel consumed (litres)'),
-                ],
-                { data: { job: j._id } },
-              ),
+              command('finish', 'Complete fieldwork', measure, {
+                data: { job: j._id },
+              }),
+              instruct,
             ]
-          : [],
+          : [];
+    },
   },
   dispatch: {
     title: 'Dispatch & scheduling',
@@ -294,7 +514,10 @@ export const areas = {
         ['phone', 'Phone'],
         select('jobTitle', 'Position', ['Operator', 'Mechanic', 'Staff']),
         ref('user', 'Linked team account', 'users', true),
-        cash('hourlyRatePaise', 'Hourly pay (₹)', true),
+        [
+          ...cash('hourlyRatePaise', 'Hourly pay (₹)', true),
+          { when: (_v, can) => can('accounts:write') },
+        ],
       ]),
     ],
   },

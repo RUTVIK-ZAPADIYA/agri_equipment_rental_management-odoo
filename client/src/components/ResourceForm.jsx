@@ -1,6 +1,7 @@
 import { FormSheet } from './form/FormSheet';
 import { toPayload } from './form/rules';
 import { LocationFields, VillagePicker } from './LocationFields';
+import { EmployeeLink } from './EmployeeLink';
 import {
   isStrongPassword,
   passwordRequirement,
@@ -17,6 +18,18 @@ function special(resource, field, record) {
     return {
       minLength: undefined,
       check: (v) => (isStrongPassword(v) ? '' : passwordRequirement),
+    };
+  if (resource === 'users' && field.key === 'employee')
+    return {
+      when: (v) => v.role !== 'Owner',
+      render: ({ values, errors, onChange }) => (
+        <EmployeeLink
+          value={values.employee}
+          role={values.role}
+          error={errors.employee}
+          onChange={(next) => onChange('employee', next)}
+        />
+      ),
     };
   if (resource === 'villages' && locationKeys.includes(field.key))
     // One control edits all three values; each is still validated on its own.
@@ -54,7 +67,11 @@ function special(resource, field, record) {
 }
 export function ResourceForm({ resource, config, record, onClose, onSaved }) {
   const toast = useToasts((s) => s.add);
-  const fields = config.fields.map((field) => ({
+  // A linked employee record stays linked; only unlinked accounts offer the choice.
+  const source = config.fields.filter(
+    (f) => !(resource === 'users' && f.key === 'employee' && record?.employee),
+  );
+  const fields = source.map((field) => ({
     ...field,
     required: field.required || (!record && field.requiredOnCreate),
     ...(field.reference
@@ -79,8 +96,10 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
     ...special(resource, field, record),
   }));
   const initial = Object.fromEntries(
-    config.fields.map((field) => {
-      let value = record?.[field.key] ?? field.default ?? '';
+    source.map((field) => {
+      let value = field.read
+        ? field.read(record)
+        : (record?.[field.key] ?? field.default ?? '');
       if (field.type === 'money' && value !== '') value /= 100;
       if (field.type === 'date' && value) value = value.slice(0, 10);
       if (field.reference) value = referenceId(value);
@@ -89,7 +108,12 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
   );
   async function save(values) {
     const payload = {};
-    for (const field of config.fields) {
+    for (const field of source) {
+      if (field.key === 'employee' && values.role === 'Owner') continue;
+      if (field.write) {
+        Object.assign(payload, field.write(values[field.key], values));
+        continue;
+      }
       const value = values[field.key];
       if (value === '' || value === undefined) {
         if (record && field.nullable) payload[field.key] = null;

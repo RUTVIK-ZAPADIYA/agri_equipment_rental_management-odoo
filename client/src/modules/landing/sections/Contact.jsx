@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Copy, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { business, photo } from '../catalog';
-import { shareDraft } from '../enquiry-draft';
+import { sendRequest, shareDraft } from '../enquiry-draft';
 
 export function ContactDetails() {
   return (
@@ -32,11 +32,24 @@ export function ContactDetails() {
 export function Contact() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
+  const [sent, setSent] = useState(false);
   async function submit(event) {
     event.preventDefault();
-    const copy = event.nativeEvent.submitter?.value === 'copy';
+    const way = event.nativeEvent.submitter?.value;
     const values = new FormData(event.currentTarget);
     setBusy(true);
+    if (way === 'send') {
+      const result = await sendRequest({
+        name: values.get('name'),
+        phone: values.get('phone'),
+        email: values.get('email'),
+        notes: values.get('message'),
+      });
+      setBusy(false);
+      setSent(result.sent);
+      setNotice(result.text);
+      return;
+    }
     setNotice(
       await shareDraft({
         subject: 'Website enquiry from ' + values.get('name'),
@@ -47,7 +60,7 @@ export function Contact() {
           'Phone: ' + values.get('phone'),
           values.get('email') && 'Email: ' + values.get('email'),
         ].filter((line) => line !== null),
-        copy,
+        copy: way === 'copy',
       }),
     );
     setBusy(false);
@@ -63,7 +76,13 @@ export function Contact() {
           </p>
           <ContactDetails />
         </div>
-        <form onSubmit={submit} onChange={() => setNotice('')}>
+        <form
+          onSubmit={submit}
+          onChange={() => {
+            setNotice('');
+            setSent(false);
+          }}
+        >
           <label>
             Name
             <input name="name" autoComplete="name" required maxLength={80} />
@@ -94,9 +113,17 @@ export function Contact() {
             />
           </label>
           <div className="ag-actions ct-wide">
+            <button
+              className="ag-btn ag-dark"
+              disabled={busy || sent}
+              value="send"
+            >
+              {busy ? 'Sending…' : sent ? 'Sent' : 'Send message'}{' '}
+              <Send size={16} />
+            </button>
             {business.email && (
-              <button className="ag-btn ag-dark" disabled={busy} value="email">
-                {busy ? 'Preparing…' : 'Write email'} <Send size={16} />
+              <button className="ag-btn ag-plain" disabled={busy} value="email">
+                Write email <Mail size={16} />
               </button>
             )}
             <button className="ag-btn ag-plain" disabled={busy} value="copy">

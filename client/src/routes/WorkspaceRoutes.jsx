@@ -3,13 +3,12 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from '../store/auth';
 import { EmptyState } from '../components/common';
 import { Button } from '../components/ui/button';
-import { AppLayout } from '../layouts/AppLayout';
 import { areas } from '../modules/operations';
 import { modules } from '../modules/config';
 // Each page is its own download, so opening one module never loads the rest.
 const page = (load, name) =>
   lazy(() => load().then((m) => ({ default: m[name] })));
-const Dashboard = page(() => import('../pages/Dashboard'), 'Dashboard');
+const EngineHours = page(() => import('../pages/EngineHours'), 'EngineHours');
 const OperationsDashboard = page(
   () => import('../pages/OperationsDashboard'),
   'OperationsDashboard',
@@ -29,6 +28,11 @@ const Notifications = page(
   'Notifications',
 );
 const Settings = page(() => import('../pages/Settings'), 'Settings');
+const Automation = page(() => import('../pages/Automation'), 'Automation');
+const AutomationSettings = page(
+  () => import('../pages/AutomationSettings'),
+  'AutomationSettings',
+);
 
 function Guard({ permission, children }) {
   const allowed = useAuth((s) => s.can(permission));
@@ -37,7 +41,7 @@ function Guard({ permission, children }) {
   ) : (
     <EmptyState
       title="Access restricted"
-      description="Your role does not have permission to open this section."
+      description="Your account does not have permission to open this section."
     />
   );
 }
@@ -45,34 +49,45 @@ const guarded = (permission, element) => (
   <Guard permission={permission}>{element}</Guard>
 );
 
-export default function WorkspaceRoutes() {
-  const home = useAuth((s) => (s.can('dashboard:read') ? '/' : '/equipment'));
+/**
+ * The pages every desktop portal shares. A portal supplies its own layout and
+ * dashboard; permissions decide which of the shared pages open.
+ */
+export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route element={<Layout />}>
+        <Route path={home} element={<Home />} />
         <Route
-          index
-          element={
-            home === '/' ? <Dashboard /> : <Navigate to={home} replace />
-          }
+          path={home === '/' ? '/dashboard' : '/'}
+          element={<Navigate to={home} replace />}
         />
         <Route path="/login" element={<Navigate to={home} replace />} />
         <Route path="/operations" element={<OperationsDashboard />} />
         <Route
           path="/bookings"
-          element={guarded('farmers:read', <Bookings />)}
+          element={guarded('bookings:read', <Bookings />)}
         />
-        <Route
-          path="/reports"
-          element={guarded('accounts:write', <Reports />)}
-        />
+        <Route path="/reports" element={guarded('reports:read', <Reports />)} />
         <Route
           path="/analytics"
           element={guarded('accounts:write', <Analytics />)}
         />
+        <Route
+          path="/engine-hours"
+          element={guarded('maintenance:work', <EngineHours />)}
+        />
         <Route path="/roles" element={guarded('users:read', <Roles />)} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
+        <Route
+          path="/automation"
+          element={guarded('bookings:read', <Automation />)}
+        />
+        <Route
+          path="/automation/settings"
+          element={guarded('automation:manage', <AutomationSettings />)}
+        />
         {Object.entries(areas).map(([key, area]) => (
           <Route
             key={key}

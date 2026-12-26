@@ -125,14 +125,30 @@ async function byMachine(range) {
       m.otherPaise,
   }));
 }
-export async function reports(query) {
+/** Reports that carry no money, or whose money columns can be left out. */
+const operational = ['bookings', 'operators', 'machines'];
+export async function reports(query, financial) {
   const { report, period, from, to } = filters.parse(query);
+  assert(
+    financial || operational.includes(report),
+    403,
+    'You do not have permission for financial reports.',
+  );
   assert(from <= to, 422, 'Start date must precede the end date.');
   const range = {
     $gte: new Date(from + 'T00:00:00+05:30'),
     $lt: new Date(Date.parse(to + 'T00:00:00+05:30') + 86400000),
   };
-  if (report === 'machines') return byMachine(range);
+  if (report === 'machines') {
+    const rows = await byMachine(range);
+    return financial
+      ? rows
+      : rows.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([key]) => !key.endsWith('Paise')),
+          ),
+        );
+  }
   if (report === 'revenue')
     return M.Payment.aggregate([
       { $match: { paidAt: range } },

@@ -13,7 +13,7 @@ import { TooltipProvider } from '../components/ui/menu';
 import { ExitGhost } from '../components/ui/ExitGhost';
 import { Loading } from '../components/common';
 import { usePreferences } from '../store/preferences';
-import { useAppliedTheme, useMedia } from '../hooks/useTheme';
+import { useMedia, useWorkspaceTheme } from '../hooks/useTheme';
 const CommandPalette = lazy(() =>
   import('../components/shell/CommandPalette').then((m) => ({
     default: m.CommandPalette,
@@ -22,24 +22,10 @@ const CommandPalette = lazy(() =>
 const Help = lazy(() =>
   import('../components/shell/Help').then((m) => ({ default: m.Help })),
 );
-// The theme belongs to the workspace; the public website keeps its own colours.
-function useTheme() {
-  const applied = useAppliedTheme();
-  const density = usePreferences((s) => s.density);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = applied;
-    root.dataset.density = density;
-    return () => {
-      delete root.dataset.theme;
-      delete root.dataset.density;
-    };
-  }, [applied, density]);
-}
 const typing = (target) =>
   target.closest?.('input, textarea, select, [contenteditable]');
 export function AppLayout() {
-  useTheme();
+  useWorkspaceTheme();
   const [menu, setMenu] = useState(false);
   const [panel, setPanel] = useState(null);
   const narrow = useMedia('(max-width: 900px)');

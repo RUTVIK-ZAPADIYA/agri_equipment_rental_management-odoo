@@ -14,7 +14,12 @@ import { RankBars } from '../components/charts/RankBars';
 import { DateRange, useDateRange } from '../components/DateRange';
 import { Button } from '../components/ui/button';
 import { Tabs } from '../components/ui/tabs';
-import { groupExpenses, rangeText, reports } from '../modules/reports';
+import {
+  groupExpenses,
+  rangeText,
+  reports as catalogue,
+} from '../modules/reports';
+import { useAuth } from '../store/auth';
 import { useApi, useCollection } from '../hooks/useApi';
 import { downloadCsv } from '../utils/csv';
 import { fillPeriods } from '../utils/period';
@@ -54,9 +59,17 @@ function ReportChart({ id, report, rows, period, range }) {
     <RankBars rows={bars.slice(0, 8)} format={format} label={report.label} />
   );
 }
+// Without access to accounts only reports about work and machines are offered.
+const operational = Object.fromEntries(
+  Object.entries(catalogue).filter(([, r]) => r.operational),
+);
 export function Reports() {
   const [params, setParams] = useSearchParams();
-  const id = reports[params.get('report')] ? params.get('report') : 'revenue';
+  const financial = useAuth((s) => s.can('accounts:write'));
+  const reports = financial ? catalogue : operational;
+  const id = reports[params.get('report')]
+    ? params.get('report')
+    : Object.keys(reports)[0];
   const report = reports[id];
   const [range, setRange] = useDateRange('year');
   const [period, setPeriod] = useState('month');

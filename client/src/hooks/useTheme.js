@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react';
 import { usePreferences } from '../store/preferences';
 export function useMedia(query) {
   const subscribe = useCallback(
@@ -13,6 +13,20 @@ export function useMedia(query) {
     subscribe,
     () => window.matchMedia(query).matches,
   );
+}
+// The theme belongs to the workspace; the public website keeps its own colours.
+export function useWorkspaceTheme() {
+  const applied = useAppliedTheme();
+  const density = usePreferences((s) => s.density);
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = applied;
+    root.dataset.density = density;
+    return () => {
+      delete root.dataset.theme;
+      delete root.dataset.density;
+    };
+  }, [applied, density]);
 }
 export function useAppliedTheme() {
   const theme = usePreferences((s) => s.theme);

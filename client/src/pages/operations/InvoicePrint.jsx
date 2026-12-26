@@ -83,7 +83,13 @@ export function InvoicePrint({ invoice: i, farmer, service }) {
           {line('Subtotal', money(i.subtotalPaise))}
           {i.discountPaise > 0 &&
             line('Discount', `− ${money(i.discountPaise)}`)}
-          {i.chargesPaise > 0 && line('Extra charges', money(i.chargesPaise))}
+          {i.chargesPaise > 0 &&
+            line(
+              i.chargesNote
+                ? `Extra charges (${i.chargesNote})`
+                : 'Extra charges',
+              money(i.chargesPaise),
+            )}
           {i.taxPaise > 0 && line('Tax', money(i.taxPaise))}
           {line('Invoice total', money(i.totalPaise))}
           {line('Received', money(i.paidPaise))}

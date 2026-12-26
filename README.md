@@ -36,7 +36,8 @@ To fill the replica database used by `dev:replica`, keep it running and set `$en
 5. Configure rental services. Changes to rate or unit require a reason and produce a new historical rate version.
 6. Open a rental service profile and choose **Create booking**. Owners/managers may negotiate group pricing by supplying a group reference and reason. Each booking snapshots its rate, unit, and rate version.
 7. Open farmer profiles for fields, bookings, payments, invoices, and outstanding balance. Equipment profiles show maintenance history; field profiles show job/booking history.
-8. Owners manage team accounts and roles. The dashboard reads live database aggregates and recent audit activity.
+8. Owners manage team accounts, roles and individual permissions. Each role signs in to its own [portal](docs/portals.md); operators can work offline.
+9. On a MongoDB replica set, requests are confirmed, allocated, announced and billed [automatically](docs/automation.md). It is on by default and sends real email, so read that page before the first start. The dashboard reads live database aggregates and recent audit activity.
 
 ## Validation
 
@@ -61,6 +62,8 @@ npm.cmd audit
 - OpenAPI JSON: `http://127.0.0.1:5000/api/v1/openapi.json`
 - Database health: `http://127.0.0.1:5000/api/health`
 - [Architecture, schemas, permissions, and production operation](docs/architecture.md)
+- [Employee portals, permissions and offline work](docs/portals.md)
+- [Automation: queue, allocation, messages and rules](docs/automation.md)
 - [API usage](docs/api.md)
 - [Workspace design system and shared components](docs/design-system.md)
 - [Public website, tractor animation and content replacement](docs/website.md)

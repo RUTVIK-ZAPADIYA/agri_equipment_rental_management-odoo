@@ -167,13 +167,13 @@ export function BookingForm({ service, farmer, onClose, onSaved }) {
         : {}),
     };
     await api.post('/bookings', payload);
-    toast('Booking request created. The agreed rate is saved with it.');
+    toast('Request registered in order of arrival. The rate is saved with it.');
     onSaved?.();
   }
   return (
     <FormSheet
       title={service ? `Book ${service.name}` : 'New booking'}
-      description="Saved as a pending request. Confirm it before allocating a machine."
+      description="With automation on, it is confirmed as soon as a machine and an operator are reserved."
       fields={fields}
       initial={{
         service: service?._id || '',

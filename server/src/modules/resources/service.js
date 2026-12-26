@@ -3,8 +3,14 @@ import * as M from '../../models/index.js';
 import { definitions } from './model.js';
 import { atomic } from '../../config/db.js';
 import { assert } from '../../utils/errors.js';
-import { audit } from '../../services/audit.js';
-import { can } from '../../config/permissions.js';
+import { audit, difference } from '../../services/audit.js';
+import {
+  accountDetails,
+  assertDelegable,
+  linkEmployee,
+  unlinkEmployee,
+} from '../users/service.js';
+import { allows } from '../../config/permissions.js';
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const live = { deletedAt: null };
 export async function list(resource, query) {
@@ -33,6 +39,7 @@ export async function list(resource, query) {
     delete item.passwordHash;
     delete item.__v;
   }
+  if (resource === 'users') await accountDetails(items);
   return {
     items,
     pagination: {
@@ -75,7 +82,7 @@ async function prepare(resource, input, old, req, session) {
       .session(session);
     if (!village) {
       assert(
-        can(req.user.role, 'villages:write'),
+        allows(req.user, 'villages:write'),
         403,
         'You cannot create villages.',
       );
@@ -140,7 +147,7 @@ async function prepare(resource, input, old, req, session) {
         assert(
           !(await M.MaintenanceRecord.exists({
             equipment: old._id,
-            status: 'In Progress',
+            status: { $in: ['In Progress', 'Awaiting approval'] },
           }).session(session)),
           409,
           'Complete active maintenance first.',
@@ -150,6 +157,14 @@ async function prepare(resource, input, old, req, session) {
   if (resource === 'rental-services') {
     for (const category of merged.categories)
       await reference(M.EquipmentCategory, category, session);
+    const attached = (merged.implementCategories || []).map(String);
+    const all = merged.categories.map(String);
+    assert(
+      attached.every((c) => all.includes(c)) &&
+        (!attached.length || attached.length < all.length),
+      422,
+      'Implements must be some, not all, of the equipment categories.',
+    );
     const pricingChanged =
       !old ||
       (data.currentRatePaise !== undefined &&
@@ -157,7 +172,7 @@ async function prepare(resource, input, old, req, session) {
       (data.unit && data.unit !== old.unit);
     if (pricingChanged) {
       assert(
-        can(req.user.role, 'rates:write'),
+        allows(req.user, 'rates:write'),
         403,
         'You cannot change rental pricing.',
       );
@@ -169,6 +184,12 @@ async function prepare(resource, input, old, req, session) {
     }
   }
   if (resource === 'users') {
+    if (data.role && old && data.role !== old.role) {
+      // Extra access was given for the previous role, so it does not carry over.
+      data.permissionGrants = [];
+      data.permissionRevokes = [];
+    }
+    assertDelegable(req.user, old, merged);
     if (old?.registrationStatus === 'Pending Approval' && data.active === true)
       data.registrationStatus = 'Approved';
     if (old && String(old._id) === req.user.id)
@@ -195,7 +216,14 @@ async function prepare(resource, input, old, req, session) {
 export async function save(resource, input, recordId, req) {
   return atomic(async (session) => {
     const old = recordId ? await get(resource, recordId, session) : null;
-    const data = await prepare(resource, input, old, req, session);
+    const { employee, ...fields } = input;
+    const data = await prepare(
+      resource,
+      resource === 'users' ? fields : input,
+      old,
+      req,
+      session,
+    );
     const reason = data.rateReason;
     delete data.rateReason;
     const pricingChanged =
@@ -238,13 +266,25 @@ export async function save(resource, input, recordId, req) {
         ],
         { session },
       );
-    await audit(req, old ? 'update' : 'create', resource, record, session);
+    if (resource === 'users') {
+      if (old && record.role !== old.role) await unlinkEmployee(old, session);
+      if (employee) await linkEmployee(req, record, employee, session);
+    }
+    await audit(
+      req,
+      old ? 'update' : 'create',
+      resource,
+      record,
+      session,
+      old && difference(old, { ...data, ...unset }),
+    );
     return record;
   });
 }
 export async function remove(resource, recordId, req) {
   return atomic(async (session) => {
     const record = await get(resource, recordId, session);
+    if (resource === 'users') assertDelegable(req.user, record, record);
     const links = {
       villages: [
         [M.Farmer, 'village', live],
@@ -264,7 +304,11 @@ export async function remove(resource, recordId, req) {
         [
           M.MaintenanceRecord,
           'equipment',
-          { status: { $in: ['Planned', 'In Progress'] } },
+          {
+            status: {
+              $in: ['Reported', 'Planned', 'In Progress', 'Awaiting approval'],
+            },
+          },
         ],
       ],
       'rental-services': [
@@ -298,7 +342,7 @@ export async function remove(resource, recordId, req) {
     await audit(req, 'deactivate', resource, record, session);
   });
 }
-export async function history(resource, recordId, role) {
+export async function history(resource, recordId, user) {
   const record = await get(resource, recordId);
   if (resource === 'farmers') {
     const [bookings, payments, invoices, fields, outstanding] =
@@ -330,10 +374,10 @@ export async function history(resource, recordId, role) {
       ]);
     return {
       bookings,
-      payments,
-      invoices,
       fields,
-      outstandingPaise: outstanding[0]?.paise || 0,
+      ...(allows(user, 'billing:write')
+        ? { payments, invoices, outstandingPaise: outstanding[0]?.paise || 0 }
+        : {}),
       historyLimit: 50,
     };
   }
@@ -351,7 +395,7 @@ export async function history(resource, recordId, role) {
     };
   if (resource === 'equipment')
     return {
-      ...(can(role, 'accounts:write')
+      ...(allows(user, 'accounts:write')
         ? {
             machineInvoices: await M.Invoice.find({ equipment: recordId })
               .sort({ issuedAt: -1 })
@@ -368,7 +412,7 @@ export async function history(resource, recordId, role) {
           }
         : {}),
       maintenance: await M.MaintenanceRecord.find({ equipment: recordId })
-        .populate('mechanic')
+        .populate('mechanic', 'name')
         .sort({ createdAt: -1 })
         .limit(50),
       historyLimit: 50,

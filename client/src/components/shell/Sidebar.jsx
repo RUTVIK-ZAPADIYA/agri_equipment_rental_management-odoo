@@ -6,13 +6,22 @@ import {
   Tractor,
   X,
 } from 'lucide-react';
-import { allowedGroups, currentItem } from '../../navigation/nav';
+import { currentItem, navigationFor } from '../../navigation/nav';
+import { portals } from '../../portals/config';
 import { initials } from '../../utils/format';
 import { useAuth } from '../../store/auth';
 import { usePreferences } from '../../store/preferences';
 import { Menu, MenuContent, MenuTrigger, Tip } from '../ui/menu';
 import * as M from '@radix-ui/react-dropdown-menu';
-const initiallyOpen = ['workspace', 'master', 'operations'];
+const initiallyOpen = [
+  'workspace',
+  'master',
+  'operations',
+  'overview',
+  'rentals',
+  'customers',
+  'fleet',
+];
 function Entry({ entry, active, onNavigate }) {
   const Icon = entry.icon;
   return (
@@ -67,8 +76,8 @@ export function Sidebar({ open, onClose, compact }) {
   const saved = usePreferences((s) => s.groups);
   const collapsed = usePreferences((s) => s.collapsed) || compact;
   const set = usePreferences((s) => s.set);
-  const current = currentItem(useLocation());
-  const groups = allowedGroups(can);
+  const groups = navigationFor(user.role, can);
+  const current = currentItem(useLocation(), groups);
   const rail = collapsed && !open;
   const isOpen = (id) =>
     saved[id] ?? (initiallyOpen.includes(id) || current?.group.id === id);
@@ -86,7 +95,7 @@ export function Sidebar({ open, onClose, compact }) {
           </span>
           {!rail && (
             <span>
-              AgriDesk<small>Rental Management</small>
+              AgriDesk<small>{portals[user.role].title}</small>
             </span>
           )}
         </Link>

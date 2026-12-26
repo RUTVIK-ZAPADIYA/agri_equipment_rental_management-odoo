@@ -2,6 +2,8 @@ import { z } from 'zod';
 import * as M from '../../models/index.js';
 import { amount, id, label, form, create, one } from './shared.js';
 import { issueInvoice } from './billing.js';
+import { releaseAssignments } from './reservations.js';
+import { emit } from '../automation/eventDispatcher.js';
 import { assert } from '../../utils/errors.js';
 export const toolsCommands = {
   checkout: {
@@ -19,11 +21,21 @@ export const toolsCommands = {
         {
           _id: d.booking,
           status: 'Confirmed',
-          allocated: { $ne: true },
           rateUnit: 'Day',
         },
         s,
       );
+      // Automation may have reserved a tool already; work with a job is not a hire.
+      assert(
+        !b.allocated ||
+          !(await M.Job.exists({
+            booking: b._id,
+            status: { $ne: 'Cancelled' },
+          }).session(s)),
+        409,
+        'This booking has a field job.',
+      );
+      if (b.allocated) await releaseAssignments(b, s);
       const service = await one(M.RentalService, { _id: b.service }, s);
       const now = new Date();
       assert(
@@ -102,7 +114,12 @@ export const toolsCommands = {
       );
       const invoice = await issueInvoice(
         b,
-        { quantity, equipment: deposit.equipment, chargesPaise },
+        {
+          quantity,
+          equipment: deposit.equipment,
+          chargesPaise,
+          ...(chargesPaise ? { chargesNote: 'Damage or late return' } : {}),
+        },
         s,
       );
       if (deductionPaise) {
@@ -145,6 +162,7 @@ export const toolsCommands = {
       b.status = 'Completed';
       b.allocated = false;
       await b.save({ session: s });
+      await emit('resources.freed', b, { session: s, actor: req.user._id });
       return deposit.save({ session: s });
     },
   },

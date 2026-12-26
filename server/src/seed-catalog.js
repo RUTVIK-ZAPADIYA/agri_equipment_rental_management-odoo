@@ -37,6 +37,18 @@ export async function seedCatalog(owner) {
           await EquipmentCategory.find({ name: { $in: categoryNames } })
         ).map((c) => c._id),
       });
+    // A rotavator is pulled by the tractor, so this work needs one of each.
+    if (name === 'Tractor + Rotavator')
+      await RentalService.updateOne(
+        { _id: service._id, implementCategories: { $exists: false } },
+        {
+          $set: {
+            implementCategories: (
+              await EquipmentCategory.find({ name: 'Rotavator' })
+            ).map((c) => c._id),
+          },
+        },
+      );
     await RentalRate.updateOne(
       { service: service._id, version: service.rateVersion },
       {

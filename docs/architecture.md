@@ -27,6 +27,10 @@ server/src/
   modules/resources/Resource model map, service, controller, and routes
   modules/bookings/ Booking validation and immutable rate snapshot service
   modules/dashboard/Live aggregate query service
+  modules/users/    Individual permissions, employee links and account activity
+  modules/automation/ Queue, allocation, messages, reminders (see automation.md)
+  modules/public/   Website catalogue and rental requests without sign-in
+  modules/portals/  One read endpoint per role dashboard
   services/         Audit logging
   validators/       Strict Zod resource and query contracts
   routes/           API composition and integration endpoints
@@ -38,15 +42,16 @@ The six Phase 1 master-data resources share a configurable CRUD module instead o
 
 Every model has Mongoose timestamps and strict schemas. ObjectId references connect entities.
 
-| Area                           | Models                                                              |
-| ------------------------------ | ------------------------------------------------------------------- |
-| Identity                       | User, Employee                                                      |
-| Customers and land             | Farmer, Village, Field                                              |
-| Fleet and pricing              | EquipmentCategory, Equipment, RentalService, RentalRate             |
-| Booking and execution          | Booking, MachineAssignment, OperatorAssignment, Job, JobMeasurement |
-| Operations                     | FuelRecord, MaintenanceRecord, SparePart, InventoryTransaction      |
-| Finance                        | Invoice, Payment, Deposit, Expense                                  |
-| Communication and traceability | Notification, AuditLog                                              |
+| Area                           | Models                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------ |
+| Identity                       | User, Employee                                                                       |
+| Customers and land             | Farmer, Village, Field                                                               |
+| Fleet and pricing              | EquipmentCategory, Equipment, RentalService, RentalRate                              |
+| Booking and execution          | Booking, MachineAssignment, OperatorAssignment, Job, JobMeasurement                  |
+| Operations                     | FuelRecord, MaintenanceRecord, SparePart, InventoryTransaction, PartRequest, Task    |
+| Finance                        | Invoice, Payment, Deposit, Expense                                                   |
+| Communication and traceability | Notification, AuditLog, SyncOperation                                                |
+| Automation                     | Settings, Event, Run, Delivery, Lease, Disruption, RescheduleProposal, PublicRequest |
 
 User email, equipment code/registration, category name, booking/invoice numbers, part SKU, and payment idempotency keys have unique indexes. Villages have a partial unique name/district/state index; fields have a partial unique farmer/identifier index; services have a partial unique name index; rate history has a unique service/version index. Additional indexes support customer histories, scheduling lookups, status lists, and audit/notification ordering. Startup waits for model/index initialization.
 
@@ -54,19 +59,21 @@ Farmers, villages, fields, equipment, services, users, employees, and parts supp
 
 Money is stored as safe integer **INR paise**, never floating-point rupees. Inputs and schemas reject fractional paise. UI inputs convert decimal rupees at the API boundary. Field areas are always acres. Conversion is `areaBigha × village.acresPerBigha`; no default bigha factor exists. Farmers can own fields in different villages.
 
-RentalRate is append-only through the API. Each Booking copies `agreedRatePaise`, `rateUnit`, and `rateVersion`. Changes to standard rates never recalculate prior bookings. Negotiated group rates require owner/manager permission, a group reference, and a reason. Creating a booking does not reserve machines; dispatch locks the chosen resources when the booking is confirmed and allocated.
+RentalRate is append-only through the API. Each Booking copies `agreedRatePaise`, `rateUnit`, and `rateVersion`. Changes to standard rates never recalculate prior bookings. Negotiated group rates require owner/manager permission, a group reference, and a reason. Creating a booking does not reserve machines. The [automatic queue](automation.md) or a dispatcher locks the chosen resources when the booking is allocated.
 
 ## Master data permissions
 
 See [operations](operations.md) for additional role permissions.
 
-| Role     | Access                                                                                           |
-| -------- | ------------------------------------------------------------------------------------------------ |
-| Owner    | All modules and internal user management                                                         |
-| Manager  | Dashboard; all master-data reads/writes; pricing; read team directory; bookings                  |
-| Staff    | Dashboard; customer/village/field reads/writes; equipment/service reads; standard-price bookings |
-| Operator | Farmer/village/field/equipment/service reads; booking reads                                      |
-| Mechanic | Equipment and village reads                                                                      |
+| Role     | Access                                                                                |
+| -------- | ------------------------------------------------------------------------------------- |
+| Owner    | All modules and internal user management                                              |
+| Manager  | All master-data reads/writes and archiving; pricing; bookings; read team directory    |
+| Staff    | Customer/village/field reads/writes; equipment/service reads; standard-price bookings |
+| Operator | None. Own jobs carry the farmer, field and machine details they need                  |
+| Mechanic | Equipment reads                                                                       |
+
+These are the starting permissions of each role. The owner can add or withdraw permissions for one person; see [employee portals](portals.md).
 
 UI route/action visibility follows the same permissions, and the server independently checks every protected endpoint. Farmers do not become users. Owners create, activate and manage internal accounts. Public registration verifies an email before creating an inactive Staff account pending owner approval. An owner cannot deactivate their own account or remove their own owner role. See [registration workflow](registration.md).
 

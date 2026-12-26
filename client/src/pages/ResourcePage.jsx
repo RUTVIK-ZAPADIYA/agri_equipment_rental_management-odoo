@@ -6,6 +6,7 @@ import {
   Eye,
   Pencil,
   Plus,
+  ShieldCheck,
   Tractor,
 } from 'lucide-react';
 import { modules } from '../modules/config';
@@ -21,10 +22,12 @@ import { DataTable } from '../components/table/DataTable';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
+import { Permissions } from './users/Permissions';
+import { AccountActivity } from './users/AccountActivity';
 import { Badge, Details, Loading, PageHeader } from '../components/common';
 const figures = {
   farmers: (h) => [
-    ['Outstanding balance', money(h.outstandingPaise)],
+    ...(h.invoices ? [['Outstanding balance', money(h.outstandingPaise)]] : []),
     ['Fields', h.fields.length],
     ['Bookings', h.bookings.length],
   ],
@@ -41,7 +44,16 @@ const figures = {
   ],
   'rental-services': (h) => [['Rate changes', h.rates.length]],
 };
-function RecordSheet({ resource, record, canWrite, onEdit, onBook, onClose }) {
+function RecordSheet({
+  resource,
+  record,
+  canWrite,
+  onEdit,
+  onBook,
+  onPermissions,
+  onClose,
+}) {
+  const canAudit = useAuth((s) => s.can('audit:read'));
   const config = modules[resource];
   const history = useApi(
     resource === 'users' ? null : `/${resource}/${record._id}/history`,
@@ -57,6 +69,12 @@ function RecordSheet({ resource, record, canWrite, onEdit, onBook, onClose }) {
             <Button variant="outline" onClick={onEdit}>
               <Pencil size={15} />
               Edit
+            </Button>
+          )}
+          {onPermissions && (
+            <Button onClick={onPermissions}>
+              <ShieldCheck size={15} />
+              Permissions
             </Button>
           )}
           {onBook && (
@@ -106,6 +124,9 @@ function RecordSheet({ resource, record, canWrite, onEdit, onBook, onClose }) {
           </Link>
         </p>
       )}
+      {resource === 'users' && canAudit && (
+        <AccountActivity user={record._id} />
+      )}
     </Sheet>
   );
 }
@@ -148,6 +169,12 @@ export function ResourcePage({ resource }) {
   const [archiving, setArchiving] = useState(null);
   const [open, setOpen] = useState(null);
   const [service, setService] = useState(null);
+  const [granting, setGranting] = useState(null);
+  const canArchive = can(
+    resource === 'users' ? 'users:write' : 'records:delete',
+  );
+  const grantable = (row) =>
+    resource === 'users' && row.role !== 'Owner' && can('users:permissions');
   const [revision, setRevision] = useState(0);
   const toast = useToasts((s) => s.add);
   const refresh = () => setRevision((r) => r + 1);
@@ -158,7 +185,7 @@ export function ResourcePage({ resource }) {
   };
   const status = search.get('status');
   const bookable = (row) =>
-    resource === 'rental-services' && row.active && can('farmers:write');
+    resource === 'rental-services' && row.active && can('bookings:write');
   const actions = (row) => [
     ...(resource === 'users'
       ? []
@@ -181,7 +208,16 @@ export function ResourcePage({ resource }) {
     ...(canWrite
       ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditor(row) }]
       : []),
-    ...(canWrite && row._id !== me._id
+    ...(grantable(row)
+      ? [
+          {
+            label: 'Permissions',
+            icon: ShieldCheck,
+            onSelect: () => setGranting(row),
+          },
+        ]
+      : []),
+    ...(canArchive && row._id !== me._id
       ? [
           {
             label: 'Deactivate',
@@ -224,7 +260,7 @@ export function ResourcePage({ resource }) {
             : undefined
         }
         bulkActions={
-          canWrite
+          canArchive
             ? [
                 {
                   label: 'Deactivate',
@@ -263,7 +299,22 @@ export function ResourcePage({ resource }) {
                 }
               : null
           }
+          onPermissions={
+            grantable(open)
+              ? () => {
+                  setGranting(open);
+                  setOpen(null);
+                }
+              : null
+          }
           onClose={() => setOpen(null)}
+        />
+      )}
+      {granting && (
+        <Permissions
+          user={granting}
+          onClose={() => setGranting(null)}
+          onSaved={refresh}
         />
       )}
       {(editor || creating) && (

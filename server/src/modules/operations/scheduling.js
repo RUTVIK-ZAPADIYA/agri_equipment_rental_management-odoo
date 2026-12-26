@@ -2,7 +2,10 @@ import { z } from 'zod';
 import * as M from '../../models/index.js';
 import { id, label, form, one, create, amount } from './shared.js';
 import { assert } from '../../utils/errors.js';
-import { windowFor, overlaps } from './availability.js';
+import { releaseAssignments, reserve } from './reservations.js';
+import { emit } from '../automation/eventDispatcher.js';
+import { allows } from '../../config/permissions.js';
+import { indiaTime, notify, notifyHolders } from '../../services/notify.js';
 export const scheduleCommands = {
   updateEmployee: {
     permission: 'dispatch:write',
@@ -13,7 +16,7 @@ export const scheduleCommands = {
       user: id.optional(),
       state: z.enum(['Active', 'Inactive']),
     }),
-    async run(d, s) {
+    async run(d, s, req) {
       const person = await one(
         M.Employee,
         { _id: d.employee, deletedAt: null },
@@ -40,12 +43,27 @@ export const scheduleCommands = {
         assert(
           !(await M.MaintenanceRecord.exists({
             mechanic: person._id,
-            status: { $ne: 'Completed' },
+            status: { $nin: ['Completed', 'Dismissed'] },
           }).session(s)),
           409,
           'Finish this employee’s repairs first.',
         );
       }
+      if (d.state === 'Inactive' && person.active)
+        await notifyHolders(
+          'dispatch:write',
+          `${person.jobTitle || 'Employee'} unavailable`,
+          `${person.name} was marked inactive.`,
+          { session: s, except: req.user._id },
+        );
+      req.change = {
+        before: {
+          name: person.name,
+          phone: person.phone,
+          active: person.active,
+        },
+        after: { name: d.name, phone: d.phone, active: d.state === 'Active' },
+      };
       person.name = d.name;
       person.phone = d.phone;
       person.active = d.state === 'Active';
@@ -62,7 +80,12 @@ export const scheduleCommands = {
       user: id.optional(),
       hourlyRatePaise: amount.optional(),
     }),
-    async run(d, s) {
+    async run(d, s, req) {
+      assert(
+        d.hourlyRatePaise === undefined || allows(req.user, 'accounts:write'),
+        403,
+        'Only someone who handles payroll can set a pay rate.',
+      );
       if (d.user)
         await one(
           M.User,
@@ -80,6 +103,9 @@ export const scheduleCommands = {
       implement: id.optional(),
       employee: id,
       travelMinutes: z.number().int().min(0).max(1440),
+      requiresVerification: z.boolean().optional(),
+      photosRequired: z.boolean().optional(),
+      instructions: label.optional(),
     }),
     async run(d, s) {
       const b = await one(
@@ -88,109 +114,18 @@ export const scheduleCommands = {
         s,
       );
       assert(b.endAt > new Date(), 409, 'Booking window has ended.');
-      const service = await one(M.RentalService, { _id: b.service }, s);
-      const { startAt, endAt } = windowFor(b, d.travelMinutes);
-      const overlap = overlaps({ startAt, endAt });
-      const ids = [d.equipment, ...(d.implement ? [d.implement] : [])];
-      assert(
-        new Set(ids).size === ids.length,
-        422,
-        'Choose distinct equipment.',
-      );
-      // Write shared resource documents before reading intervals to serialize competing allocations.
-      for (const equipment of [...ids].sort()) {
-        const machine = await M.Equipment.findOneAndUpdate(
-          {
-            _id: equipment,
-            deletedAt: null,
-            status: { $in: ['Available', 'Reserved', 'In Use'] },
-          },
-          { $inc: { scheduleVersion: 1 } },
-          { session: s, returnDocument: 'after' },
-        );
-        assert(
-          machine &&
-            (!service.categories.length ||
-              service.categories.some((c) => c.equals(machine.category))),
-          409,
-          'Equipment is unavailable or incompatible with the service.',
-        );
-        assert(
-          !(await M.MachineAssignment.exists({ equipment, ...overlap }).session(
-            s,
-          )),
-          409,
-          'Machine or travel time overlaps another allocation.',
-        );
-      }
-      const operator = await M.Employee.findOneAndUpdate(
+      await reserve(
+        b,
         {
-          _id: d.employee,
-          active: true,
-          deletedAt: null,
-          jobTitle: 'Operator',
-        },
-        { $inc: { scheduleVersion: 1 } },
-        { session: s },
-      );
-      assert(operator, 409, 'Select an active operator.');
-      assert(
-        !(await M.OperatorAssignment.exists({
+          machines: [d.equipment, ...(d.implement ? [d.implement] : [])],
           employee: d.employee,
-          ...overlap,
-        }).session(s)),
-        409,
-        'Operator or travel time overlaps another allocation.',
-      );
-      for (const equipment of ids)
-        await create(
-          M.MachineAssignment,
-          {
-            equipment,
-            booking: b._id,
-            startAt,
-            endAt,
-            travelMinutes: d.travelMinutes,
-          },
-          s,
-        );
-      await create(
-        M.OperatorAssignment,
-        {
-          employee: operator._id,
-          booking: b._id,
-          startAt,
-          endAt,
-          status: 'Assigned',
+          travelMinutes: d.travelMinutes,
+          requiresVerification: d.requiresVerification,
+          photosRequired: d.photosRequired,
+          instructions: d.instructions,
         },
         s,
       );
-      await create(
-        M.Job,
-        {
-          booking: b._id,
-          field: b.field,
-          equipment: d.equipment,
-          employee: operator._id,
-        },
-        s,
-      );
-      if (operator.user)
-        await create(
-          M.Notification,
-          {
-            user: operator.user,
-            title: 'New job assignment',
-            message:
-              b.number +
-              ' · ' +
-              b.startAt.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) +
-              ' IST',
-          },
-          s,
-        );
-      b.allocated = true;
-      await b.save({ session: s });
       return b;
     },
   },
@@ -203,13 +138,25 @@ export const scheduleCommands = {
         { _id: d.booking, status: 'Confirmed', allocated: true },
         s,
       );
-      await releaseAssignments(b, s);
-      await M.Job.updateOne(
+      await releaseAssignments(b, s, 'Cancelled', d.reason);
+      const job = await M.Job.findOneAndUpdate(
         { booking: b._id, status: 'Scheduled' },
-        { $set: { status: 'Cancelled' } },
+        { $set: { status: 'Cancelled' }, $inc: { revision: 1 } },
         { session: s },
-      );
+      ).populate('employee', 'user');
+      if (job?.employee?.user)
+        await notify(
+          [job.employee.user],
+          'Job cancelled',
+          `${b.number} · ${indiaTime(b.startAt)} · ${d.reason}`,
+          { session: s, event: 'duty.cancelled', record: b },
+        );
       b.allocated = false;
+      // Whoever released it decides what happens next.
+      if (b.queue?.state) {
+        b.set('queue.state', 'Manual');
+        b.set('queue.reason', d.reason);
+      }
       b.history.push({
         action: 'release',
         reason: d.reason,
@@ -219,19 +166,8 @@ export const scheduleCommands = {
         previousEnd: b.endAt,
       });
       await b.save({ session: s });
+      await emit('resources.freed', b, { session: s, actor: req.user._id });
       return b;
     },
   },
 };
-export async function releaseAssignments(b, s) {
-  await M.MachineAssignment.updateMany(
-    { booking: b._id, status: 'Assigned' },
-    { $set: { status: 'Released' } },
-    { session: s },
-  );
-  await M.OperatorAssignment.updateMany(
-    { booking: b._id, status: 'Assigned' },
-    { $set: { status: 'Released' } },
-    { session: s },
-  );
-}

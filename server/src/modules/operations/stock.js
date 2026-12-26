@@ -12,6 +12,8 @@ import {
   safeMoney,
 } from './shared.js';
 import { assert } from '../../utils/errors.js';
+import { holders, notify, notifyHolders } from '../../services/notify.js';
+import { mechanicScope } from './maintenance.js';
 const permission = 'stock:write';
 const count = z.number().int().min(0).max(1e7);
 export const stockCommands = {
@@ -99,15 +101,22 @@ export const stockCommands = {
         );
       part.stock = balance;
       await part.save({ session: s });
-      if (!purchase && balance <= part.reorderLevel)
-        await create(
-          M.Notification,
+      // Once, when the level is crossed; the attention list keeps showing it.
+      if (
+        !purchase &&
+        balance <= part.reorderLevel &&
+        balance + d.quantity > part.reorderLevel
+      )
+        await notify(
+          [req.user._id, ...(await holders('stock:write', s))],
+          'Reorder ' + part.sku,
+          part.name + ' · ' + balance + ' left in stock.',
           {
-            user: req.user._id,
-            title: 'Reorder ' + part.sku,
-            message: part.name + ' · ' + balance + ' left in stock.',
+            session: s,
+            event: 'parts.low',
+            record: part,
+            path: '/inventory?tab=lowStock',
           },
-          s,
         );
       return create(
         M.InventoryTransaction,
@@ -116,4 +125,102 @@ export const stockCommands = {
       );
     },
   },
+  requestPart: {
+    permission: 'parts:request',
+    schema: form({
+      record: id,
+      part: id,
+      quantity: count.positive(),
+      note: label.optional(),
+    }),
+    async run(d, s, req) {
+      const record = await one(
+        M.MaintenanceRecord,
+        {
+          _id: d.record,
+          status: { $in: ['Planned', 'In Progress'] },
+          ...(await mechanicScope(req)),
+        },
+        s,
+      );
+      const part = await one(M.SparePart, { _id: d.part, deletedAt: null }, s);
+      const request = await create(
+        M.PartRequest,
+        {
+          part: part._id,
+          quantity: d.quantity,
+          note: d.note,
+          maintenance: record._id,
+          equipment: record.equipment,
+          requestedBy: req.user._id,
+        },
+        s,
+      );
+      await notifyHolders(
+        'stock:write',
+        'Spare part requested',
+        `${d.quantity} × ${part.name} · ${part.stock} in stock`,
+        {
+          session: s,
+          except: req.user._id,
+          event: 'parts.requested',
+          record: part,
+          path: '/inventory?tab=partRequests&status=Requested',
+        },
+      );
+      return request;
+    },
+  },
+  issuePart: {
+    permission,
+    schema: form({ request: id }),
+    async run(d, s, req) {
+      const request = await one(
+        M.PartRequest,
+        { _id: d.request, status: 'Requested' },
+        s,
+      );
+      // The same stock movement as manual usage, tied to the repair that needs it.
+      const movement = await stockCommands.stock.run(
+        {
+          part: request.part,
+          type: 'Consumption',
+          quantity: request.quantity,
+          equipment: request.equipment,
+        },
+        s,
+        req,
+      );
+      movement.maintenance = request.maintenance;
+      await movement.save({ session: s });
+      return decide(request, 'Issued', undefined, s, req);
+    },
+  },
+  rejectPart: {
+    permission,
+    schema: form({ request: id, reason: label }),
+    async run(d, s, req) {
+      const request = await one(
+        M.PartRequest,
+        { _id: d.request, status: 'Requested' },
+        s,
+      );
+      return decide(request, 'Rejected', d.reason, s, req);
+    },
+  },
 };
+async function decide(request, status, note, s, req) {
+  const part = await M.SparePart.findById(request.part).session(s);
+  request.status = status;
+  request.decidedBy = req.user._id;
+  request.decidedAt = new Date();
+  request.decisionNote = note;
+  await request.save({ session: s });
+  await notify(
+    [request.requestedBy],
+    `Spare part ${status.toLowerCase()}`,
+    `${request.quantity} × ${part.name}${note ? ' · ' + note : ''}`,
+    { session: s, event: 'parts.issued', record: part, path: '/maintenance' },
+  );
+  return request;
+}

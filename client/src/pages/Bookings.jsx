@@ -23,6 +23,7 @@ import {
   bookingStatuses,
   priorities,
 } from '../modules/bookings';
+import { queueStates } from '../modules/automation';
 import { useAuth } from '../store/auth';
 import { api } from '../services/api';
 import { money } from '../utils/format';
@@ -44,6 +45,9 @@ const columns = [
   col('status', 'Status', 'badge'),
   col('allocated', 'Machine', null, {
     value: allocationOf,
+  }),
+  col('queue.state', 'Queue', null, {
+    value: (b) => queueStates[b.queue?.state],
   }),
   col('source', 'Source'),
   col('priority', 'Priority', null, {
@@ -89,7 +93,7 @@ const shared = [
   {
     key: 'source',
     label: 'Request source',
-    options: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in'],
+    options: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in', 'Website'],
     value: (b) => b.source,
   },
   {
@@ -150,7 +154,7 @@ const views = {
 export function Bookings() {
   const [params, setParams] = useSearchParams();
   const can = useAuth((s) => s.can);
-  const canWrite = can('farmers:write');
+  const canWrite = can('bookings:write');
   const [open, setOpen] = useState(null);
   const [action, setAction] = useState(null);
   const [creating, setCreating] = useState(false);
@@ -212,7 +216,7 @@ export function Bookings() {
             }))
           }
           bulkActions={
-            canWrite
+            can('bookings:approve')
               ? [
                   {
                     label: 'Confirm requests',

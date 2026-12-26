@@ -31,7 +31,7 @@ export function Notifications() {
   async function markAll() {
     setBusy(true);
     try {
-      for (const n of unread) await api.patch(`/notifications/${n._id}/read`);
+      await api.post('/notifications/read-all');
       toast('All notifications marked as read.');
     } catch (err) {
       toast(errorMessage(err), 'error');

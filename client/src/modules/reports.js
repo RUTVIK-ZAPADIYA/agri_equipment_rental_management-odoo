@@ -72,6 +72,7 @@ export const reports = {
   },
   utilization: {
     group: 'Fleet',
+    operational: true,
     label: 'Fleet utilization',
     api: 'machines',
     note: 'Hours worked as a share of every hour in the period, day and night.',
@@ -122,6 +123,7 @@ export const reports = {
   },
   bookings: {
     group: 'Work',
+    operational: true,
     label: 'Bookings',
     api: 'bookings',
     periods: true,
@@ -136,6 +138,7 @@ export const reports = {
   },
   operators: {
     group: 'Work',
+    operational: true,
     label: 'Operator performance',
     api: 'operators',
     note: 'Completed jobs only.',

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { roles } from '../config/permissions.js';
+import { allPermissions, roles } from '../config/permissions.js';
 const { Schema } = mongoose;
 const ref = (name, required = true) => ({
   type: Schema.Types.ObjectId,
@@ -33,8 +33,9 @@ const options = {
     },
   },
 };
-function model(name, shape, indexes = []) {
+function model(name, shape, indexes = [], prepare) {
   const schema = new Schema(shape, options);
+  prepare?.(schema);
   for (const [fields, opts] of indexes) schema.index(fields, opts);
   return mongoose.model(name, schema);
 }
@@ -49,6 +50,11 @@ export const User = model('User', {
   },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: roles, required: true },
+  phone: str(),
+  // Differences from the role's defaults; see config/permissions.js.
+  permissionGrants: [{ type: String, enum: allPermissions }],
+  permissionRevokes: [{ type: String, enum: allPermissions }],
+  lastLoginAt: Date,
   active: { type: Boolean, default: true },
   registrationStatus: {
     type: String,
@@ -100,6 +106,8 @@ export const Farmer = model(
     groupName: str(),
     alternatePhone: str(),
     email: str(),
+    // Used for messages the system sends to this farmer.
+    language: { type: String, enum: ['English', 'Hindi'], default: 'English' },
     address: str(),
     village: ref('Village'),
     notes: str(),
@@ -163,6 +171,8 @@ export const Equipment = model(
     scheduleVersion: nonnegative,
     currentLocation: str(),
     engineHours: nonnegative,
+    // Plans the next service automatically; empty leaves it to the workshop.
+    serviceIntervalHours: { type: Number, min: 1 },
     notes: str(),
     imageUrl: str(),
     ...soft,
@@ -184,6 +194,14 @@ export const RentalService = model(
     name: str(true),
     description: str(),
     categories: [ref('EquipmentCategory')],
+    // Categories attached to the main machine. Unset until someone decides.
+    implementCategories: {
+      type: [ref('EquipmentCategory')],
+      default: undefined,
+    },
+    // Unset: hourly and per-acre work needs an operator, daily tool hire does not.
+    withOperator: Boolean,
+    acresPerHour: { type: Number, min: 0.01 },
     unit: { type: String, enum: ['Hour', 'Acre', 'Day'], required: true },
     currentRatePaise: money(true),
     rateVersion: { type: Number, default: 1 },
@@ -239,27 +257,49 @@ export const Booking = model(
     pricingReason: str(),
     source: {
       type: String,
-      enum: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in'],
+      enum: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in', 'Website'],
       default: 'Phone',
     },
     priority: { type: Number, min: 1, max: 3, default: 2 },
     season: str(),
     allocated: { type: Boolean, default: false },
+    // Set by the server when the request arrives; decides first come, first served.
+    requestedAt: { type: Date, default: Date.now, immutable: true },
+    estimatedHours: { type: Number, min: 0 },
+    estimatePaise: money(),
+    // Where the request stands in the automatic queue. Absent on older bookings.
+    queue: {
+      state: {
+        type: String,
+        enum: ['Queued', 'Waiting', 'Attention', 'Allocated', 'Manual'],
+      },
+      code: str(),
+      reason: str(),
+      since: Date,
+      checkedAt: Date,
+      attempts: { type: Number, default: 0 },
+      expeditedAt: Date,
+      suggestedStart: Date,
+      suggestedEnd: Date,
+    },
     history: [
       {
         action: str(true),
         reason: str(),
-        actor: ref('User'),
+        // Empty when the system acted on its own.
+        actor: ref('User', false),
         at: Date,
         previousStart: Date,
         previousEnd: Date,
       },
     ],
-    createdBy: ref('User'),
+    // Empty for requests a farmer confirmed on the website.
+    createdBy: ref('User', false),
   },
   [
     [{ farmer: 1, startAt: -1 }, {}],
     [{ status: 1, startAt: 1 }, {}],
+    [{ 'queue.state': 1, requestedAt: 1 }, {}],
   ],
 );
 Booking.schema.set('optimisticConcurrency', true);
@@ -284,15 +324,40 @@ export const OperatorAssignment = model(
   {
     booking: ref('Booking'),
     employee: ref('Employee'),
+    // Whether the operator's time is taken; `duty` is what the operator sees.
     status: {
       type: String,
       enum: ['Assigned', 'Released'],
       default: 'Assigned',
     },
+    number: { type: String, unique: true, sparse: true },
+    job: ref('Job', false),
+    duty: {
+      type: String,
+      enum: [
+        'Assigned',
+        'Acknowledged',
+        'En Route',
+        'In Progress',
+        'Completed',
+        'Cancelled',
+        'Reassigned',
+      ],
+      default: 'Assigned',
+    },
+    automated: { type: Boolean, default: false },
+    acknowledgedAt: Date,
+    enRouteAt: Date,
+    closedAt: Date,
+    reason: str(),
     startAt: { type: Date, required: true },
     endAt: { type: Date, required: true },
   },
-  [[{ employee: 1, startAt: 1, endAt: 1 }, {}]],
+  [
+    [{ employee: 1, startAt: 1, endAt: 1 }, {}],
+    [{ booking: 1 }, {}],
+    [{ job: 1 }, {}],
+  ],
 );
 export const Job = model('Job', {
   booking: ref('Booking'),
@@ -305,14 +370,47 @@ export const Job = model('Job', {
   fuelLitres: nonnegative,
   workingHours: nonnegative,
   photos: [String],
+  // Upload IDs already stored, so a retried upload never adds a second copy.
+  photoKeys: { type: [String], select: false },
+  // Raised when the office changes the job; offline work based on an older one is refused.
+  revision: nonnegative,
+  instructions: str(),
+  requiresVerification: { type: Boolean, default: false },
+  // Allocated by the system rather than by a dispatcher.
+  automated: { type: Boolean, default: false },
+  startLocation: {
+    latitude: { type: Number, min: -90, max: 90 },
+    longitude: { type: Number, min: -180, max: 180 },
+    accuracyMetres: { type: Number, min: 0 },
+  },
+  photosRequired: { type: Boolean, default: false },
+  recordedOffline: { type: Boolean, default: false },
+  progress: [
+    {
+      at: { type: Date, required: true },
+      areaAcres: { type: Number, min: 0 },
+      engineHours: { type: Number, min: 0 },
+      fuelLitres: { type: Number, min: 0 },
+      notes: str(),
+      recordedBy: ref('User'),
+    },
+  ],
+  verifiedBy: ref('User', false),
+  verifiedAt: Date,
+  reviewNote: str(),
   confirmationHash: { type: String, select: false, index: true },
   confirmationUntil: Date,
+  // The link sent to the farmer by email works alongside the one on the phone.
+  emailedHash: { type: String, select: false, index: true },
+  emailedUntil: Date,
   status: {
     type: String,
     enum: [
       'Scheduled',
       'In Progress',
       'Awaiting confirmation',
+      'Awaiting verification',
+      'Returned',
       'Completed',
       'Cancelled',
     ],
@@ -347,13 +445,40 @@ export const MaintenanceRecord = model('MaintenanceRecord', {
   description: str(true),
   status: {
     type: String,
-    enum: ['Planned', 'In Progress', 'Completed'],
+    enum: [
+      'Reported',
+      'Planned',
+      'In Progress',
+      'Awaiting approval',
+      'Completed',
+      'Dismissed',
+    ],
     default: 'Planned',
   },
+  reportedBy: ref('User', false),
+  job: ref('Job', false),
+  machineDown: { type: Boolean, default: false },
+  acceptedAt: Date,
+  requiresApproval: { type: Boolean, default: false },
+  submittedAt: Date,
+  approvedBy: ref('User', false),
+  approvedAt: Date,
+  reviewNote: str(),
+  activity: [
+    {
+      kind: { type: String, enum: ['Inspection', 'Repair'], required: true },
+      note: str(true),
+      engineHours: { type: Number, min: 0 },
+      by: ref('User'),
+      at: { type: Date, required: true },
+    },
+  ],
   costPaise: money(),
   dueAt: Date,
   kind: str(),
   dueHours: { type: Number, min: 0 },
+  // Meter reading when the work was completed; the next service counts from here.
+  completedHours: { type: Number, min: 0 },
   startedAt: Date,
   work: str(),
   downtimeMinutes: nonnegative,
@@ -380,6 +505,71 @@ export const InventoryTransaction = model('InventoryTransaction', {
   performedBy: ref('User'),
   unitCostPaise: money(true),
 });
+export const PartRequest = model(
+  'PartRequest',
+  {
+    part: ref('SparePart'),
+    quantity: { type: Number, required: true, min: 1 },
+    maintenance: ref('MaintenanceRecord'),
+    equipment: ref('Equipment'),
+    note: str(),
+    status: {
+      type: String,
+      enum: ['Requested', 'Issued', 'Rejected'],
+      default: 'Requested',
+    },
+    requestedBy: ref('User'),
+    decidedBy: ref('User', false),
+    decidedAt: Date,
+    decisionNote: str(),
+  },
+  [
+    [{ status: 1, createdAt: -1 }, {}],
+    [{ maintenance: 1 }, {}],
+  ],
+);
+export const Task = model(
+  'Task',
+  {
+    kind: {
+      type: String,
+      enum: ['Task', 'Farmer inquiry', 'Payment collection', 'Follow-up'],
+      default: 'Task',
+    },
+    title: str(true),
+    details: str(),
+    channel: str(),
+    farmer: ref('Farmer', false),
+    booking: ref('Booking', false),
+    invoice: ref('Invoice', false),
+    assignee: ref('User', false),
+    // Empty for inquiries that came in through the website.
+    createdBy: ref('User', false),
+    dueAt: Date,
+    status: { type: String, enum: ['Open', 'Done'], default: 'Open' },
+    notes: [
+      {
+        note: str(true),
+        channel: str(),
+        by: ref('User'),
+        at: { type: Date, required: true },
+      },
+    ],
+    outcome: str(),
+    completedAt: Date,
+  },
+  [[{ assignee: 1, status: 1, dueAt: 1 }, {}]],
+);
+/** One row per submission from a field device; makes a repeated send harmless. */
+export const SyncOperation = model('SyncOperation', {
+  key: { type: String, required: true, unique: true },
+  user: ref('User'),
+  command: str(true),
+  digest: str(true),
+  resultModel: str(true),
+  resultId: { type: Schema.Types.ObjectId, required: true },
+  purgeAt: { type: Date, required: true, expires: 0 },
+});
 export const Invoice = model(
   'Invoice',
   {
@@ -392,6 +582,7 @@ export const Invoice = model(
     agreedRatePaise: money(),
     discountPaise: money(),
     chargesPaise: money(),
+    chargesNote: str(),
     unit: str(),
     quantity: Number,
     settlementVersion: nonnegative,
@@ -481,18 +672,56 @@ export const Expense = model('Expense', {
 });
 export const Notification = model(
   'Notification',
-  { user: ref('User'), title: str(true), message: str(true), readAt: Date },
+  {
+    user: ref('User'),
+    title: str(true),
+    message: str(true),
+    // Set by automation: what kind of message this is and where it leads.
+    event: str(),
+    path: str(),
+    readAt: Date,
+    // Set on time-based alerts so each one is delivered once.
+    key: { type: String, unique: true, sparse: true },
+  },
   [[{ user: 1, createdAt: -1 }, {}]],
 );
 export const AuditLog = model(
   'AuditLog',
   {
     actor: ref('User', false),
+    role: str(),
+    before: Schema.Types.Mixed,
+    after: Schema.Types.Mixed,
     action: str(true),
     resource: str(true),
     resourceId: Schema.Types.ObjectId,
     summary: str(),
     requestId: str(),
   },
-  [[{ createdAt: -1 }, {}]],
+  [
+    [{ createdAt: -1 }, {}],
+    [{ actor: 1, createdAt: -1 }, {}],
+  ],
+  // The trail is append-only: no code path may change or remove an entry.
+  (schema) => {
+    const refuse = () => {
+      throw new Error('Audit records cannot be changed.');
+    };
+    schema.pre(
+      [
+        'updateOne',
+        'updateMany',
+        'replaceOne',
+        'findOneAndUpdate',
+        'findOneAndReplace',
+        'findOneAndDelete',
+        'deleteOne',
+        'deleteMany',
+      ],
+      refuse,
+    );
+    schema.pre('save', function () {
+      if (!this.isNew) refuse();
+    });
+  },
 );

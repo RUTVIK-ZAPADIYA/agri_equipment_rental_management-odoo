@@ -4,6 +4,21 @@ import { atomic } from '../../config/db.js';
 import { id } from '../../validators/resources.js';
 import { assert } from '../../utils/errors.js';
 import { audit } from '../../services/audit.js';
+import { indiaTime, notify } from '../../services/notify.js';
+import { emit } from '../automation/eventDispatcher.js';
+import { bookingValues, farmerFacts, related } from '../automation/describe.js';
+import { emailFarmer } from '../automation/notificationEngine.js';
+import { allows } from '../../config/permissions.js';
+const needed = {
+  confirm: 'bookings:approve',
+  cancel: 'bookings:cancel',
+  reschedule: 'bookings:write',
+};
+const outcome = {
+  confirm: 'Booking confirmed',
+  cancel: 'Booking cancelled',
+  reschedule: 'Booking rescheduled',
+};
 export const transitionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('confirm') }).strict(),
   z
@@ -24,6 +39,11 @@ export const transitionSchema = z.discriminatedUnion('action', [
 export async function changeBooking(req) {
   const data = transitionSchema.parse(req.body),
     bookingId = id.parse(req.params.id);
+  assert(
+    allows(req.user, needed[data.action]),
+    403,
+    'You do not have permission for this action.',
+  );
   return atomic(async (session) => {
     const b = await Booking.findById(bookingId).session(session);
     assert(b, 404, 'Booking not found.');
@@ -32,6 +52,7 @@ export async function changeBooking(req) {
       409,
       'Release any allocation and use an open booking.',
     );
+    const before = { status: b.status, startAt: b.startAt, endAt: b.endAt };
     const event = {
       action: data.action,
       reason: data.reason,
@@ -47,8 +68,13 @@ export async function changeBooking(req) {
         'Only pending bookings can be confirmed.',
       );
       b.status = 'Confirmed';
+      // A person took the decision, so automation leaves the rest to people.
+      if (b.queue?.state) b.set('queue.state', 'Manual');
     }
-    if (data.action === 'cancel') b.status = 'Cancelled';
+    if (data.action === 'cancel') {
+      b.status = 'Cancelled';
+      b.set('queue.state', undefined);
+    }
     if (data.action === 'reschedule') {
       assert(
         Date.parse(data.startAt) > Date.now() &&
@@ -58,10 +84,62 @@ export async function changeBooking(req) {
       );
       b.startAt = data.startAt;
       b.endAt = data.endAt;
+      if (b.queue?.state && b.status === 'Pending') {
+        // A new time is a fresh chance; the place in the queue stays the same.
+        b.set('queue.state', 'Queued');
+        b.set('queue.code', undefined);
+        b.set('queue.reason', undefined);
+        b.set('queue.attempts', 0);
+      }
     }
     b.history.push(event);
     await b.save({ session });
-    await audit(req, data.action, 'bookings', b, session);
+    await audit(req, data.action, 'bookings', b, session, {
+      before,
+      after: { status: b.status, startAt: b.startAt, endAt: b.endAt },
+    });
+    const about = await related(b);
+    await emailFarmer(
+      about.farmer,
+      {
+        confirm: 'booking.confirmed',
+        cancel: 'booking.cancelled',
+        reschedule: 'booking.rescheduled',
+      }[data.action],
+      {
+        session,
+        values: bookingValues(b, about),
+        facts: farmerFacts(
+          b,
+          about,
+          [
+            data.action === 'reschedule' && [
+              'Previous time',
+              indiaTime(event.previousStart),
+            ],
+            ['Reason', data.reason],
+          ].filter(Boolean),
+        ),
+        record: b,
+      },
+    );
+    await emit(
+      data.action === 'cancel' ? 'resources.freed' : 'booking.requested',
+      b,
+      { session, actor: req.user._id },
+    );
+    if (b.createdBy && !b.createdBy.equals(req.user._id))
+      await notify(
+        [b.createdBy],
+        outcome[data.action],
+        `${b.number} · ${indiaTime(b.startAt)}${data.reason ? ' · ' + data.reason : ''}`,
+        {
+          session,
+          event: 'booking.changed',
+          record: b,
+          path: `/bookings?find=${b.number}`,
+        },
+      );
     return b;
   });
 }

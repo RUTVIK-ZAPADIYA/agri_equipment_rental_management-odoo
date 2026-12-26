@@ -15,6 +15,7 @@ export function presentServices(live) {
       tip: 'Tell us about your field and the date you have in mind.',
       equipment: service.categories.join(', '),
       ...profile,
+      id: service.id,
       name: profile?.name || service.name,
       description: service.description || profile?.description || '',
       ratePaise: service.ratePaise,

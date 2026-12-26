@@ -1,8 +1,28 @@
+import { api } from '../../services/api';
+import { errorMessage } from '../../utils/format';
 import { business } from './catalog';
 
+/** Sends a request to the office. Returns the notice to show. */
+export async function sendRequest(values) {
+  try {
+    await api.post(
+      '/public/requests',
+      Object.fromEntries(Object.entries(values).filter(([, v]) => v)),
+    );
+    return {
+      sent: true,
+      text: 'Received. We will contact you. If this number is registered with an email address, a link to confirm the time is on its way.',
+    };
+  } catch (error) {
+    return {
+      sent: false,
+      text: `Not sent. ${errorMessage(error)} You can still email or copy your request.`,
+    };
+  }
+}
 /**
- * There is no public enquiry API, so requests leave through the visitor's own
- * email app or clipboard. Returns the notice to show.
+ * The visitor's own email app or clipboard, for when the office cannot be
+ * reached from the website. Returns the notice to show.
  */
 export async function shareDraft({ subject, lines, copy }) {
   const message = lines.filter(Boolean).join('\n');

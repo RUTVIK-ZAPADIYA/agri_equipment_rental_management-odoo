@@ -209,6 +209,11 @@ export async function verifyOtp(req, { challengeId, otp }) {
   if (!consumed) throw invalid();
   const user = await challengeUser(consumed);
   req.user = user;
+  await User.updateOne(
+    { _id: user._id },
+    { $set: { lastLoginAt: new Date() } },
+    { timestamps: false },
+  );
   await audit(req, 'login', 'users', user);
   const token = jwt.sign({ version: user.tokenVersion }, env.JWT_SECRET, {
     subject: user.id,

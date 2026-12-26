@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Sheet } from './ui/sheet';
 import { Button } from './ui/button';
 import { ActionForm } from './ActionForm';
+import { AutomationSection } from './AutomationSection';
 import { Badge, Details, Timeline } from './common';
 import { allocationOf, bookingActions, priorities } from '../modules/bookings';
 import { useApi } from '../hooks/useApi';
@@ -14,6 +15,8 @@ const words = {
   cancel: 'Cancelled',
   reschedule: 'Rescheduled',
   release: 'Allocation released',
+  reassign: 'Machine or operator changed',
+  prioritize: 'Moved to the front of the queue',
 };
 export function StatusSteps({ steps: names, at, stopped }) {
   const position = names.indexOf(at);
@@ -140,6 +143,7 @@ export function BookingSheet({ booking: b, onClose, onSaved }) {
             b.pricingReason && ['Reason for rate', b.pricingReason],
           ]}
         />
+        <AutomationSection booking={b._id} />
         <h3 className="sub-title">History</h3>
         <Timeline
           items={[

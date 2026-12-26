@@ -34,4 +34,4 @@ Crops, ground and stubble share one shader function that compares each plant's w
 | Testimonials          | `testimonials` in `catalog.js`, with the customer's permission                      |
 | Initial figures       | `initialStats` in `catalog.js`                                                      |
 
-There is no public enquiry API. The contact and rental forms open the visitor's email app or copy the message, and say so.
+The contact and rental forms post to `/api/v1/public/requests`. Every request becomes an inquiry for the office. If the phone number belongs to one registered farmer with an email address, that address also receives a private link, valid for 48 hours, to choose the time; the confirmed request then joins the [automatic queue](automation.md). The website shows the same answer in both cases, so it does not reveal who is a customer. Requests are limited per address and per phone number. Opening an email or copying the text remains possible.

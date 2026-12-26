@@ -5,7 +5,7 @@ export const photoUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1 },
 }).single('image');
-export async function storePhoto(file, folder) {
+export async function storePhoto(file, folder, name) {
   const b = file?.buffer;
   assert(
     b &&
@@ -36,6 +36,8 @@ export async function storePhoto(file, folder) {
       .upload_stream(
         {
           folder,
+          // A repeated upload replaces the same image instead of adding another.
+          ...(name ? { public_id: name, overwrite: true } : {}),
           resource_type: 'image',
           allowed_formats: ['jpg', 'png', 'webp'],
         },

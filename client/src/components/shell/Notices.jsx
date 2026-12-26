@@ -18,6 +18,8 @@ export function NoticeList({ notices, reload, onNavigate }) {
     <ul className="notice-list">
       {notices.map((n) => {
         const kind = kindOf(n);
+        // Newer messages name the page they are about.
+        const to = n.path || kind.to;
         const body = (
           <>
             <strong>{n.title}</strong>
@@ -32,9 +34,9 @@ export function NoticeList({ notices, reload, onNavigate }) {
             <span className="notice-icon">
               <kind.icon size={16} />
             </span>
-            {kind.to ? (
+            {to ? (
               <Link
-                to={kind.to}
+                to={to}
                 onClick={() => {
                   if (!n.readAt) mark(n._id);
                   onNavigate?.();

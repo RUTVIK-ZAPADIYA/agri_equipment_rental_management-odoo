@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { schemas, loginSchema } from '../validators/resources.js';
+import {
+  schemas,
+  loginSchema,
+  permissionsSchema,
+} from '../validators/resources.js';
 import { bookingSchema } from '../modules/bookings/service.js';
 import {
   verifyOtpSchema,
@@ -364,6 +368,57 @@ paths['/operations/available'] = {
     responses,
   },
 };
+for (const portal of ['manager', 'staff', 'operator', 'mechanic'])
+  paths['/portal/' + portal] = {
+    get: {
+      tags: ['portals'],
+      summary: `Live work for the ${portal} portal; other roles receive 403`,
+      security: secured,
+      responses,
+    },
+  };
+paths['/portal/engine-hours'] = {
+  get: {
+    tags: ['portals'],
+    security: secured,
+    parameters: queryStrings(['equipment']),
+    responses,
+  },
+};
+paths['/users/{id}/permissions'] = {
+  parameters: [idParameter],
+  put: {
+    tags: ['users'],
+    summary: 'Grant or withdraw permissions beyond the role defaults',
+    security: secured,
+    requestBody: body(jsonSchema(permissionsSchema)),
+    responses,
+  },
+};
+paths['/users/{id}/activity'] = {
+  parameters: [idParameter],
+  get: { tags: ['users'], security: secured, responses },
+};
+paths['/notifications/read-all'] = {
+  post: { tags: ['notifications'], security: secured, responses },
+};
+// Field devices repeat submissions safely by sending the same operation ID.
+const deviceHeaders = ['X-Operation-Id', 'X-Device-Time'].map((name) => ({
+  name,
+  in: 'header',
+  required: false,
+  schema: { type: 'string' },
+}));
+for (const name of [
+  'acknowledge',
+  'enRoute',
+  'start',
+  'progress',
+  'finish',
+  'resubmit',
+])
+  paths['/operations/' + name].post.parameters = deviceHeaders;
+paths['/operations/jobs/{id}/photos'].post.parameters = [deviceHeaders[0]];
 paths['/operations/reports'].get.parameters = queryStrings([
   'report',
   'from',

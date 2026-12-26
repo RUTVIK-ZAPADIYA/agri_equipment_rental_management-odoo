@@ -16,6 +16,7 @@ import {
 } from './form/rules';
 import { api } from '../services/api';
 import { useToasts } from '../store/toasts';
+import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 // Actions describe fields as tuples: [key, label, type, options or resource, optional, extra].
 function toField(
@@ -46,7 +47,14 @@ export function ActionForm({ action, onClose, onSaved }) {
   const [key] = useState(() => crypto.randomUUID());
   const form = useRef(null);
   const toast = useToasts((s) => s.add);
-  const fields = (action.fields || []).map((f) => toField(f, action));
+  const can = useAuth((s) => s.can);
+  const fields = (action.fields || []).map((f) => {
+    const field = toField(f, action);
+    // Conditions may also depend on what this person is allowed to do.
+    return field.when
+      ? { ...field, when: (values) => f.at(-1).when(values, can) }
+      : field;
+  });
   function change(name, value) {
     setErrors((e) => ({ ...e, [name]: undefined }));
     // Changing the travel time changes who is free, so clear earlier choices.

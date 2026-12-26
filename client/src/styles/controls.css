@@ -75,7 +75,12 @@ kbd {
   .paid,
   .refunded,
   .approved,
-  .in-stock
+  .in-stock,
+  .done,
+  .succeeded,
+  .sent,
+  .accepted,
+  .acknowledged
 ) {
   --tone: var(--success);
   background: var(--success-bg);
@@ -92,7 +97,15 @@ kbd {
   .held,
   .planned,
   .adjusted,
-  .high
+  .high,
+  .awaiting-verification,
+  .awaiting-approval,
+  .requested,
+  .open,
+  .waiting,
+  .proposed,
+  .escalated,
+  .reassigned
 ) {
   --tone: var(--warning);
   background: var(--warning-bg);
@@ -105,7 +118,8 @@ kbd {
   .issued,
   .reserved,
   .scheduled,
-  .assigned
+  .assigned,
+  .en-route
 ) {
   --tone: var(--info);
   background: var(--info-bg);
@@ -117,7 +131,12 @@ kbd {
   .void,
   .breakdown,
   .overdue,
-  .out-of-stock
+  .out-of-stock,
+  .reported,
+  .returned,
+  .rejected,
+  .failed,
+  .expired
 ) {
   --tone: var(--danger);
   background: var(--danger-bg);

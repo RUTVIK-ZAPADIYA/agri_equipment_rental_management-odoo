@@ -1,5 +1,11 @@
 import { create } from 'zustand';
 import { api } from '../services/api';
+import { session } from '../portals/operator/engine';
+// Operators keep working without a connection, so their session is remembered on the phone.
+const remember = ({ user, permissions }) =>
+  user.role === 'Operator'
+    ? session.set({ user, permissions })
+    : session.clear();
 export const useAuth = create((set, get) => ({
   user: null,
   permissions: [],
@@ -7,16 +13,24 @@ export const useAuth = create((set, get) => ({
   connectionError: false,
   pendingChallenge: null,
   initialize: async () => {
-    set({ loading: true, connectionError: false });
+    set({ loading: !get().user, connectionError: false });
+    const saved = !get().user && (await session.get());
+    if (saved) set({ ...saved, loading: false });
     try {
       const { data } = await api.get('/auth/me');
       set({ ...data.data, loading: false });
+      await remember(data.data);
     } catch (error) {
+      const refused = error.response?.status === 401;
+      if (refused) await session.clear();
+      // Without an answer nobody is signed out; the server checks again on the next request.
+      if (!refused && get().user)
+        return set({ loading: false, connectionError: true });
       set({
         user: null,
         permissions: [],
         loading: false,
-        connectionError: error.response?.status !== 401,
+        connectionError: !refused,
       });
     }
   },
@@ -48,7 +62,10 @@ export const useAuth = create((set, get) => ({
       },
     );
     if (registration) set({ pendingChallenge: null });
-    else set({ ...data.data, pendingChallenge: null, connectionError: false });
+    else {
+      await remember(data.data);
+      set({ ...data.data, pendingChallenge: null, connectionError: false });
+    }
     return data.data;
   },
   resendOtp: async () => {
@@ -65,9 +82,13 @@ export const useAuth = create((set, get) => ({
   cancelOtp: () => set({ pendingChallenge: null }),
   logout: async () => {
     await api.post('/auth/logout');
+    await session.clear();
     set({ user: null, permissions: [], pendingChallenge: null });
   },
-  clear: () => set({ user: null, permissions: [], pendingChallenge: null }),
+  clear: () => {
+    session.clear();
+    set({ user: null, permissions: [], pendingChallenge: null });
+  },
   can: (permission) =>
     get().permissions.some((p) => p === '*' || p === permission),
 }));

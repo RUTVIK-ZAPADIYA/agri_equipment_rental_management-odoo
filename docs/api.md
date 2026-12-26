@@ -29,28 +29,42 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 
 ## Endpoints
 
-| Endpoint                  | Methods            | Behavior                                                                                     |
-| ------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
-| `/auth/login`             | POST               | Validate password, email OTP, return challenge; no session yet                               |
-| `/auth/verify-otp`        | POST               | Verify single-use code and set the HTTP-only cookie                                          |
-| `/auth/resend-otp`        | POST               | Send replacement code after the cooldown                                                     |
-| `/auth/me`                | GET                | Current user and permissions                                                                 |
-| `/auth/logout`            | POST               | Revoke sessions and clear cookie                                                             |
-| `/users`                  | GET, POST          | Team directory / owner-only account creation                                                 |
-| `/users/:id`              | GET, PATCH, DELETE | Read/update/deactivate account                                                               |
-| `/farmers`                | GET, POST          | Search, village filter, paginate / create                                                    |
-| `/villages`               | GET, POST          | Search and paginate / create                                                                 |
-| `/fields`                 | GET, POST          | Search, farmer/village filters, paginate / create                                            |
-| `/equipment`              | GET, POST          | Search, category/status filters, paginate / create                                           |
-| `/rental-services`        | GET, POST          | Search, active filter, paginate / create                                                     |
-| `/<resource>/:id`         | GET, PATCH, DELETE | Read / update / guarded soft deactivation                                                    |
-| `/<resource>/:id/history` | GET                | Related histories for the five non-user resources                                            |
-| `/equipment-categories`   | GET                | Seeded category reference list                                                               |
-| `/equipment/:id/image`    | POST               | Multipart `image` field to Cloudinary                                                        |
-| `/dashboard`              | GET                | Live statistics, six-month payment trend, fleet status, upcoming bookings and audit activity |
-| `/bookings`               | GET, POST          | Paginated reads / standard or negotiated-rate booking creation                               |
-| `/notifications`          | GET                | Current user’s latest 30 notifications                                                       |
-| `/notifications/:id/read` | PATCH              | Mark own notification as read                                                                |
+| Endpoint                       | Methods            | Behavior                                                                                     |
+| ------------------------------ | ------------------ | -------------------------------------------------------------------------------------------- |
+| `/auth/login`                  | POST               | Validate password, email OTP, return challenge; no session yet                               |
+| `/auth/verify-otp`             | POST               | Verify single-use code and set the HTTP-only cookie                                          |
+| `/auth/resend-otp`             | POST               | Send replacement code after the cooldown                                                     |
+| `/auth/me`                     | GET                | Current user and permissions                                                                 |
+| `/auth/logout`                 | POST               | Revoke sessions and clear cookie                                                             |
+| `/users`                       | GET, POST          | Team directory / owner-only account creation                                                 |
+| `/users/:id`                   | GET, PATCH, DELETE | Read/update/deactivate account                                                               |
+| `/farmers`                     | GET, POST          | Search, village filter, paginate / create                                                    |
+| `/villages`                    | GET, POST          | Search and paginate / create                                                                 |
+| `/fields`                      | GET, POST          | Search, farmer/village filters, paginate / create                                            |
+| `/equipment`                   | GET, POST          | Search, category/status filters, paginate / create                                           |
+| `/rental-services`             | GET, POST          | Search, active filter, paginate / create                                                     |
+| `/<resource>/:id`              | GET, PATCH, DELETE | Read / update / guarded soft deactivation                                                    |
+| `/<resource>/:id/history`      | GET                | Related histories for the five non-user resources                                            |
+| `/equipment-categories`        | GET                | Seeded category reference list                                                               |
+| `/equipment/:id/image`         | POST               | Multipart `image` field to Cloudinary                                                        |
+| `/dashboard`                   | GET                | Live statistics, six-month payment trend, fleet status, upcoming bookings and audit activity |
+| `/bookings`                    | GET, POST          | Paginated reads / standard or negotiated-rate booking creation                               |
+| `/notifications`               | GET                | Current user’s latest 30 notifications                                                       |
+| `/notifications/:id/read`      | PATCH              | Mark own notification as read                                                                |
+| `/notifications/read-all`      | POST               | Mark all own notifications as read                                                           |
+| `/users/:id/permissions`       | PUT                | Permissions added to (`grants`) or withdrawn from (`revokes`) the role                       |
+| `/users/:id/activity`          | GET                | Recent actions of one account; needs `audit:read`                                            |
+| `/portal/<role>`               | GET                | Dashboard data of the manager, staff, operator or mechanic portal                            |
+| `/portal/engine-hours`         | GET                | Meter readings of one machine (`equipment`)                                                  |
+| `/automation/queue`            | GET                | Waiting requests in order, and those that need a decision                                    |
+| `/automation/overview`         | GET                | State and counts; needs `automation:read`                                                    |
+| `/automation/bookings/:id`     | GET                | Decisions, duties and emails of one booking                                                  |
+| `/automation/settings`         | GET, PUT           | Rules with their version / replace them (`automation:manage`)                                |
+| `/automation/stream`           | GET                | Server-sent events: the caller's new notifications                                           |
+| `/automation/<kind>/:id/retry` | POST               | Run a failed one of `events` or `deliveries` again                                           |
+| `/public/requests`             | POST               | Website request; `/preview` and `/confirm` take the emailed token                            |
+
+Every `/operations/<command>` request and job photograph accepts an `X-Operation-Id` header with a UUID. Repeating a request with the same ID returns the first result instead of applying it again. See [employee portals](portals.md#working-without-a-connection).
 
 Master-data list query parameters: `page` (default 1), `limit` (default 15, max 100), `search` (max 100 characters). Supported resource filters include `village`, `farmer`, `category`, `status`, and `active`. Search is escaped literal matching, not user-controlled regular expressions. Lists are ordered by creation time and ID descending. History sections return at most 50 recent records; all outstanding invoices contribute to balance calculation regardless of the history display limit.
 

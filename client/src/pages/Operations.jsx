@@ -24,6 +24,7 @@ const mainAction = {
   expenses: 'expense',
   attendanceLog: 'attendance',
   employees: 'employee',
+  tasks: 'task',
   repairs: 'maintenance',
   serviceDue: 'maintenance',
   parts: 'part',
@@ -33,6 +34,7 @@ const mainAction = {
 export function Operations({ area }) {
   const config = areas[area];
   const can = useAuth((s) => s.can);
+  const role = useAuth((s) => s.user.role);
   const [params, setParams] = useSearchParams();
   const tabs = config.tabs.filter(
     (t) => !views[t].permission || can(views[t].permission),
@@ -62,7 +64,10 @@ export function Operations({ area }) {
   };
   const actions = (row) =>
     (config.rowActions?.(tab, row) || [])
-      .filter((a) => !a.permission || can(a.permission))
+      .filter(
+        (a) =>
+          (!a.permission || can(a.permission)) && (!a.only || a.only === role),
+      )
       .map((a, i) => ({
         label: a.title,
         primary: i === 0,
@@ -138,6 +143,8 @@ export function Operations({ area }) {
               'deposits',
               'invoices',
               'jobs',
+              'tasks',
+              'partRequests',
             ].includes(tab)
               ? actions
               : undefined
