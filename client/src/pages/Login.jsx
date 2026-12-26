@@ -4,6 +4,7 @@ import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 import { Button } from '../components/ui/button';
 import { FieldInput } from '../components/common';
+import { ForgotPassword } from '../components/ForgotPassword';
 import {
   isStrongPassword,
   passwordRequirement,
@@ -137,6 +138,7 @@ export function Login() {
             <Tractor />
             AgriDesk
           </div>
+          {mode === 'forgot' ? <ForgotPassword initialEmail={email} onBack={() => switchMode('login')} /> : <>
           <span className="eyebrow">YOUR DAILY WORKSPACE</span>
           <h2>
             {registered
@@ -331,6 +333,9 @@ export function Login() {
               )}
             </form>
           )}
+          {!pendingChallenge && mode === 'login' && !registered && <div className="login-help">
+            <button type="button" className="auth-mode-switch" disabled={busy} onClick={() => switchMode('forgot')}>Forgot password?</button>
+          </div>}
           <div className="login-security">
             <ShieldCheck size={16} />
             <span>Secure access for your internal team</span>
@@ -352,6 +357,7 @@ export function Login() {
               </button>
             </div>
           )}
+          </>}
         </div>
       </main>
     </div>
