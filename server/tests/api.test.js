@@ -1187,3 +1187,22 @@ describe('Every Phase 1 CRUD resource after OTP authentication', () => {
     ).toBeTruthy();
   });
 });
+
+test('farmer location creates one village and reuses it when edited', async () => {
+  const location = { state: 'Gujarat', district: 'Anand', name: 'Gana' };
+  const response = await create('/farmers', {
+    name: 'Directory test',
+    phone: '9912345678',
+    village: location,
+  });
+  expect(response.status).toBe(201);
+  const saved = response.body.data;
+  expect(await M.Village.findById(saved.village).lean()).toMatchObject(
+    location,
+  );
+  const changed = await patch('/farmers/' + saved._id, {
+    village: { ...location, name: 'gana' },
+  });
+  expect(changed.status).toBe(200);
+  expect(changed.body.data.village).toBe(saved.village);
+});
