@@ -40,7 +40,8 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
     for (const field of config.fields) {
       const value = values[field.key];
       if (value === '' || value === undefined) {
-        if (
+        if (record && field.nullable) payload[field.key] = null;
+        else if (
           record &&
           ['text', 'textarea', 'email', 'tel', undefined].includes(
             field.type,

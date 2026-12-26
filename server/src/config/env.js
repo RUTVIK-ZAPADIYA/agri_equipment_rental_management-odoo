@@ -29,6 +29,19 @@ const schema = z.object({
       'Use an origin without a path or trailing slash.',
     ),
   JWT_EXPIRES_IN: z.enum(['1h', '4h', '8h', '12h']).default('8h'),
+  SMTP_HOST: z.string().trim().default(''),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
+  SMTP_USER: z.string().default(''),
+  SMTP_PASS: z.string().default(''),
+  SMTP_FROM_EMAIL: z.email().or(z.literal('')).default(''),
+  SMTP_FROM_NAME: z.string().trim().min(1).max(100).default('AgriDesk'),
+  OTP_EXPIRES_MINUTES: z.coerce.number().int().min(1).max(10).default(5),
+  OTP_RESEND_SECONDS: z.coerce.number().int().min(30).max(300).default(60),
+  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(3).max(10).default(5),
 });
 export const env = schema.parse(process.env);
 if (env.NODE_ENV === 'production' && !env.CLIENT_ORIGIN.startsWith('https://'))

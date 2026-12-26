@@ -12,7 +12,7 @@ npm.cmd run setup
 npm.cmd run dev
 ```
 
-Open **http://127.0.0.1:5173**. Sign in with `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` from the generated, Git-ignored [`server/.env`](server/.env). Setup generates random secrets; there is no shared default password. It seeds the owner, eight equipment categories, and the four requested service rates. It does not create fake farmers, bookings, revenue, or payments. Running setup again preserves existing credentials and rates.
+Open **http://127.0.0.1:5173**. Sign in with your internal email and password, then verify the code sent to that email. Configure SMTP in the generated, Git-ignored [`server/.env`](server/.env) first; see [email OTP setup](docs/email-otp.md). Use a real `SEED_OWNER_EMAIL` that you control. Setup generates random secrets; there is no shared default password. It seeds the owner, eight equipment categories, and the four requested service rates. It does not create fake farmers, bookings, revenue, or payments. Running setup again preserves existing credentials and rates and adds missing email settings.
 
 If your MongoDB uses another URI, edit `server/.env` before running `npm.cmd run seed`. Start MongoDB separately; application startup fails clearly when the database is unavailable.
 
@@ -52,6 +52,7 @@ npm.cmd audit
 - Database health: `http://127.0.0.1:5000/api/health`
 - [Architecture, schemas, permissions, and production operation](docs/architecture.md)
 - [API usage](docs/api.md)
+- [Email OTP configuration and login/logout workflow](docs/email-otp.md)
 - [Phase 1 completion report and Phase 2 scope](docs/phase-1-report.md)
 
 ## Scope

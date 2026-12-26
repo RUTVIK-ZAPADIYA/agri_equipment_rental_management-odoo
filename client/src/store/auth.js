@@ -5,6 +5,7 @@ export const useAuth = create((set, get) => ({
   permissions: [],
   loading: true,
   connectionError: false,
+  pendingChallenge: null,
   initialize: async () => {
     set({ loading: true, connectionError: false });
     try {
@@ -21,13 +22,32 @@ export const useAuth = create((set, get) => ({
   },
   login: async (credentials) => {
     const { data } = await api.post('/auth/login', credentials);
-    set({ ...data.data, connectionError: false });
+    set({
+      pendingChallenge: data.data,
+      user: null,
+      permissions: [],
+      connectionError: false,
+    });
   },
+  verifyOtp: async (otp) => {
+    const { data } = await api.post('/auth/verify-otp', {
+      challengeId: get().pendingChallenge.challengeId,
+      otp,
+    });
+    set({ ...data.data, pendingChallenge: null, connectionError: false });
+  },
+  resendOtp: async () => {
+    const { data } = await api.post('/auth/resend-otp', {
+      challengeId: get().pendingChallenge.challengeId,
+    });
+    set({ pendingChallenge: data.data });
+  },
+  cancelOtp: () => set({ pendingChallenge: null }),
   logout: async () => {
     await api.post('/auth/logout');
-    set({ user: null, permissions: [] });
+    set({ user: null, permissions: [], pendingChallenge: null });
   },
-  clear: () => set({ user: null, permissions: [] }),
+  clear: () => set({ user: null, permissions: [], pendingChallenge: null }),
   can: (permission) =>
     get().permissions.some((p) => p === '*' || p === permission),
 }));

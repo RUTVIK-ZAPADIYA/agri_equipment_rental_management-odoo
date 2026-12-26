@@ -1,7 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { startMailbox } from './helpers/mailbox.js';
 process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = randomUUID() + randomUUID();
 process.env.CLIENT_ORIGIN = 'http://127.0.0.1:5173';
+process.env.SMTP_HOST = '127.0.0.1';
+process.env.SMTP_PORT = String(await startMailbox());
+process.env.SMTP_SECURE = 'false';
+process.env.SMTP_USER = 'test-sender';
+process.env.SMTP_PASS = 'test-only-smtp-password';
+process.env.SMTP_FROM_EMAIL = 'no-reply@agri.test';
 process.env.MONGODB_URI =
   process.env.AGRI_TEST_MONGODB_URI ||
   `mongodb://127.0.0.1:27017/agri_test_${process.pid}_${Date.now()}`;

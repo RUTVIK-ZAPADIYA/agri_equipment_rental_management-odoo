@@ -67,6 +67,8 @@ UI route/action visibility follows the same permissions, and the server independ
 
 ## Authentication and security
 
+Login requires password validation followed by a single-use email OTP before a session cookie is issued. The separate `LoginChallenge` authentication collection stores only token/code digests, enforces expiry/attempt limits and resend caps, and uses TTL cleanup. Nodemailer delivers through authenticated TLS SMTP. See [email OTP configuration and workflow](email-otp.md). All 24 original business models remain in place.
+
 - bcrypt cost 12; passwords must contain 12–72 characters and at most 72 UTF-8 bytes.
 - HS256 JWTs have a fixed issuer/audience, expiry, and per-user token version.
 - Tokens exist only in HTTP-only, SameSite Strict cookies; no JWT is stored in Zustand persistence, localStorage, URLs, or API JSON.

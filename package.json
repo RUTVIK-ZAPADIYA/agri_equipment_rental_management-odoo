@@ -20,6 +20,7 @@
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
     "setup": "node server/scripts/setup-local.js",
+    "email:verify": "node server/scripts/check-email.js",
     "test": "npm run test -w server",
     "test:replica": "node server/scripts/test-replica.js",
     "lint": "eslint .",

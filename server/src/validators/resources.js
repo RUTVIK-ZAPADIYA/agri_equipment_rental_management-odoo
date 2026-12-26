@@ -24,7 +24,7 @@ export const schemas = {
       district: required,
       state: required,
       distanceKm: z.number().nonnegative().max(100000).default(0),
-      acresPerBigha: positive.optional(),
+      acresPerBigha: positive.nullable().optional(),
       notes: text.optional(),
     })
     .strict(),
@@ -56,9 +56,15 @@ export const schemas = {
       code: z.string().trim().min(1).max(50),
       name: required,
       category: id,
-      registrationNumber: z.string().trim().min(1).max(50).optional(),
-      purchaseDate: z.iso.date().optional(),
-      purchaseCostPaise: amount.optional(),
+      registrationNumber: z
+        .string()
+        .trim()
+        .min(1)
+        .max(50)
+        .nullable()
+        .optional(),
+      purchaseDate: z.iso.date().nullable().optional(),
+      purchaseCostPaise: amount.nullable().optional(),
       status: z
         .enum([
           'Available',

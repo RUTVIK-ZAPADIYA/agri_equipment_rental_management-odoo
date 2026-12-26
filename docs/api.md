@@ -31,7 +31,9 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 
 | Endpoint                  | Methods            | Behavior                                                                                     |
 | ------------------------- | ------------------ | -------------------------------------------------------------------------------------------- |
-| `/auth/login`             | POST               | Email/password sign-in; HTTP-only cookie                                                     |
+| `/auth/login`             | POST               | Validate password, email OTP, return challenge; no session yet                               |
+| `/auth/verify-otp`        | POST               | Verify single-use code and set the HTTP-only cookie                                          |
+| `/auth/resend-otp`        | POST               | Send replacement code after the cooldown                                                     |
 | `/auth/me`                | GET                | Current user and permissions                                                                 |
 | `/auth/logout`            | POST               | Revoke sessions and clear cookie                                                             |
 | `/users`                  | GET, POST          | Team directory / owner-only account creation                                                 |
@@ -59,7 +61,10 @@ Use your configured owner credentials; never commit them in example scripts.
 ```powershell
 $credentials = @{ email = 'owner@example.com'; password = '<password from server/.env>' } | ConvertTo-Json
 $headers = @{ Origin = 'http://127.0.0.1:5173' }
-Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/auth/login' -Method Post -Headers $headers -ContentType 'application/json' -Body $credentials -SessionVariable agriSession
+$challenge = Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/auth/login' -Method Post -Headers $headers -ContentType 'application/json' -Body $credentials -SessionVariable agriSession
+$code = Read-Host 'Enter the six-digit code from your email'
+$verification = @{ challengeId = $challenge.data.challengeId; otp = $code } | ConvertTo-Json
+Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/auth/verify-otp' -Method Post -Headers $headers -ContentType 'application/json' -Body $verification -WebSession $agriSession
 Invoke-RestMethod -Uri 'http://127.0.0.1:5000/api/v1/farmers?page=1&limit=15' -WebSession $agriSession
 ```
 

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { signIn } from './service.js';
+import { requestSignIn, verifyOtp, resendOtp } from './service.js';
+import { verifyOtpSchema, resendOtpSchema } from './validation.js';
 import { loginSchema } from '../../validators/resources.js';
 import {
   authenticate,
@@ -15,7 +16,6 @@ export const authRouter = Router();
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === 'test' ? 200 : 10,
-  skipSuccessfulRequests: true,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: {
@@ -24,26 +24,65 @@ const loginLimit = rateLimit({
   },
 });
 authRouter.post('/login', loginLimit, async (req, res) => {
-  const { user, token } = await signIn(req, loginSchema.parse(req.body));
+  const challenge = await requestSignIn(loginSchema.parse(req.body));
+  res.set('Cache-Control', 'no-store').json({ success: true, data: challenge });
+});
+const otpLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: env.NODE_ENV === 'test' ? 1000 : 40,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: { message: 'Too many verification attempts. Try again later.' },
+  },
+});
+authRouter.post('/resend-otp', otpLimit, async (req, res) =>
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: await resendOtp(resendOtpSchema.parse(req.body)),
+  }),
+);
+authRouter.post('/verify-otp', otpLimit, async (req, res) => {
+  const { user, token } = await verifyOtp(req, verifyOtpSchema.parse(req.body));
   res.cookie(cookieName, token, {
     ...cookieOptions,
     maxAge: Number.parseInt(env.JWT_EXPIRES_IN) * 3600000,
   });
-  res.json({
+  res.set('Cache-Control', 'no-store').json({
     success: true,
     data: { user, permissions: permissions[user.role] },
   });
 });
 authRouter.get('/me', authenticate, (req, res) =>
-  res.json({
+  res.set('Cache-Control', 'no-store').json({
     success: true,
     data: { user: req.user, permissions: permissions[req.user.role] },
   }),
 );
-authRouter.post('/logout', authenticate, async (req, res) => {
-  await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
-  await audit(req, 'logout', 'users', req.user);
-  res
-    .clearCookie(cookieName, cookieOptions)
-    .json({ success: true, data: null });
-});
+authRouter.post(
+  '/logout',
+  async (req, res, next) => {
+    if (!req.cookies[cookieName])
+      return res
+        .clearCookie(cookieName, cookieOptions)
+        .set('Cache-Control', 'no-store')
+        .json({ success: true, data: null });
+    await authenticate(req, res, (error) => {
+      if (!error) return next();
+      if (error.status !== 401) return next(error);
+      res
+        .clearCookie(cookieName, cookieOptions)
+        .set('Cache-Control', 'no-store')
+        .json({ success: true, data: null });
+    });
+  },
+  async (req, res) => {
+    await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+    await audit(req, 'logout', 'users', req.user);
+    res
+      .clearCookie(cookieName, cookieOptions)
+      .set('Cache-Control', 'no-store')
+      .json({ success: true, data: null });
+  },
+);

@@ -152,7 +152,13 @@ async function prepare(resource, input, old, req, session) {
       data.passwordHash = await bcrypt.hash(data.password, 12);
       delete data.password;
     }
-    if (old && (data.role || data.passwordHash || data.active !== undefined))
+    if (
+      old &&
+      (data.role ||
+        data.passwordHash ||
+        data.email ||
+        data.active !== undefined)
+    )
       data.tokenVersion = old.tokenVersion + 1;
   }
   return data;
@@ -171,12 +177,20 @@ export async function save(resource, input, recordId, req) {
         (data.unit && data.unit !== old.unit));
     if (pricingChanged && old) data.rateVersion = old.rateVersion + 1;
     const model = definitions[resource].model;
+    // Explicit nulls clear optional fields without storing empty unique strings.
+    const unset = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (value === null) {
+        unset[key] = 1;
+        delete data[key];
+      }
+    }
     let record;
     if (old) {
       const condition = { _id: old._id, updatedAt: old.updatedAt, ...live };
       record = await model.findOneAndUpdate(
         condition,
-        { $set: data },
+        { $set: data, ...(Object.keys(unset).length ? { $unset: unset } : {}) },
         { returnDocument: 'after', runValidators: true, session },
       );
       assert(record, 409, 'This record changed. Refresh and try again.');

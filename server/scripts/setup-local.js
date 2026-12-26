@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { access, writeFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ensureEmailEnv } from './email-env.js';
 const envPath = new URL('../.env', import.meta.url);
 let exists = true;
 try {
@@ -32,6 +33,7 @@ if (!exists) {
   console.log(
     'Using existing server/.env; configuration and credentials were preserved.',
   );
+await ensureEmailEnv(envPath);
 const child = spawn(process.execPath, ['src/seed.js'], {
   cwd: fileURLToPath(new URL('../', import.meta.url)),
   windowsHide: true,

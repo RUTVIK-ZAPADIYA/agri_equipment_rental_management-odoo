@@ -1,4 +1,21 @@
 @import 'tailwindcss';
+.otp-input {
+  letter-spacing: 0.45em;
+  text-align: center;
+  font-size: 24px !important;
+  font-variant-numeric: tabular-nums;
+}
+.otp-hint {
+  font-size: 11px;
+  color: #71856b;
+  line-height: 1.7;
+}
+.otp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
 @theme inline {
   --color-background: #ffffff;
   --color-foreground: #202e27;

@@ -23,7 +23,7 @@ They include timestamps, ObjectId references, required fields, numeric/enum vali
 
 ## 5. API endpoints implemented
 
-- `/api/v1/auth/login`, `/auth/me`, `/auth/logout`.
+- `/api/v1/auth/login`, `/auth/verify-otp`, `/auth/resend-otp`, `/auth/me`, `/auth/logout`.
 - CRUD lists/details for `/users`, `/farmers`, `/villages`, `/fields`, `/equipment`, `/rental-services`.
 - Profile histories for farmers, villages, fields, equipment, and services.
 - `/equipment-categories`, `/equipment/:id/image`, `/dashboard`.
@@ -41,14 +41,16 @@ The seed creates eight equipment categories and the requested defaults: Tractor 
 
 ## 7. Authentication status
 
+Updated with mandatory email OTP after password verification, resend/expiry/attempt limits, single-use challenge storage, session restoration, and retryable logout. See [email configuration and complete workflow](email-otp.md). Tests use a private SMTP receiver; real provider delivery requires SMTP credentials and a real registered account email. The original 24 business models are supplemented by the LoginChallenge authentication model.
+
 Implemented and tested: bcrypt password hashing, JWT verification, HTTP-only cookies, production Secure cookies, SameSite Strict, explicit mutation-origin checks, role permissions, protected routes/APIs, active-account checks, logout revocation, and session invalidation after password/role/status changes. Only owners manage internal users; farmers remain customers. Setup generates random local secrets and stores initial credentials in the Git-ignored `server/.env`.
 
 ## 8. Testing results
 
 | Check                                                                                                      | Result                                    |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Jest/Supertest against local standalone MongoDB                                                            | 50 passed                                 |
-| Same integration suite against an isolated MongoDB replica set                                             | 51 passed, including transaction rollback |
+| Jest/Supertest against local standalone MongoDB                                                            | 74 passed                                 |
+| Same integration suite against an isolated MongoDB replica set                                             | 75 passed, including transaction rollback |
 | Authentication, authorization, CRUD, relationship guards, validation and invalid requests                  | Passed                                    |
 | Farmer histories, outstanding balance, dashboard aggregates, versioned rates, negotiated booking snapshots | Passed                                    |
 | Frontend production build                                                                                  | Passed                                    |
@@ -63,6 +65,8 @@ The browser check used installed Microsoft Edge and existing external browser to
 [Desktop screenshot](screenshots/dashboard-desktop.png) · [Mobile screenshot](screenshots/dashboard-mobile.png). Screenshots show isolated browser-test records, which were subsequently removed.
 
 ## 9. Known limitations
+
+- Email OTP settings have been added to the local `.env` and `.env.example`. Real SMTP values must be supplied before normal sign-in; verification cannot be bypassed when email is unconfigured. External inbox delivery was not tested without those credentials.
 
 - The missing PDF’s six scenarios were not analyzed; only the user-approved pasted requirements were available.
 - This is Phase 1. Finance/job/maintenance histories display existing MongoDB records, while operational posting/execution screens and write workflows belong to Phase 2.

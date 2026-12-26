@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { schemas, loginSchema } from '../validators/resources.js';
 import { bookingSchema } from '../modules/bookings/service.js';
+import {
+  verifyOtpSchema,
+  resendOtpSchema,
+} from '../modules/auth/validation.js';
 const body = (schema) => ({
   required: true,
   content: { 'application/json': { schema } },
@@ -21,6 +25,10 @@ const responses = {
   401: { description: 'Authentication required' },
   403: { description: 'Insufficient permission or disallowed Origin' },
   404: { description: 'Record not found' },
+  410: {
+    description:
+      'Verification challenge expired, consumed, invalidated, or unavailable',
+  },
   409: {
     description: 'Duplicate record, linked records, or concurrent change',
   },
@@ -29,6 +37,10 @@ const responses = {
   },
   429: { description: 'Rate limit exceeded' },
   500: { description: 'Internal error; error.requestId identifies request' },
+  503: {
+    description:
+      'Email delivery or another integration is unavailable or unconfigured',
+  },
 };
 const secured = [{ sessionCookie: [] }];
 const idParameter = {
@@ -112,9 +124,9 @@ Object.assign(paths, {
   '/auth/login': {
     post: {
       tags: ['auth'],
-      summary: 'Sign in and set HTTP-only cookie',
+      summary: 'Validate password and email a one-time verification code',
       description:
-        'All mutation requests require the configured CLIENT_ORIGIN in the Origin header, including API clients.',
+        'Returns requiresOtp, challengeId, expiresAt and resendAvailableAt. No session is created until verify-otp succeeds. All mutation requests require CLIENT_ORIGIN in the Origin header.',
       requestBody: body(jsonSchema(loginSchema)),
       responses,
     },
@@ -127,10 +139,28 @@ Object.assign(paths, {
       responses,
     },
   },
+  '/auth/verify-otp': {
+    post: {
+      tags: ['auth'],
+      summary:
+        'Consume the six-digit email OTP and set the HTTP-only session cookie',
+      requestBody: body(jsonSchema(verifyOtpSchema)),
+      responses,
+    },
+  },
+  '/auth/resend-otp': {
+    post: {
+      tags: ['auth'],
+      summary: 'Send a replacement OTP after the cooldown; rotates challengeId',
+      requestBody: body(jsonSchema(resendOtpSchema)),
+      responses,
+    },
+  },
   '/auth/logout': {
     post: {
       tags: ['auth'],
-      summary: 'Revoke all current sessions for this user',
+      summary:
+        'Revoke all sessions and clear the cookie; safe to retry when already signed out',
       security: secured,
       responses,
     },
