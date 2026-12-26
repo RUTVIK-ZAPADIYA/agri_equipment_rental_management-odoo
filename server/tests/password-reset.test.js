@@ -29,12 +29,21 @@ async function account(extra = {}) {
 async function issue(user) {
   const result = await post('forgot-password', { email: user.email });
   expect(result.status).toBe(202);
+  await waitForDelivery(user);
   return {
     challengeId: result.body.data.challengeId,
     otp: deliveredCode(user.email),
     password,
     confirmPassword: password,
   };
+}
+async function waitForDelivery(user, state = 'issued') {
+  for (let i = 0; i < 100; i++) {
+    const reset = await PasswordReset.findOne({ user: user._id });
+    if (reset?.state === state) return;
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  throw new Error('Reset email delivery did not reach ' + state);
 }
 beforeAll(connectDatabase);
 afterAll(async () => {
@@ -177,6 +186,7 @@ test('SMTP failure invalidates the challenge and exposes no account information'
   let res;
   try {
     res = await post('forgot-password', { email: user.email }).expect(202);
+    await waitForDelivery(user, 'failed');
   } finally {
     mailbox.rejectMessages = false;
   }

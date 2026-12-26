@@ -137,44 +137,7 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
                     required={
                       field.required || (!record && field.requiredOnCreate)
                     }
-<<<<<<< HEAD
-                    min={
-                      ['money', 'number'].includes(field.type) ? 0 : undefined
-                    }
-                    step={
-                      ['money', 'number'].includes(field.type)
-                        ? 'any'
-                        : undefined
-                    }
-                    maxLength={field.type === 'password' ? 72 : 500}
-                    aria-invalid={
-                      field.type === 'password' &&
-                      Boolean(values[field.key]) &&
-                      !isStrongPassword(values[field.key])
-                    }
-                    autoComplete={
-                      field.type === 'password' ? 'new-password' : undefined
-                    }
-                  />
-                )}
-                {field.type === 'password' && values[field.key] && (
-                  <small
-                    role="status"
-                    className={
-                      !isStrongPassword(values[field.key])
-                        ? 'password-warning'
-                        : undefined
-                    }
-                  >
-                    {isStrongPassword(values[field.key])
-                      ? 'Strong password.'
-                      : passwordRequirement}
-                  </small>
-                )}
-                {field.hint && <small>{field.hint}</small>}
-              </FieldInput>
-            ))}
-=======
+
                     error={errors[field.key]}
                   >
                     {field.reference ? (
@@ -243,17 +206,34 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
                             : undefined
                         }
                         maxLength={field.type === 'password' ? 72 : 500}
-                        minLength={field.type === 'password' ? 12 : undefined}
+                        aria-invalid={
+                          field.type === 'password' &&
+                          Boolean(values[field.key]) &&
+                          !isStrongPassword(values[field.key])
+                        }
                         autoComplete={
                           field.type === 'password' ? 'new-password' : undefined
                         }
                       />
                     )}
+                    {field.type === 'password' && values[field.key] && (
+                      <small
+                        role="status"
+                        className={
+                          !isStrongPassword(values[field.key])
+                            ? 'password-warning'
+                            : undefined
+                        }
+                      >
+                        {isStrongPassword(values[field.key])
+                          ? 'Strong password.'
+                          : passwordRequirement}
+                      </small>
+                    )}
                     {field.hint && <small>{field.hint}</small>}
                   </FieldInput>
                 ),
               )}
->>>>>>> b58abba530b855929a918b479343618e69a8ecee
           </div>
           {error && (
             <p className="form-error" role="alert">
