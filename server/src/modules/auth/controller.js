@@ -21,6 +21,7 @@ import { User } from '../../models/index.js';
 import { permissions } from '../../config/permissions.js';
 import { env } from '../../config/env.js';
 import { audit } from '../../services/audit.js';
+import { requestRecovery, resetPassword } from './recovery.js';
 export const authRouter = Router();
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -31,6 +32,17 @@ const loginLimit = rateLimit({
     success: false,
     error: { message: 'Too many login attempts. Try again in 15 minutes.' },
   },
+});
+authRouter.post('/forgot-password', loginLimit, async (req, res) => {
+  await requestRecovery(req.body);
+  res
+    .status(202)
+    .set('Cache-Control', 'no-store')
+    .json({ success: true, data: null });
+});
+authRouter.post('/reset-password', loginLimit, async (req, res) => {
+  await resetPassword(req);
+  res.set('Cache-Control', 'no-store').json({ success: true, data: null });
 });
 authRouter.post('/login', loginLimit, async (req, res) => {
   const challenge = await requestSignIn(loginSchema.parse(req.body));

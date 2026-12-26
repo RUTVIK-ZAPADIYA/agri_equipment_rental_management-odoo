@@ -13,6 +13,10 @@ export function errorHandler(error, req, res, _next) {
       message: i.message,
     }));
   }
+  if (error.name === 'VersionError') {
+    status = 409;
+    message = 'The record changed. Refresh and retry.';
+  }
   if (error.code === 11000) {
     status = 409;
     message = 'A record with these unique details already exists.';

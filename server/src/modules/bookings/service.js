@@ -16,6 +16,10 @@ export const bookingSchema = z
     quantity: z.number().positive().max(1e6),
     negotiatedRatePaise: z.number().int().nonnegative().max(1e9).optional(),
     groupReference: z.string().trim().max(100).optional(),
+    source: z.enum(['Phone', 'Missed call', 'WhatsApp', 'Walk-in']).optional(),
+    priority: z.number().int().min(1).max(3).optional(),
+    season: z.string().trim().max(100).optional(),
+    discountPaise: z.number().int().min(0).max(1e9).optional(),
     pricingReason: z.string().trim().max(500).optional(),
   })
   .strict();
@@ -55,6 +59,12 @@ export async function createBooking(req) {
       active: true,
     }).session(session);
     assert(service, 422, 'Rental service is unavailable.');
+    if (data.discountPaise)
+      assert(
+        can(req.user.role, 'rates:write'),
+        403,
+        'Discounts require pricing permission.',
+      );
     if (data.negotiatedRatePaise !== undefined) {
       assert(
         can(req.user.role, 'rates:write'),

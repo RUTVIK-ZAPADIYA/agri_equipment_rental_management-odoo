@@ -1,0 +1,187 @@
+.lg {
+  min-height: 100svh;
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+}
+.lg aside {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(26px, 3.4vw, 54px);
+  background: var(--night);
+  color: white;
+}
+.lg aside picture,
+.lg aside img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 74% 50%;
+  animation: lg-drift 26s ease-in-out infinite alternate;
+}
+@keyframes lg-drift {
+  to {
+    transform: scale(1.07) translateX(-1%);
+  }
+}
+.lg aside::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    #091a12b3,
+    transparent 30%,
+    transparent 45%,
+    #091a12f2
+  );
+}
+.lg-tagline p {
+  max-width: 11ch;
+  font-size: clamp(38px, 4.4vw, 72px);
+  font-weight: 620;
+  line-height: 1;
+  letter-spacing: -0.045em;
+}
+.lg-tagline span {
+  display: block;
+  margin-top: 16px;
+  font-size: 17px;
+  color: #dce8d8;
+}
+.lg main {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: clamp(20px, 3vw, 44px);
+}
+.lg-back {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 560;
+}
+.lg-back:hover {
+  color: var(--green);
+}
+.lg-card {
+  place-self: center;
+  width: min(100%, 470px);
+  padding: clamp(24px, 3vw, 44px);
+  border-radius: 20px;
+  background: white;
+  border: 1px solid var(--line);
+}
+.lg .login-form-wrap {
+  width: 100%;
+}
+.lg .team-label {
+  display: none;
+}
+.lg .login-form-wrap h2 {
+  margin: 0 0 8px;
+  font-size: 34px;
+  line-height: 1.1;
+  color: var(--forest);
+}
+.lg .login-form-wrap > p,
+.lg .login-form-wrap form p {
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.lg .login-form-wrap form {
+  margin-top: 26px;
+  gap: 18px;
+}
+.lg .login-form-wrap :is(label, button) {
+  font-size: 15px;
+}
+.lg .login-form-wrap input:not([type='checkbox']) {
+  min-height: 48px;
+  font-size: 16px;
+}
+.lg .password-input button {
+  padding: 13px;
+  color: var(--muted);
+}
+.lg .login-form-wrap .login-submit {
+  height: 52px;
+  font-size: 16px;
+  justify-content: center;
+  gap: 12px;
+  border-radius: 999px;
+  background: var(--forest);
+}
+.lg .login-form-wrap .login-submit:hover {
+  background: var(--green);
+}
+.lg .login-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lg .login-options label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lg input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--green);
+}
+.lg .login-form-wrap .form-error {
+  font-size: 15px;
+  color: #9b2525;
+}
+.lg .login-security,
+.lg .login-help {
+  font-size: 14px !important;
+  color: var(--muted);
+}
+.lg .auth-mode-switch {
+  color: var(--green);
+}
+@media (max-width: 860px) {
+  .lg {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .lg aside {
+    min-height: 230px;
+    gap: 40px;
+  }
+  .lg aside img {
+    object-position: 60% 60%;
+  }
+  .lg-tagline p {
+    max-width: none;
+    font-size: 30px;
+  }
+  .lg-tagline span {
+    display: none;
+  }
+  .lg-back {
+    justify-self: start;
+  }
+  .lg-card {
+    place-self: start center;
+    margin-top: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg aside img {
+    animation: none;
+  }
+}

@@ -122,6 +122,14 @@ for (const [resource, schema] of Object.entries(schemas)) {
     };
 }
 Object.assign(paths, {
+  '/public/catalog': {
+    get: {
+      tags: ['public'],
+      summary:
+        'Public website data: active services and rates, fleet counts by category, villages served and totals. Contains no farmer, booking or cost records.',
+      responses: { 200: success, 429: responses[429] },
+    },
+  },
   '/auth/login': {
     post: {
       tags: ['auth'],
@@ -274,13 +282,109 @@ Object.assign(paths, {
     },
   },
 });
+import { commands, views } from '../modules/operations/routes.js';
+import { transitionSchema } from '../modules/bookings/lifecycle.js';
+for (const [name, spec] of Object.entries(commands))
+  paths['/operations/' + name] = {
+    post: {
+      tags: ['operations'],
+      summary: name + ' · ' + spec.permission,
+      security: secured,
+      requestBody: body(jsonSchema(spec.schema)),
+      responses: { ...responses, 201: success },
+    },
+  };
+for (const name of [...Object.keys(views), 'summary', 'reports'])
+  paths['/operations/' + name] = {
+    get: { tags: ['operations'], security: secured, responses },
+  };
+paths['/bookings/{id}/transition'] = {
+  parameters: [idParameter],
+  post: {
+    tags: ['bookings'],
+    security: secured,
+    requestBody: body(jsonSchema(transitionSchema)),
+    responses,
+  },
+};
+const publicPost = (schema, tag) => ({
+  post: { tags: [tag], requestBody: body(jsonSchema(schema)), responses },
+});
+paths['/auth/forgot-password'] = publicPost(
+  z.object({ email: z.email() }),
+  'auth',
+);
+paths['/auth/forgot-password'].post.responses = { ...responses, 202: success };
+paths['/auth/reset-password'] = publicPost(
+  z.object({
+    email: z.email(),
+    code: z.string().length(43),
+    password: schemas.users.shape.password,
+  }),
+  'auth',
+);
+paths['/field-confirmation/preview'] = publicPost(
+  z.object({ token: z.string().length(43) }),
+  'jobs',
+);
+paths['/field-confirmation/confirm'] = publicPost(
+  z.object({
+    token: z.string().length(43),
+    name: z.string(),
+    accepted: z.literal(true),
+  }),
+  'jobs',
+);
+paths['/operations/jobs/{id}/confirmation-link'] = {
+  parameters: [idParameter],
+  post: { tags: ['jobs'], security: secured, responses },
+};
+paths['/operations/emailReminder'] = {
+  post: {
+    tags: ['operations'],
+    security: secured,
+    requestBody: body(jsonSchema(z.object({ invoice: z.string() }))),
+    responses,
+  },
+};
+for (const name of ['jobs', 'deposits'])
+  paths['/operations/' + name + '/{id}/photos'] = {
+    parameters: [idParameter],
+    post: {
+      tags: ['operations'],
+      security: secured,
+      requestBody: paths['/equipment/{id}/image'].post.requestBody,
+      responses,
+    },
+  };
+const queryStrings = (names) =>
+  names.map((name) => ({
+    name,
+    in: 'query',
+    required: true,
+    schema: { type: 'string' },
+  }));
+paths['/operations/available'] = {
+  get: {
+    tags: ['operations'],
+    security: secured,
+    parameters: queryStrings(['booking', 'travelMinutes', 'kind']),
+    responses,
+  },
+};
+paths['/operations/reports'].get.parameters = queryStrings([
+  'report',
+  'from',
+  'to',
+  'period',
+]);
 export const openapi = {
   openapi: '3.0.3',
   info: {
     title: 'Agri Rental API',
     version: '1.0.0',
     description:
-      'Phase 1 modular MERN ERP. Currency fields are integer INR paise. Field areas are acres. Permissions and operational boundaries are documented in docs/architecture.md.',
+      'AgriDesk rental ERP. Currency fields are integer INR paise. Field areas are acres. Permissions and operational boundaries are documented in docs/architecture.md.',
   },
   servers: [{ url: '/api/v1' }],
   components: {

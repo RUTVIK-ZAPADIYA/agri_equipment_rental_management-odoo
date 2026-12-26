@@ -1,6 +1,6 @@
 # AgriDesk — Agri Equipment Rental Management
 
-A functional Phase 1 MERN ERP for an agricultural equipment rental business. The workspace contains a React/Vite client and a modular Express/Mongoose API. MongoDB is the only application database.
+A MERN ERP for an agricultural equipment rental business. The workspace contains a React/Vite client and a modular Express/Mongoose API. MongoDB is the only application database.
 
 ## Run locally
 
@@ -8,21 +8,24 @@ Prerequisites: Node 22.12+ or Node 24.7+ and a running MongoDB instance. Node 24
 
 ```powershell
 npm.cmd install
-npm.cmd run setup
-npm.cmd run dev
+npm.cmd run dev:replica
 ```
 
-Open **http://127.0.0.1:5173**. Sign in with your internal email and password, then verify the code sent to that email. Configure SMTP in the generated, Git-ignored [`server/.env`](server/.env) first; see [email OTP setup](docs/email-otp.md). Use a real `SEED_OWNER_EMAIL` that you control. Setup generates random secrets; there is no shared default password. It seeds the owner, eight equipment categories, and the four requested service rates. It does not create fake farmers, bookings, revenue, or payments. Running setup again preserves existing credentials and rates and adds missing email settings.
+The local replica command uses a persistent, separate database on port 27028 in `server/.local-replica`. It seeds the catalog and owner from the local environment. It leaves the MongoDB service on port 27017 alone. For an existing replica set or Atlas deployment, configure `MONGODB_URI`, run `npm.cmd run setup` and use `npm.cmd run dev`. Operations that post transactions require a replica set. See the [operating guide](docs/operations.md) for workflows, financial conventions and deployment.
+
+Open **http://127.0.0.1:5174** for the local replica or **http://127.0.0.1:5173** for standard development. Sign in with your internal email and password, then verify the code sent to that email. Configure SMTP in the generated, Git-ignored [`server/.env`](server/.env) first; see [email OTP setup](docs/email-otp.md). Use a real `SEED_OWNER_EMAIL` that you control. Setup generates random secrets; there is no shared default password. It seeds the owner, eight equipment categories, and the four requested service rates. It does not create fake farmers, bookings, revenue, or payments. Running setup again preserves existing credentials and rates and adds missing email settings.
 
 If your MongoDB uses another URI, edit `server/.env` before running `npm.cmd run seed`. Start MongoDB separately; application startup fails clearly when the database is unavailable.
 
-Use `127.0.0.1` consistently. Cookie authentication and mutation Origin checks expect `CLIENT_ORIGIN` to match the frontend origin exactly. Vite proxies `/api` to `127.0.0.1:5000`.
+Use `127.0.0.1` consistently. Cookie authentication and mutation Origin checks expect `CLIENT_ORIGIN` to match the frontend origin exactly. Vite proxies `/api` to `127.0.0.1:5000` during standard development. The replica launcher uses port 5001 for the API and 5174 for Vite.
 
 ### Sample data
 
-Run `npm.cmd run seed:demo` from the project root after setup to populate the local development database. Sample bookings, invoices, payments and expenses count toward dashboard totals. Booking and invoice numbers start with `DEMO-`. Demo users are disabled, so sign in with your existing account.
+The demo script fills every collection with linked sample records. It uses `server/.env` and its configured database. Run `npm.cmd run seed:demo` from the project root after setup to populate the local development database. Sample bookings, invoices, payments and expenses count toward dashboard totals. Booking and invoice numbers start with `DEMO-`. Demo users are disabled, so sign in with your existing account.
 
-Running the command again skips existing sample records. MongoDB automatically removes the expired sample verification records after one day.
+Running the command again skips existing sample records. It never changes your own records. MongoDB automatically removes the expired sample verification records after one day.
+
+To fill the replica database used by `dev:replica`, keep it running and set `$env:MONGODB_URI='mongodb://127.0.0.1:27028/agri_rental?replicaSet=agriDev'` before the command.
 
 ## Workflows
 
@@ -39,6 +42,7 @@ Running the command again skips existing sample records. MongoDB automatically r
 
 ```powershell
 npm.cmd test
+npm.cmd run test:client
 npm.cmd run test:replica
 npm.cmd run lint
 npm.cmd run build
@@ -58,14 +62,8 @@ npm.cmd audit
 - Database health: `http://127.0.0.1:5000/api/health`
 - [Architecture, schemas, permissions, and production operation](docs/architecture.md)
 - [API usage](docs/api.md)
+- [Workspace design system and shared components](docs/design-system.md)
+- [Public website, tractor animation and content replacement](docs/website.md)
 - [Email OTP configuration and login/logout workflow](docs/email-otp.md)
 - [Register from the login page and approve team access](docs/registration.md)
-- [Phase 1 completion report and Phase 2 scope](docs/phase-1-report.md)
-
-## Scope
-
-The user-approved scope is the pasted Phase 1 requirements. No source PDF was supplied. Phase 1 implements authentication, dashboard, user management, farmers, villages, fields, equipment, and rental services, plus basic booking creation to support negotiated pricing and historical rate snapshots.
-
-All 24 requested Mongoose models exist as the domain foundation. Full scheduling, job execution, invoicing/payment posting, deposits, fuel, inventory, maintenance work orders, expenses, advanced reporting, and event-driven notification creation are Phase 2 workflows. Their operational pages and write APIs are not presented as completed. Existing financial/job/maintenance data is surfaced through read-only histories and dashboard aggregates.
-
-Production requires an HTTPS reverse proxy, the built client, a MongoDB replica set or sharded cluster, real environment secrets, backups, and operational monitoring. Cloudinary uploads require the three Cloudinary environment values; the API returns a clear 503 until configured. Development standalone MongoDB supports Phase 1, with reduced multi-document atomicity as documented.
+- [Historical Phase 1 report](docs/phase-1-report.md)

@@ -8,6 +8,7 @@ import {
   Payment,
   AuditLog,
 } from '../../models/index.js';
+import { summary } from '../operations/accounts.js';
 export async function dashboard() {
   const live = { deletedAt: null };
   const [
@@ -23,6 +24,7 @@ export async function dashboard() {
     activities,
     trend,
     equipmentStatus,
+    financial,
   ] = await Promise.all([
     Farmer.countDocuments(live),
     Village.countDocuments(live),
@@ -76,6 +78,7 @@ export async function dashboard() {
       { $match: live },
       { $group: { _id: '$status', count: { $sum: 1 } } },
     ]),
+    summary(),
   ]);
   const upcomingCount = await Booking.countDocuments({
     status: { $in: ['Pending', 'Confirmed'] },
@@ -90,6 +93,8 @@ export async function dashboard() {
       inUse,
       upcomingBookings: upcomingCount,
       activeJobs,
+      expensesPaise: financial.expensesPaise,
+      utilizationPercent: equipment ? Math.round((inUse / equipment) * 100) : 0,
       pendingPaymentsPaise: pending[0]?.amountPaise || 0,
       pendingInvoiceCount: pending[0]?.count || 0,
       revenuePaise: revenue[0]?.amountPaise || 0,

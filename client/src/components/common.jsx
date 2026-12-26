@@ -1,12 +1,5 @@
-import {
-  AlertCircle,
-  CheckCircle2,
-  Search,
-  X,
-  Inbox,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { Children, cloneElement, isValidElement, useId } from 'react';
+import { AlertCircle, CheckCircle2, Search, X, Inbox } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToasts } from '../store/toasts';
 export function Toasts() {
@@ -45,7 +38,9 @@ export function Loading({ rows = 5 }) {
 export function ErrorState({ message, retry }) {
   return (
     <div className="empty-state error-state" role="alert">
-      <AlertCircle size={30} />
+      <span className="empty-icon">
+        <AlertCircle size={22} />
+      </span>
       <h3>We couldn’t load this information</h3>
       <p>{message}</p>
       {retry && (
@@ -59,12 +54,13 @@ export function ErrorState({ message, retry }) {
 export function EmptyState({
   title = 'No records yet',
   description = 'Add your first record to get started.',
+  icon: Icon = Inbox,
   action,
 }) {
   return (
     <div className="empty-state">
       <span className="empty-icon">
-        <Inbox size={25} />
+        <Icon size={22} />
       </span>
       <h3>{title}</h3>
       <p>{description}</p>
@@ -79,7 +75,7 @@ export function SearchInput({
 }) {
   return (
     <div className="search-input">
-      <Search size={17} />
+      <Search size={16} />
       <input
         aria-label={placeholder}
         value={value}
@@ -87,45 +83,14 @@ export function SearchInput({
         onChange={(e) => onChange(e.target.value)}
       />
       {value && (
-        <button aria-label="Clear search" onClick={() => onChange('')}>
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChange('')}
+        >
           <X size={15} />
         </button>
       )}
-    </div>
-  );
-}
-export function Pagination({ pagination, onChange }) {
-  const { page, pages, total, limit } = pagination;
-  return (
-    <div className="pagination">
-      <span>
-        {total
-          ? `${(page - 1) * limit + 1}–${Math.min(page * limit, total)} of ${total} records`
-          : '0 records'}
-      </span>
-      <div>
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label="Previous page"
-          disabled={page <= 1}
-          onClick={() => onChange(page - 1)}
-        >
-          <ChevronLeft size={16} />
-        </Button>
-        <span>
-          Page {page} of {pages}
-        </span>
-        <Button
-          size="icon"
-          variant="outline"
-          aria-label="Next page"
-          disabled={page >= pages}
-          onClick={() => onChange(page + 1)}
-        >
-          <ChevronRight size={16} />
-        </Button>
-      </div>
     </div>
   );
 }
@@ -138,15 +103,94 @@ export function Badge({ children }) {
     </span>
   );
 }
-export function FieldInput({ label, error, required, children }) {
+export function FieldInput({ label, error, hint, required, children }) {
+  const id = useId();
+  const child = Children.toArray(children)[0];
+  // Native controls get the error wired up; composite controls handle their own.
+  const control =
+    error && isValidElement(child) && typeof child.type === 'string'
+      ? [
+          cloneElement(child, {
+            key: 'control',
+            'aria-invalid': true,
+            'aria-describedby': id,
+          }),
+          ...Children.toArray(children).slice(1),
+        ]
+      : children;
   return (
-    <label className="form-field">
+    <label className={`form-field ${error ? 'invalid' : ''}`}>
       <span>
         {label}
         {required && <span className="required"> *</span>}
       </span>
-      {children}
-      {error && <small className="field-error">{error}</small>}
+      {control}
+      {hint && !error && <small>{hint}</small>}
+      {error && (
+        <small id={id} className="field-error">
+          {error}
+        </small>
+      )}
     </label>
+  );
+}
+export function PageHeader({ title, description, children, meta }) {
+  return (
+    <div className="page-heading">
+      <div>
+        <h1>{title}</h1>
+        {description && <p>{description}</p>}
+        {meta}
+      </div>
+      {children && <div className="heading-actions">{children}</div>}
+    </div>
+  );
+}
+export function Panel({
+  title,
+  description,
+  actions,
+  children,
+  className = '',
+  flush,
+}) {
+  return (
+    <section className={`panel ${className}`}>
+      {title && (
+        <header className="panel-head">
+          <div>
+            <h2>{title}</h2>
+            {description && <p>{description}</p>}
+          </div>
+          {actions}
+        </header>
+      )}
+      <div className={flush ? '' : 'panel-body'}>{children}</div>
+    </section>
+  );
+}
+export function Details({ items }) {
+  return (
+    <dl className="details">
+      {items.filter(Boolean).map(([label, value, wide]) => (
+        <div key={label} className={wide ? 'wide' : ''}>
+          <dt>{label}</dt>
+          <dd>{value === '' || value == null ? '—' : value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+export function Timeline({ items }) {
+  return (
+    <ol className="timeline">
+      {items.map(({ id, title, time, note, state = 'done' }, i) => (
+        <li key={id ?? i} className={state}>
+          <strong>{title}</strong>
+          {time && <time>{time}</time>}
+          {note && <p>{note}</p>}
+        </li>
+      ))}
+    </ol>
   );
 }

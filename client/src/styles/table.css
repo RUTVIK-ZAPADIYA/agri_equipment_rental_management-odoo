@@ -1,0 +1,389 @@
+.panel {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px 12px;
+}
+.panel-head h2 {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.panel-head p {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.panel-body {
+  padding: 4px 18px 18px;
+}
+.panel > .panel-body:first-child {
+  padding-top: 18px;
+}
+.table-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+}
+.quick-filter {
+  width: 168px;
+}
+.quick-filter.range {
+  width: auto;
+}
+.quick-filter :is(select, input) {
+  height: var(--control);
+  padding-block: 0;
+}
+.toolbar-end {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+.filter-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+.range {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.range input[type='date'] {
+  padding-inline: 8px;
+  font-size: var(--text-sm);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 14px 12px;
+}
+.chips button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 20px;
+  background: var(--selected);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+.chips strong {
+  font-weight: 600;
+}
+.chips .chips-clear {
+  background: none;
+  color: var(--link);
+  font-weight: 600;
+}
+.view-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.view-list li {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.view-list li:hover {
+  background: var(--hover);
+}
+.view-list li > button:first-child {
+  flex: 1;
+  padding: 7px 9px;
+  font-size: var(--text);
+  text-align: left;
+}
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--line);
+  background: var(--selected);
+  font-size: var(--text-sm);
+}
+.bulk-bar .icon-btn {
+  margin-left: auto;
+}
+.table-scroll {
+  width: 100%;
+  max-height: max(440px, calc(100dvh - 268px));
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  transition: opacity 0.15s;
+}
+.table-scroll[aria-busy='true'],
+.card-grid[aria-busy='true'] {
+  opacity: 0.6;
+}
+.table-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.table-scroll th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 38px;
+  padding: 0 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.table-scroll th > button {
+  display: inline-flex;
+  vertical-align: middle;
+  align-items: center;
+  gap: 4px;
+}
+.table-scroll th > button:hover {
+  color: var(--ink);
+}
+.table-scroll th svg {
+  opacity: 0;
+}
+.table-scroll th > button:is(:hover, :focus-visible) svg {
+  opacity: 0.45;
+}
+.table-scroll th svg.on {
+  opacity: 1;
+  color: var(--link);
+}
+.table-scroll td {
+  height: var(--row);
+  padding: 5px 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: var(--text);
+  max-width: 340px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.table-scroll tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table-scroll tbody tr:hover td {
+  background: var(--surface-2);
+}
+.table-scroll tbody tr.selected td {
+  background: var(--selected);
+}
+.table-scroll .right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table-scroll th.right > button {
+  flex-direction: row-reverse;
+}
+.table-scroll .check {
+  width: 42px;
+  padding: 0 0 0 16px;
+}
+.table-scroll .check input {
+  display: block;
+}
+.table-scroll .primary-cell,
+.table-scroll .primary-cell button {
+  color: var(--ink);
+  font-weight: 600;
+}
+.table-scroll .primary-cell button {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.table-scroll :is(.primary-cell button, td a):hover {
+  color: var(--link);
+  text-decoration: underline;
+}
+/* Row actions stay in reach while a wide table scrolls sideways. */
+.table-scroll .act {
+  position: sticky;
+  right: 0;
+  width: 1%;
+  padding-inline: 10px;
+  background: var(--surface);
+  animation: hidden-columns linear both;
+  animation-timeline: scroll(nearest inline);
+}
+@keyframes hidden-columns {
+  from,
+  95% {
+    box-shadow: -10px 0 12px -8px
+      color-mix(in srgb, var(--ink) 26%, transparent);
+  }
+}
+.table-scroll th.act {
+  z-index: 3;
+  background: var(--surface-2);
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.table-scroll.simple {
+  max-height: none;
+}
+.panel .table-scroll.simple {
+  border-top: 1px solid var(--line);
+}
+.table-note {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--warning-bg);
+  color: var(--warning-ink);
+  font-size: var(--text-sm);
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.pagination > div,
+.pagination label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pagination label {
+  margin-right: 8px;
+}
+.pagination select {
+  width: auto;
+  height: 32px;
+  padding: 0 6px;
+  font-size: var(--text-sm);
+}
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 14px;
+  padding: 16px;
+  border-top: 1px solid var(--line);
+}
+@media (max-width: 1100px) {
+  .table-scroll .act {
+    position: static;
+    animation: none;
+  }
+}
+@media (max-width: 720px) {
+  .table-toolbar .search-input {
+    width: 100%;
+  }
+  .quick-filter {
+    flex: 1 1 140px;
+  }
+  .quick-filter.range {
+    flex-basis: 100%;
+  }
+  /* Each row becomes a labelled card. */
+  .table-scroll {
+    max-height: none;
+    overflow: visible;
+  }
+  .table-scroll thead {
+    display: none;
+  }
+  .table-scroll table,
+  .table-scroll tbody {
+    display: block;
+    white-space: normal;
+  }
+  .table-scroll tr {
+    position: relative;
+    display: block;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .table-scroll tr:last-child {
+    border-bottom: 0;
+  }
+  .table-scroll td,
+  .table-scroll td.right {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    width: auto;
+    max-width: none;
+    height: auto;
+    padding: 4px 0;
+    border: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .table-scroll td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    text-align: left;
+  }
+  .table-scroll td.primary-cell {
+    justify-content: flex-start;
+    padding-bottom: 6px;
+    font-size: 15px;
+    text-align: left;
+  }
+  .data-table td.primary-cell {
+    padding-left: 30px;
+  }
+  .table-scroll td.primary-cell::before,
+  .table-scroll td:is(.check, .act)::before {
+    display: none;
+  }
+  .table-scroll td.check {
+    position: absolute;
+    top: 16px;
+    left: 14px;
+    padding: 0;
+  }
+  .table-scroll td.act {
+    position: static;
+    width: auto;
+    animation: none;
+    justify-content: flex-end;
+    padding-top: 8px;
+  }
+  .row-actions .icon-btn {
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--line-strong);
+  }
+  .pagination label {
+    display: none;
+  }
+}

@@ -1,47 +1,62 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../services/api';
+import { collect } from '../services/collect';
 import { errorMessage } from '../utils/format';
-export function useApi(path, params) {
-  const [state, setState] = useState({
-    data: null,
-    loading: true,
-    error: null,
-  });
-  const [version, setVersion] = useState(0);
-  const serialized = JSON.stringify(params || {});
-  const requestKey = `${path}:${serialized}:${version}`;
+const blank = { key: null, data: null, error: null, version: -1 };
+// `key` identifies the request; the loader may change on every render.
+// Raise `revision` after saving a change to load the same request again.
+export function useAsync(key, loader, { keep = false, revision = 0 } = {}) {
+  const [state, setState] = useState(blank);
+  const [reloads, setReloads] = useState(0);
+  const version = reloads + revision;
+  const load = useRef(loader);
   useEffect(() => {
+    load.current = loader;
+  });
+  useEffect(() => {
+    if (key === null) return;
     const controller = new AbortController();
-    // Fetch state belongs to this request; cancelled requests cannot overwrite newer results.
-    api
-      .get(path, { params: JSON.parse(serialized), signal: controller.signal })
-      .then(({ data }) => {
-        setState({
-          key: requestKey,
-          data: data.data,
-          loading: false,
-          error: null,
-        });
+    load
+      .current(controller.signal)
+      .then((data) => {
+        // Fetch state belongs to this request; cancelled requests cannot overwrite newer results.
+        if (!controller.signal.aborted)
+          setState({ key, version, data, error: null });
       })
       .catch((error) => {
-        if (error.code !== 'ERR_CANCELED')
-          setState({
-            key: requestKey,
-            data: null,
-            loading: false,
+        if (!controller.signal.aborted && error.code !== 'ERR_CANCELED')
+          setState((old) => ({
+            key,
+            version,
+            data: old.key === key ? old.data : null,
             error: errorMessage(error),
-          });
+          }));
       });
     return () => controller.abort();
-  }, [path, serialized, version, requestKey]);
-  const reload = useCallback(() => {
-    setState((s) => ({ ...s, loading: true, error: null }));
-    setVersion((v) => v + 1);
-  }, []);
+  }, [key, version]);
+  const reload = useCallback(() => setReloads((v) => v + 1), []);
+  const current = state.key === key;
   return {
-    ...(state.key === requestKey
-      ? state
-      : { data: null, loading: true, error: null }),
+    // A reload keeps what is on screen instead of flashing a skeleton.
+    data: key !== null && (current || keep) ? state.data : null,
+    error: current ? state.error : null,
+    loading: key !== null && (!current || state.version !== version),
     reload,
   };
+}
+// Pass a null path to skip the request, for example without permission.
+export function useApi(path, params, options) {
+  return useAsync(
+    path && path + ':' + JSON.stringify(params || {}),
+    (signal) => api.get(path, { params, signal }).then(({ data }) => data.data),
+    options,
+  );
+}
+// Every record of a paged endpoint, up to a safe limit.
+export function useCollection(path, params, options) {
+  return useAsync(
+    path && 'all:' + path + ':' + JSON.stringify(params || {}),
+    (signal) => collect(path, params, { signal, max: options?.max }),
+    options,
+  );
 }

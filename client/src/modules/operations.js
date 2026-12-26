@@ -1,0 +1,301 @@
+export const ref = (key, label, resource, optional = false) => [
+  key,
+  label,
+  'reference',
+  resource,
+  optional,
+];
+export const select = (key, label, choices) => [key, label, 'select', choices];
+export const num = (key, label) => [key, label, 'number'];
+export const cash = (key, label, optional = false) => [
+  key,
+  label,
+  'money',
+  null,
+  optional,
+];
+export const command = (name, title, fields, extra = {}) => ({
+  title,
+  url: '/operations/' + name,
+  fields,
+  ...extra,
+});
+export const areas = {
+  accounts: {
+    title: 'Accounts & payroll',
+    permission: 'accounts:write',
+    tabs: ['attendanceLog', 'employees', 'expenses'],
+    actions: [
+      command(
+        'expense',
+        'Record entry',
+        [
+          select('category', 'Category', [
+            'Tractor EMI',
+            'Other',
+            'Machine expense',
+            'Subsidy',
+          ]),
+          ['description', 'Description'],
+          [
+            ...ref('equipment', 'Equipment', 'equipment', true),
+            {
+              required: (v) =>
+                ['Tractor EMI', 'Machine expense'].includes(v.category),
+            },
+          ],
+          cash('amountPaise', 'Amount (₹)'),
+          select('method', 'Payment method', ['Cash', 'UPI', 'Bank Transfer']),
+        ],
+        { idempotent: true },
+      ),
+      command('attendance', 'Record attendance', [
+        ref('employee', 'Employee', 'operations/employees'),
+        ['day', 'Work date', 'date'],
+        num('minutes', 'Minutes worked'),
+      ]),
+    ],
+    rowActions: (tab, row) =>
+      tab === 'employees'
+        ? [
+            command(
+              'wageRate',
+              'Set pay rate',
+              [cash('hourlyRatePaise', 'Hourly pay (₹)')],
+              { data: { employee: row._id } },
+            ),
+          ]
+        : tab === 'attendanceLog' && !row.paidAt && row.wagesPaise > 0
+          ? [
+              command(
+                'salary',
+                'Record wage payment',
+                [select('method', 'Method', ['Cash', 'UPI', 'Bank Transfer'])],
+                { data: { attendance: row._id } },
+              ),
+            ]
+          : [],
+  },
+
+  maintenance: {
+    title: 'Maintenance',
+    permission: 'maintenance:work',
+    tabs: ['repairs', 'serviceDue'],
+    actions: [
+      command(
+        'maintenance',
+        'Schedule service or report breakdown',
+        [
+          ref('equipment', 'Equipment', 'equipment'),
+          ref('mechanic', 'Mechanic', 'operations/employees'),
+          select('kind', 'Work type', ['Preventive', 'Breakdown']),
+          ['description', 'Description'],
+          [
+            'dueAt',
+            'Service date',
+            'datetime-local',
+            null,
+            true,
+            { hint: 'Preventive work needs a date or engine hours.' },
+          ],
+          ['dueHours', 'Due engine hours', 'number', null, true],
+        ],
+        { permission: 'dispatch:write' },
+      ),
+    ],
+    rowActions: (tab, row) =>
+      row.status === 'Planned'
+        ? [
+            command('beginRepair', 'Begin service', [], {
+              data: { record: row._id },
+            }),
+          ]
+        : row.status === 'In Progress'
+          ? [
+              command(
+                'finishRepair',
+                'Complete service',
+                [
+                  ['work', 'Work performed'],
+                  cash('costPaise', 'Repair expense excluding stock (₹)'),
+                ],
+                { data: { record: row._id } },
+              ),
+            ]
+          : [],
+  },
+
+  inventory: {
+    title: 'Fuel & inventory',
+    permission: 'stock:write',
+    tabs: ['parts', 'lowStock', 'movements', 'fuelLog'],
+    actions: [
+      command('fuel', 'Record diesel', [
+        ref('equipment', 'Equipment', 'equipment'),
+        ref('employee', 'Operator', 'operations/employees'),
+        ref('job', 'Job', 'operations/jobs', true),
+        num('engineHours', 'Meter reading'),
+        num('litres', 'Litres'),
+        cash('costPaise', 'Total cost (₹)'),
+      ]),
+      command('part', 'Add spare part', [
+        ['sku', 'SKU'],
+        ['name', 'Part name'],
+        num('reorderLevel', 'Reorder level'),
+        cash('unitCostPaise', 'Initial unit price (₹)'),
+      ]),
+    ],
+    rowActions: (tab, row) =>
+      ['parts', 'lowStock'].includes(tab)
+        ? [
+            command(
+              'stock',
+              'Receive',
+              [
+                num('quantity', 'Units received'),
+                cash('unitCostPaise', 'Purchase price per unit (₹)'),
+              ],
+              { data: { part: row._id, type: 'Purchase' } },
+            ),
+            command(
+              'stock',
+              'Use',
+              [
+                num('quantity', 'Units consumed'),
+                ref('equipment', 'Equipment', 'equipment'),
+              ],
+              { data: { part: row._id, type: 'Consumption' } },
+            ),
+          ]
+        : [],
+  },
+
+  tools: {
+    title: 'Tools & deposits',
+    permission: 'billing:write',
+    tabs: ['deposits'],
+    rowActions: (tab, row) =>
+      row.status === 'Held'
+        ? [
+            command(
+              'returnTool',
+              'Record return and refund',
+              [
+                ['returnCondition', 'Return condition'],
+                cash('damagePaise', 'Damage charge (₹)'),
+                cash('latePaise', 'Late charge (₹)'),
+              ],
+              {
+                data: { deposit: row._id },
+                description:
+                  'Confirm after refunding the deposit less charges. Damaged equipment goes out of service.',
+              },
+            ),
+          ]
+        : [],
+  },
+
+  billing: {
+    title: 'Billing & invoices',
+    permission: 'billing:write',
+    tabs: ['invoices', 'payments'],
+    rowActions: (tab, row) =>
+      tab === 'invoices' && ['Issued', 'Partially Paid'].includes(row.status)
+        ? [
+            command(
+              'payment',
+              'Collect payment',
+              [
+                cash('amountPaise', 'Amount received (₹)'),
+                select('method', 'Payment method', ['Cash', 'UPI']),
+                [
+                  'reference',
+                  'UPI reference',
+                  'text',
+                  null,
+                  false,
+                  { when: (v) => v.method === 'UPI' },
+                ],
+              ],
+              { data: { invoice: row._id }, idempotent: true },
+            ),
+            command('emailReminder', 'Email reminder', [], {
+              data: { invoice: row._id },
+              description:
+                'Send the outstanding balance for ' +
+                row.number +
+                ' to the email on the farmer profile.',
+            }),
+            command('reminder', 'Create follow-up', [], {
+              data: { invoice: row._id },
+            }),
+          ]
+        : [],
+  },
+  jobs: {
+    title: 'Field jobs',
+    permission: 'jobs:work',
+    tabs: ['jobs', 'measurements'],
+    rowActions: (tab, j) =>
+      j.status === 'Scheduled'
+        ? [
+            command(
+              'start',
+              'Start job',
+              [num('startReading', 'Starting engine hours')],
+              { data: { job: j._id } },
+            ),
+          ]
+        : j.status === 'In Progress'
+          ? [
+              command(
+                'finish',
+                'Complete fieldwork',
+                [
+                  num('endReading', 'Ending engine hours'),
+                  num('areaAcres', 'Area covered (acres)'),
+                  num('fuelLitres', 'Fuel consumed (litres)'),
+                ],
+                { data: { job: j._id } },
+              ),
+            ]
+          : [],
+  },
+  dispatch: {
+    title: 'Dispatch & scheduling',
+    permission: 'dispatch:write',
+    tabs: ['board', 'allocations', 'operators', 'employees'],
+    rowActions: (tab, row) =>
+      tab === 'employees'
+        ? [
+            command(
+              'updateEmployee',
+              'Edit employee',
+              [
+                ['name', 'Name'],
+                ['phone', 'Phone'],
+                select('state', 'Status', ['Active', 'Inactive']),
+                ref('user', 'New team account', 'users', true),
+              ],
+              {
+                data: { employee: row._id },
+                initial: {
+                  name: row.name,
+                  phone: row.phone,
+                  state: row.active ? 'Active' : 'Inactive',
+                },
+              },
+            ),
+          ]
+        : [],
+    actions: [
+      command('employee', 'Add employee', [
+        ['name', 'Full name'],
+        ['phone', 'Phone'],
+        select('jobTitle', 'Position', ['Operator', 'Mechanic', 'Staff']),
+        ref('user', 'Linked team account', 'users', true),
+        cash('hourlyRatePaise', 'Hourly pay (₹)', true),
+      ]),
+    ],
+  },
+};

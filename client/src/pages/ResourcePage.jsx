@@ -1,283 +1,301 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Pencil, Eye, Archive, SlidersHorizontal } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Archive,
+  ExternalLink,
+  Eye,
+  Pencil,
+  Plus,
+  Tractor,
+} from 'lucide-react';
 import { modules } from '../modules/config';
+import { recordDetails, titleOf } from '../modules/record';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../store/auth';
 import { useToasts } from '../store/toasts';
 import { api } from '../services/api';
-import { errorMessage } from '../utils/format';
+import { errorMessage, money, number } from '../utils/format';
 import { Button } from '../components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from '../components/ui/dialog';
+import { Sheet } from '../components/ui/sheet';
+import { DataTable } from '../components/table/DataTable';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { ResourceForm } from '../components/ResourceForm';
-import { ReferenceSelect } from '../components/ReferenceSelect';
-import {
-  Badge,
-  EmptyState,
-  ErrorState,
-  Loading,
-  Pagination,
-  SearchInput,
-} from '../components/common';
-const cell = (record, path) =>
-  path.split('.').reduce((value, key) => value?.[key], record);
+import { BookingForm } from '../components/BookingForm';
+import { Badge, Details, Loading, PageHeader } from '../components/common';
+const figures = {
+  farmers: (h) => [
+    ['Outstanding balance', money(h.outstandingPaise)],
+    ['Fields', h.fields.length],
+    ['Bookings', h.bookings.length],
+  ],
+  villages: (h) => [['Registered farmers', number(h.farmerCount)]],
+  fields: (h) => [
+    ['Bookings', h.bookings.length],
+    ['Jobs', h.jobs.length],
+  ],
+  equipment: (h) => [
+    ['Services recorded', h.maintenance.length],
+    ...(h.machineInvoices
+      ? [['Rental invoices', h.machineInvoices.length]]
+      : []),
+  ],
+  'rental-services': (h) => [['Rate changes', h.rates.length]],
+};
+function RecordSheet({ resource, record, canWrite, onEdit, onBook, onClose }) {
+  const config = modules[resource];
+  const history = useApi(
+    resource === 'users' ? null : `/${resource}/${record._id}/history`,
+  );
+  return (
+    <Sheet
+      title={titleOf(record)}
+      description={config.singular[0].toUpperCase() + config.singular.slice(1)}
+      onClose={onClose}
+      footer={
+        <>
+          {canWrite && (
+            <Button variant="outline" onClick={onEdit}>
+              <Pencil size={15} />
+              Edit
+            </Button>
+          )}
+          {onBook && (
+            <Button variant="outline" onClick={onBook}>
+              <Plus size={15} />
+              Create booking
+            </Button>
+          )}
+          {resource !== 'users' && (
+            <Button asChild>
+              <Link to={`/${resource}/${record._id}`}>
+                <ExternalLink size={15} />
+                Open full record
+              </Link>
+            </Button>
+          )}
+        </>
+      }
+    >
+      {resource === 'equipment' && record.imageUrl && (
+        <img
+          className="record-photo"
+          src={record.imageUrl}
+          alt={record.name}
+          loading="lazy"
+        />
+      )}
+      {history.loading && !history.data ? (
+        <Loading rows={1} />
+      ) : (
+        history.data && (
+          <dl className="mini-figures">
+            {figures[resource](history.data).map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )
+      )}
+      <Details items={recordDetails(config, record)} />
+      {resource === 'users' && (
+        <p className="sheet-note">
+          <Link className="text-link" to="/roles">
+            See what the {record.role} role can do
+          </Link>
+        </p>
+      )}
+    </Sheet>
+  );
+}
+function EquipmentCard({ record, onOpen }) {
+  return (
+    <button
+      type="button"
+      className="machine-card"
+      onClick={() => onOpen(record)}
+    >
+      {record.imageUrl ? (
+        <img src={record.imageUrl} alt="" loading="lazy" />
+      ) : (
+        <span className="machine-blank">
+          <Tractor size={34} strokeWidth={1.4} />
+        </span>
+      )}
+      <span className="machine-body">
+        <strong>{record.name}</strong>
+        <small>
+          {record.code} · {record.category?.name}
+        </small>
+        <span>
+          <Badge>{record.status}</Badge>
+          <small>{number(record.engineHours)} h</small>
+        </span>
+        <small>{record.currentLocation || 'Location not recorded'}</small>
+      </span>
+    </button>
+  );
+}
 export function ResourcePage({ resource }) {
   const config = modules[resource];
   const navigate = useNavigate();
-  const canWrite = useAuth((s) => s.can(`${resource}:write`));
-  const [search, setSearch] = useState('');
-  const [page, setPage] = useState(1);
-  const [filter, setFilter] = useState('');
+  const [search, setSearch] = useSearchParams();
+  const can = useAuth((s) => s.can);
+  const me = useAuth((s) => s.user);
+  const canWrite = can(`${resource}:write`);
   const [editor, setEditor] = useState(null);
-  const [deleting, setDeleting] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const params = {
-    search,
-    page,
-    limit: 15,
-    ...(filter
-      ? resource === 'equipment'
-        ? { status: filter }
-        : { village: filter }
-      : {}),
-  };
-  const { data, loading, error, reload } = useApi(`/${resource}`, params);
+  const [archiving, setArchiving] = useState(null);
+  const [open, setOpen] = useState(null);
+  const [service, setService] = useState(null);
+  const [revision, setRevision] = useState(0);
   const toast = useToasts((s) => s.add);
-  function resetSearch(value) {
-    setSearch(value);
-    setPage(1);
-  }
-  async function deactivate() {
-    setBusy(true);
-    try {
-      await api.delete(`/${resource}/${deleting._id}`);
-      toast(`${config.singular} deactivated.`);
-      setDeleting(null);
-      reload();
-    } catch (err) {
-      toast(errorMessage(err), 'error');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const refresh = () => setRevision((r) => r + 1);
+  const creating = canWrite && search.get('new') === '1';
+  const closeEditor = () => {
+    setEditor(null);
+    if (creating) setSearch({}, { replace: true });
+  };
+  const status = search.get('status');
+  const bookable = (row) =>
+    resource === 'rental-services' && row.active && can('farmers:write');
+  const actions = (row) => [
+    ...(resource === 'users'
+      ? []
+      : [
+          {
+            label: 'Open full record',
+            icon: Eye,
+            onSelect: () => navigate(`/${resource}/${row._id}`),
+          },
+        ]),
+    ...(bookable(row)
+      ? [
+          {
+            label: 'Create booking',
+            icon: Plus,
+            onSelect: () => setService(row),
+          },
+        ]
+      : []),
+    ...(canWrite
+      ? [{ label: 'Edit', icon: Pencil, onSelect: () => setEditor(row) }]
+      : []),
+    ...(canWrite && row._id !== me._id
+      ? [
+          {
+            label: 'Deactivate',
+            icon: Archive,
+            tone: 'danger',
+            onSelect: () => setArchiving(row),
+          },
+        ]
+      : []),
+  ];
+  const add = (
+    <Button onClick={() => setEditor({})}>
+      <Plus size={16} />
+      Add {config.singular}
+    </Button>
+  );
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">
-            WORKSPACE / {config.title.toUpperCase()}
-          </div>
-          <h1>{config.title}</h1>
-          <p>{config.description}</p>
-        </div>
-        {canWrite && (
-          <Button onClick={() => setEditor({})}>
-            <Plus size={17} />
-            Add {config.singular}
-          </Button>
-        )}
-      </div>
-      <section className="panel">
-        <div className="table-toolbar">
-          <div className="table-title">
-            All {config.title.toLowerCase()}{' '}
-            {data && (
-              <span className="count-pill">{data.pagination.total}</span>
-            )}
-          </div>
-          <div className="table-filters">
-            <SearchInput
-              value={search}
-              onChange={resetSearch}
-              placeholder={`Search ${config.title.toLowerCase()}…`}
-            />
-            {resource === 'farmers' && (
-              <ReferenceSelect
-                resource="villages"
-                label="Village filter"
-                value={filter}
-                onChange={(v) => {
-                  setFilter(v);
-                  setPage(1);
-                }}
-              />
-            )}
-            {resource === 'equipment' && (
-              <label className="status-filter">
-                <SlidersHorizontal size={16} />
-                <select
-                  aria-label="Filter equipment status"
-                  value={filter}
-                  onChange={(e) => {
-                    setFilter(e.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All statuses</option>
-                  {[
-                    'Available',
-                    'Reserved',
-                    'In Use',
-                    'Under Maintenance',
-                    'Out of Service',
-                  ].map((s) => (
-                    <option key={s}>{s}</option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-        </div>
-        {error ? (
-          <ErrorState message={error} retry={reload} />
-        ) : loading && !data ? (
-          <Loading />
-        ) : data?.items.length ? (
-          <>
-            <div className="table-scroll" aria-busy={loading}>
-              <table>
-                <thead>
-                  <tr>
-                    {config.columns.map(([, label]) => (
-                      <th key={label}>{label}</th>
-                    ))}
-                    <th className="text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((record) => (
-                    <tr key={record._id}>
-                      {config.columns.map(([path, , format, type], i) => {
-                        const value = cell(record, path);
-                        const display = format ? format(value) : (value ?? '—');
-                        return (
-                          <td
-                            key={path}
-                            className={i === 0 ? 'primary-cell' : ''}
-                          >
-                            {type === 'badge' ? (
-                              <Badge>{display}</Badge>
-                            ) : (
-                              display
-                            )}
-                          </td>
-                        );
-                      })}
-                      <td>
-                        <div className="row-actions">
-                          {resource !== 'users' && (
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              title="View profile and history"
-                              aria-label={`View ${record.name || record.identifier || record.code}`}
-                              onClick={() =>
-                                navigate(`/${resource}/${record._id}`)
-                              }
-                            >
-                              <Eye size={16} />
-                            </Button>
-                          )}
-                          {canWrite && (
-                            <>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Edit ${record.name || record.identifier || record.code}`}
-                                onClick={() => setEditor(record)}
-                              >
-                                <Pencil size={15} />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                aria-label={`Deactivate ${record.name || record.identifier || record.code}`}
-                                onClick={() => setDeleting(record)}
-                              >
-                                <Archive size={15} />
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination pagination={data.pagination} onChange={setPage} />
-          </>
-        ) : (
-          <EmptyState
-            title={
-              search || filter
-                ? 'No matching records'
-                : `Your ${config.title.toLowerCase()} start here`
-            }
-            description={
-              search || filter
-                ? 'Try another search or clear your filters.'
-                : `Add a ${config.singular} to start building your workspace.`
-            }
-            action={
-              canWrite &&
-              !search &&
-              !filter && (
-                <Button variant="outline" onClick={() => setEditor({})}>
-                  <Plus size={16} />
-                  Add {config.singular}
-                </Button>
+      <PageHeader title={config.title} description={config.description}>
+        {canWrite && add}
+      </PageHeader>
+      <DataTable
+        key={status}
+        id={resource}
+        endpoint={`/${resource}`}
+        columns={config.columns}
+        filters={config.filters}
+        initial={status ? { status } : undefined}
+        serverSearch
+        searchLabel={config.search}
+        rowName={titleOf}
+        onOpen={setOpen}
+        rowActions={canWrite || resource !== 'users' ? actions : undefined}
+        revision={revision}
+        renderCard={
+          resource === 'equipment'
+            ? (row) => (
+                <EquipmentCard key={row._id} record={row} onOpen={setOpen} />
               )
-            }
-          />
-        )}
-      </section>
-      {editor && (
+            : undefined
+        }
+        bulkActions={
+          canWrite
+            ? [
+                {
+                  label: 'Deactivate',
+                  icon: Archive,
+                  tone: 'danger',
+                  eligible: (row) => row._id !== me._id,
+                  confirm: (n) =>
+                    `${n} ${n === 1 ? 'record' : 'records'} will leave the active lists. History is kept. Records still in use are skipped.`,
+                  run: (row) => api.delete(`/${resource}/${row._id}`),
+                },
+              ]
+            : undefined
+        }
+        empty={{
+          title: `No ${config.title.toLowerCase()} yet`,
+          description: canWrite
+            ? `Add your first ${config.singular} to start using this list.`
+            : 'Records will appear here once your team adds them.',
+          action: canWrite && add,
+        }}
+      />
+      {open && (
+        <RecordSheet
+          resource={resource}
+          record={open}
+          canWrite={canWrite}
+          onEdit={() => {
+            setEditor(open);
+            setOpen(null);
+          }}
+          onBook={
+            bookable(open)
+              ? () => {
+                  setService(open);
+                  setOpen(null);
+                }
+              : null
+          }
+          onClose={() => setOpen(null)}
+        />
+      )}
+      {(editor || creating) && (
         <ResourceForm
           resource={resource}
           config={config}
-          record={editor._id ? editor : null}
-          onClose={() => setEditor(null)}
-          onSaved={reload}
+          record={editor?._id ? editor : null}
+          onClose={closeEditor}
+          onSaved={refresh}
         />
       )}
-      {deleting && (
-        <Dialog
-          open
-          onOpenChange={(open) => !open && !busy && setDeleting(null)}
-        >
-          <DialogContent>
-            <DialogTitle className="dialog-title">
-              Deactivate {config.singular}?
-            </DialogTitle>
-            <DialogDescription className="dialog-description">
-              {deleting.name || deleting.identifier || deleting.code} will be
-              removed from active lists. Historical records are retained. Linked
-              active records may prevent deactivation.
-            </DialogDescription>
-            <div className="dialog-actions">
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => setDeleting(null)}
-              >
-                Cancel
-              </Button>
-              <Button
-                variant="destructive"
-                disabled={busy}
-                onClick={deactivate}
-              >
-                {busy ? 'Deactivating…' : 'Deactivate'}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+      {service && (
+        <BookingForm service={service} onClose={() => setService(null)} />
+      )}
+      {archiving && (
+        <ConfirmDialog
+          title={`Deactivate ${config.singular}?`}
+          description={`${titleOf(archiving)} will leave the active lists. Its history is kept. Records still in use cannot be deactivated.`}
+          confirm="Deactivate"
+          destructive
+          onClose={() => setArchiving(null)}
+          onConfirm={async () => {
+            try {
+              await api.delete(`/${resource}/${archiving._id}`);
+              toast(`${titleOf(archiving)} deactivated.`);
+              refresh();
+            } catch (err) {
+              toast(errorMessage(err), 'error');
+              throw err;
+            }
+          }}
+        />
       )}
     </>
   );

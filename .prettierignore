@@ -2,3 +2,5 @@ node_modules
 dist
 coverage
 package-lock.json
+server/.local-replica
+server/.test-data

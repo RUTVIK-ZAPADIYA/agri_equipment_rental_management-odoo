@@ -271,7 +271,7 @@ export async function remove(resource, recordId, req) {
     await audit(req, 'deactivate', resource, record, session);
   });
 }
-export async function history(resource, recordId) {
+export async function history(resource, recordId, role) {
   const record = await get(resource, recordId);
   if (resource === 'farmers') {
     const [bookings, payments, invoices, fields, outstanding] =
@@ -324,6 +324,22 @@ export async function history(resource, recordId) {
     };
   if (resource === 'equipment')
     return {
+      ...(can(role, 'accounts:write')
+        ? {
+            machineInvoices: await M.Invoice.find({ equipment: recordId })
+              .sort({ issuedAt: -1 })
+              .limit(50),
+            machineExpenses: await M.Expense.find({
+              equipment: recordId,
+              category: { $ne: 'Subsidy' },
+            })
+              .sort({ date: -1 })
+              .limit(50),
+            fuel: await M.FuelRecord.find({ equipment: recordId })
+              .sort({ date: -1 })
+              .limit(50),
+          }
+        : {}),
       maintenance: await M.MaintenanceRecord.find({ equipment: recordId })
         .populate('mechanic')
         .sort({ createdAt: -1 })

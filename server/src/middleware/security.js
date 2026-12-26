@@ -5,7 +5,12 @@ import { can } from '../config/permissions.js';
 import { User } from '../models/index.js';
 import { ApiError, assert } from '../utils/errors.js';
 export const cookieName =
-  env.NODE_ENV === 'production' ? '__Host-agri_session' : 'agri_session';
+  env.NODE_ENV === 'production'
+    ? '__Host-agri_session'
+    : env.NODE_ENV === 'development' &&
+        env.MONGODB_URI.endsWith('?replicaSet=agriDev')
+      ? 'agri_replica_session'
+      : 'agri_session';
 export const cookieOptions = {
   httpOnly: true,
   secure: env.NODE_ENV === 'production',

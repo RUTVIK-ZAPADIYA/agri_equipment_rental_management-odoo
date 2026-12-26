@@ -1,98 +1,266 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Plus } from 'lucide-react';
-import { useApi } from '../hooks/useApi';
-import { money, datetime } from '../utils/format';
+import { useSearchParams } from 'react-router-dom';
 import {
-  Loading,
-  ErrorState,
-  EmptyState,
-  Badge,
-  Pagination,
-} from '../components/common';
+  CalendarDays,
+  CircleCheck,
+  Inbox,
+  Plus,
+  Rows3,
+  Route,
+} from 'lucide-react';
+import { col } from '../components/table/columns';
+import { DataTable } from '../components/table/DataTable';
+import { PageHeader } from '../components/common';
 import { Button } from '../components/ui/button';
+import { Tabs } from '../components/ui/tabs';
+import { ActionForm } from '../components/ActionForm';
+import { BookingForm } from '../components/BookingForm';
+import { BookingSheet } from '../components/BookingSheet';
+import { BookingCalendar } from '../components/BookingCalendar';
+import {
+  allocationOf,
+  bookingActions,
+  bookingStatuses,
+  priorities,
+} from '../modules/bookings';
+import { useAuth } from '../store/auth';
+import { api } from '../services/api';
+import { money } from '../utils/format';
+const dayStart = (day, add = 0) => {
+  const at = new Date(day + 'T00:00:00');
+  at.setDate(at.getDate() + add);
+  return at.toISOString();
+};
+const columns = [
+  col('number', 'Booking'),
+  col('farmer.name', 'Farmer'),
+  col('service.name', 'Service'),
+  col('startAt', 'Start', 'datetime'),
+  col('endAt', 'End', 'datetime', { optional: true }),
+  col('agreedRatePaise', 'Agreed rate', 'money', {
+    render: (b) => `${money(b.agreedRatePaise)} / ${b.rateUnit}`,
+  }),
+  col('quantity', 'Quantity', 'number'),
+  col('status', 'Status', 'badge'),
+  col('allocated', 'Machine', null, {
+    value: allocationOf,
+  }),
+  col('source', 'Source'),
+  col('priority', 'Priority', null, {
+    value: (b) => b.priority ?? 2,
+    render: (b) => priorities[b.priority ?? 2],
+  }),
+  col('season', 'Season', null, { optional: true }),
+  col('groupReference', 'Group', null, { optional: true }),
+  col('field.identifier', 'Field', null, { optional: true }),
+];
+const statusFilter = {
+  key: 'status',
+  label: 'Statuses',
+  quick: true,
+  options: bookingStatuses,
+  toParams: (status) => ({ status }),
+};
+const shared = [
+  {
+    key: 'dates',
+    label: 'Booking dates',
+    type: 'range',
+    quick: true,
+    toParams: ({ from, to }) => ({
+      ...(from ? { from: dayStart(from) } : {}),
+      ...(to ? { to: dayStart(to, 1) } : {}),
+    }),
+  },
+  {
+    key: 'farmer',
+    label: 'Farmer',
+    type: 'reference',
+    resource: 'farmers',
+    toParams: (farmer) => ({ farmer }),
+  },
+  {
+    key: 'service',
+    label: 'Service',
+    type: 'reference',
+    resource: 'rental-services',
+    value: (b) => b.service?._id,
+  },
+  {
+    key: 'source',
+    label: 'Request source',
+    options: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in'],
+    value: (b) => b.source,
+  },
+  {
+    key: 'priority',
+    label: 'Priority',
+    options: Object.entries(priorities),
+    value: (b) => b.priority ?? 2,
+  },
+  { key: 'season', label: 'Season', type: 'text', value: (b) => b.season },
+  {
+    key: 'groupReference',
+    label: 'Group',
+    type: 'text',
+    value: (b) => b.groupReference,
+  },
+];
+const allFilters = [statusFilter, ...shared];
+const views = {
+  all: {
+    label: 'All bookings',
+    icon: Rows3,
+    title: 'Bookings',
+    description: 'Agreed services, schedules and prices.',
+    filters: allFilters,
+  },
+  requests: {
+    label: 'Rental requests',
+    icon: Inbox,
+    title: 'Rental requests',
+    description: 'New requests waiting to be confirmed as bookings.',
+    filters: shared,
+    params: { status: 'Pending' },
+    empty: {
+      title: 'No requests are waiting',
+      description: 'New bookings start here until someone confirms them.',
+    },
+  },
+  queue: {
+    label: 'Waiting for machine',
+    icon: Route,
+    title: 'Waiting for a machine',
+    description:
+      'Confirmed bookings in dispatch order: priority, then start time.',
+    filters: shared,
+    params: { queue: 'true' },
+    empty: {
+      title: 'Everything is allocated',
+      description: 'Confirmed bookings without a machine appear here.',
+    },
+  },
+  calendar: {
+    label: 'Calendar',
+    icon: CalendarDays,
+    title: 'Booking calendar',
+    description: 'Bookings by the day they start.',
+  },
+};
 export function Bookings() {
-  const [page, setPage] = useState(1);
-  const { data, loading, error, reload } = useApi('/bookings', {
-    page,
-    limit: 15,
-  });
+  const [params, setParams] = useSearchParams();
+  const can = useAuth((s) => s.can);
+  const canWrite = can('farmers:write');
+  const [open, setOpen] = useState(null);
+  const [action, setAction] = useState(null);
+  const [creating, setCreating] = useState(false);
+  const [revision, setRevision] = useState(0);
+  const id = views[params.get('view')] ? params.get('view') : 'all';
+  const view = views[id];
+  const group = params.get('group');
+  const refresh = () => setRevision((r) => r + 1);
+  const isNew = canWrite && params.get('new') === '1';
+  const add = (
+    <Button onClick={() => setCreating(true)}>
+      <Plus size={16} />
+      New booking
+    </Button>
+  );
   return (
     <>
-      <div className="page-heading">
-        <div>
-          <div className="eyebrow">WORKSPACE / BOOKINGS</div>
-          <h1>Bookings</h1>
-          <p>Agreed services and pricing, preserved from the day of booking.</p>
-        </div>
-        <Button asChild>
-          <Link to="/rental-services">
-            <Plus size={16} />
-            Book a service
-          </Link>
-        </Button>
+      <PageHeader title={view.title} description={view.description}>
+        {canWrite && add}
+      </PageHeader>
+      <div className="page-tabs">
+        <Tabs
+          label="Booking views"
+          items={Object.entries(views).map(([key, v]) => ({
+            id: key,
+            label: v.label,
+            icon: v.icon,
+          }))}
+          value={id}
+          onChange={(next) => setParams(next === 'all' ? {} : { view: next })}
+        />
       </div>
-      <section className="panel">
-        <div className="section-heading">
-          <h2>All bookings</h2>
-          <span className="count-pill">{data?.pagination.total || 0}</span>
-        </div>
-        {error ? (
-          <ErrorState message={error} retry={reload} />
-        ) : loading && !data ? (
-          <Loading />
-        ) : data?.items.length ? (
-          <>
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Reference</th>
-                    <th>Farmer</th>
-                    <th>Service</th>
-                    <th>Start</th>
-                    <th>Agreed rate</th>
-                    <th>Quantity</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((b) => (
-                    <tr key={b._id}>
-                      <td className="primary-cell">{b.number}</td>
-                      <td>
-                        <Link to={`/farmers/${b.farmer?._id}`}>
-                          {b.farmer?.name}
-                        </Link>
-                      </td>
-                      <td>{b.service?.name}</td>
-                      <td>{datetime(b.startAt)}</td>
-                      <td>
-                        {money(b.agreedRatePaise)} / {b.rateUnit}
-                      </td>
-                      <td>{b.quantity}</td>
-                      <td>
-                        <Badge>{b.status}</Badge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <Pagination pagination={data.pagination} onChange={setPage} />
-          </>
-        ) : (
-          <EmptyState
-            title="Plan your first service"
-            description="Open a rental service and choose Create booking. Agreed prices are saved with each booking."
-            action={
-              <Button variant="outline" asChild>
-                <Link to="/rental-services">View rental services</Link>
-              </Button>
+      {id === 'calendar' ? (
+        <BookingCalendar onOpen={setOpen} revision={revision} />
+      ) : (
+        <DataTable
+          key={id + group + params.get('find') + params.get('status')}
+          id={'bookings-' + id}
+          endpoint="/bookings"
+          params={view.params}
+          columns={columns}
+          filters={view.filters}
+          initial={
+            group
+              ? { groupReference: group }
+              : params.get('status')
+                ? { status: params.get('status') }
+                : undefined
+          }
+          find={params.get('find') || ''}
+          openId={params.get('open')}
+          searchLabel="Search booking, farmer or service…"
+          onOpen={setOpen}
+          revision={revision}
+          rowActions={(b) =>
+            bookingActions(b, can).map((a) => ({
+              ...a,
+              onSelect: () => setAction(a.action),
+            }))
+          }
+          bulkActions={
+            canWrite
+              ? [
+                  {
+                    label: 'Confirm requests',
+                    icon: CircleCheck,
+                    eligible: (b) => b.status === 'Pending' && !b.allocated,
+                    confirm: (n) =>
+                      `${n} pending ${n === 1 ? 'request becomes a confirmed booking' : 'requests become confirmed bookings'}.`,
+                    run: (b) =>
+                      api.post(`/bookings/${b._id}/transition`, {
+                        action: 'confirm',
+                      }),
+                  },
+                ]
+              : undefined
+          }
+          empty={
+            view.empty || {
+              title: 'No bookings yet',
+              description:
+                'Take a request by phone, WhatsApp or in person and record it here.',
+              action: canWrite && add,
             }
-          />
-        )}
-      </section>
+          }
+        />
+      )}
+      {open && (
+        <BookingSheet
+          booking={open}
+          onClose={() => setOpen(null)}
+          onSaved={refresh}
+        />
+      )}
+      {action && (
+        <ActionForm
+          action={action}
+          onClose={() => setAction(null)}
+          onSaved={refresh}
+        />
+      )}
+      {(creating || isNew) && (
+        <BookingForm
+          onSaved={refresh}
+          onClose={() => {
+            setCreating(false);
+            if (isNew) setParams({}, { replace: true });
+          }}
+        />
+      )}
     </>
   );
 }

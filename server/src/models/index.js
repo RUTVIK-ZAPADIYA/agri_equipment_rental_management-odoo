@@ -56,11 +56,16 @@ export const User = model('User', {
     default: 'Approved',
   },
   emailVerifiedAt: Date,
+  recoveryHash: { type: String, select: false },
+  recoveryUntil: { type: Date, select: false },
+  recoveryVersion: { type: Number, select: false },
   tokenVersion: { type: Number, default: 0 },
   ...soft,
 });
 export const Employee = model('Employee', {
-  user: ref('User', false),
+  user: { ...ref('User', false), unique: true, sparse: true },
+  scheduleVersion: nonnegative,
+  hourlyRatePaise: money(),
   name: str(true),
   phone: str(true),
   jobTitle: str(),
@@ -75,6 +80,8 @@ export const Village = model(
     state: str(true),
     distanceKm: nonnegative,
     acresPerBigha: { type: Number, min: 0.000001 },
+    latitude: { type: Number, min: -90, max: 90 },
+    longitude: { type: Number, min: -180, max: 180 },
     notes: str(),
     ...soft,
   },
@@ -90,6 +97,7 @@ export const Farmer = model(
   {
     name: str(true),
     phone: str(true),
+    groupName: str(),
     alternatePhone: str(),
     email: str(),
     address: str(),
@@ -110,6 +118,7 @@ export const Field = model(
     village: ref('Village'),
     areaAcres: { type: Number, required: true, min: 0.000001 },
     location: str(),
+    crop: str(),
     soilType: str(),
     notes: str(),
     ...soft,
@@ -151,6 +160,7 @@ export const Equipment = model(
       ],
       default: 'Available',
     },
+    scheduleVersion: nonnegative,
     currentLocation: str(),
     engineHours: nonnegative,
     notes: str(),
@@ -225,7 +235,26 @@ export const Booking = model(
     rateVersion: { type: Number, required: true },
     quantity: { type: Number, min: 0.000001, required: true },
     groupReference: str(),
+    discountPaise: money(),
     pricingReason: str(),
+    source: {
+      type: String,
+      enum: ['Phone', 'Missed call', 'WhatsApp', 'Walk-in'],
+      default: 'Phone',
+    },
+    priority: { type: Number, min: 1, max: 3, default: 2 },
+    season: str(),
+    allocated: { type: Boolean, default: false },
+    history: [
+      {
+        action: str(true),
+        reason: str(),
+        actor: ref('User'),
+        at: Date,
+        previousStart: Date,
+        previousEnd: Date,
+      },
+    ],
     createdBy: ref('User'),
   },
   [
@@ -233,11 +262,13 @@ export const Booking = model(
     [{ status: 1, startAt: 1 }, {}],
   ],
 );
+Booking.schema.set('optimisticConcurrency', true);
 export const MachineAssignment = model(
   'MachineAssignment',
   {
     booking: ref('Booking'),
     equipment: ref('Equipment'),
+    travelMinutes: nonnegative,
     startAt: { type: Date, required: true },
     endAt: { type: Date, required: true },
     status: {
@@ -253,6 +284,11 @@ export const OperatorAssignment = model(
   {
     booking: ref('Booking'),
     employee: ref('Employee'),
+    status: {
+      type: String,
+      enum: ['Assigned', 'Released'],
+      default: 'Assigned',
+    },
     startAt: { type: Date, required: true },
     endAt: { type: Date, required: true },
   },
@@ -260,10 +296,26 @@ export const OperatorAssignment = model(
 );
 export const Job = model('Job', {
   booking: ref('Booking'),
-  field: ref('Field'),
+  field: ref('Field', false),
+  employee: ref('Employee', false),
+  equipment: ref('Equipment', false),
+  startReading: nonnegative,
+  endReading: nonnegative,
+  areaAcres: nonnegative,
+  fuelLitres: nonnegative,
+  workingHours: nonnegative,
+  photos: [String],
+  confirmationHash: { type: String, select: false, index: true },
+  confirmationUntil: Date,
   status: {
     type: String,
-    enum: ['Scheduled', 'In Progress', 'Completed', 'Cancelled'],
+    enum: [
+      'Scheduled',
+      'In Progress',
+      'Awaiting confirmation',
+      'Completed',
+      'Cancelled',
+    ],
     default: 'Scheduled',
   },
   startedAt: Date,
@@ -276,8 +328,11 @@ export const JobMeasurement = model('JobMeasurement', {
   unit: { type: String, enum: ['Hour', 'Acre', 'Day'], required: true },
   recordedBy: ref('User'),
   recordedAt: { type: Date, default: Date.now },
+  confirmedAt: Date,
+  confirmedByName: str(),
 });
 export const FuelRecord = model('FuelRecord', {
+  employee: ref('Employee', false),
   equipment: ref('Equipment'),
   job: ref('Job', false),
   litres: { type: Number, required: true, min: 0.001 },
@@ -297,6 +352,11 @@ export const MaintenanceRecord = model('MaintenanceRecord', {
   },
   costPaise: money(),
   dueAt: Date,
+  kind: str(),
+  dueHours: { type: Number, min: 0 },
+  startedAt: Date,
+  work: str(),
+  downtimeMinutes: nonnegative,
   completedAt: Date,
 });
 export const SparePart = model('SparePart', {
@@ -316,6 +376,7 @@ export const InventoryTransaction = model('InventoryTransaction', {
     required: true,
   },
   maintenance: ref('MaintenanceRecord', false),
+  equipment: ref('Equipment', false),
   performedBy: ref('User'),
   unitCostPaise: money(true),
 });
@@ -325,6 +386,15 @@ export const Invoice = model(
     number: { type: String, required: true, unique: true },
     farmer: ref('Farmer'),
     booking: ref('Booking'),
+    job: { ...ref('Job', false), unique: true, sparse: true },
+    measurement: ref('JobMeasurement', false),
+    equipment: ref('Equipment', false),
+    agreedRatePaise: money(),
+    discountPaise: money(),
+    chargesPaise: money(),
+    unit: str(),
+    quantity: Number,
+    settlementVersion: nonnegative,
     subtotalPaise: money(true),
     taxPaise: { ...money(), default: 0 },
     totalPaise: money(true),
@@ -336,6 +406,7 @@ export const Invoice = model(
     },
     dueAt: Date,
     issuedAt: Date,
+    lastReminderAt: Date,
   },
   [[{ farmer: 1, status: 1 }, {}]],
 );
@@ -347,7 +418,7 @@ export const Payment = model(
     amountPaise: money(true),
     method: {
       type: String,
-      enum: ['Cash', 'UPI', 'Bank Transfer', 'Card'],
+      enum: ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Deposit'],
       required: true,
     },
     reference: str(),
@@ -355,9 +426,31 @@ export const Payment = model(
     receivedBy: ref('User'),
     paidAt: { type: Date, default: Date.now },
   },
-  [[{ farmer: 1, paidAt: -1 }, {}]],
+  [
+    [{ farmer: 1, paidAt: -1 }, {}],
+    [
+      { method: 1, reference: 1 },
+      {
+        unique: true,
+        partialFilterExpression: {
+          method: 'UPI',
+          reference: { $type: 'string' },
+        },
+      },
+    ],
+  ],
 );
 export const Deposit = model('Deposit', {
+  equipment: ref('Equipment', false),
+  method: str(),
+  condition: str(),
+  returnCondition: str(),
+  damagePaise: money(),
+  latePaise: money(),
+  photos: [String],
+  checkedOutAt: Date,
+  dueAt: Date,
+  returnedAt: Date,
   booking: ref('Booking'),
   farmer: ref('Farmer'),
   amountPaise: money(true),
@@ -370,6 +463,16 @@ export const Deposit = model('Deposit', {
   },
 });
 export const Expense = model('Expense', {
+  equipment: ref('Equipment', false),
+  employee: ref('Employee', false),
+  method: str(),
+  attendance: {
+    type: Schema.Types.ObjectId,
+    ref: 'Attendance',
+    sparse: true,
+    unique: true,
+  },
+  idempotencyKey: { type: String, unique: true, sparse: true },
   category: str(true),
   description: str(true),
   amountPaise: money(true),

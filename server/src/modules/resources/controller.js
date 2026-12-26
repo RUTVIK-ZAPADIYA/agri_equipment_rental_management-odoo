@@ -27,5 +27,9 @@ export const remove = (resource) => async (req, res) => {
 export const history = (resource) => async (req, res) =>
   res.json({
     success: true,
-    data: await service.history(resource, id.parse(req.params.id)),
+    data: await service.history(
+      resource,
+      id.parse(req.params.id),
+      req.user.role,
+    ),
   });

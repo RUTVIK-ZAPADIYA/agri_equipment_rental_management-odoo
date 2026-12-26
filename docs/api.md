@@ -117,4 +117,4 @@ Group booking (owner/manager, dates must be in the future):
 }
 ```
 
-Omit `negotiatedRatePaise`, `groupReference`, and `pricingReason` to use the current standard price. The caller cannot supply or overwrite persisted `agreedRatePaise`, `rateUnit`, `rateVersion`, booking number, or creator. Machine/operator assignment and invoice posting are separate Phase 2 operations.
+Omit `negotiatedRatePaise`, `groupReference`, and `pricingReason` to use the current standard price. The caller cannot supply or overwrite persisted `agreedRatePaise`, `rateUnit`, `rateVersion`, booking number, or creator. Confirm the booking and allocate equipment through the [operations API](operations.md).

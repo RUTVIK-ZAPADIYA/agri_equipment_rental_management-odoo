@@ -10,11 +10,14 @@ At the start of implementation the workspace had Git metadata and no application
 client/src/
   components/       Reusable ERP controls and shadcn-style Radix UI primitives
   hooks/            Cancelable Axios queries
-  layouts/          Responsive shell, navigation, notifications
+  layouts/          Workspace layout (see design-system.md)
+  navigation/       Sidebar groups, breadcrumbs source and quick actions
   modules/          Typed-by-configuration resource definitions and form fields
+  modules/landing/  Public website (see website.md)
   pages/            Login, dashboard, CRUD lists, profiles, bookings
   services/         Axios client with HTTP-only cookie credentials
-  store/            Zustand session and toast state
+  store/            Zustand session, toasts and per-browser preferences
+  styles/           Design tokens and shared styles
   utils/            Currency/date formatting and class utilities
 server/src/
   config/           Validated environment, MongoDB/transactions, permissions, OpenAPI
@@ -51,13 +54,15 @@ Farmers, villages, fields, equipment, services, users, employees, and parts supp
 
 Money is stored as safe integer **INR paise**, never floating-point rupees. Inputs and schemas reject fractional paise. UI inputs convert decimal rupees at the API boundary. Field areas are always acres. Conversion is `areaBigha × village.acresPerBigha`; no default bigha factor exists. Farmers can own fields in different villages.
 
-RentalRate is append-only through the API. Each Booking copies `agreedRatePaise`, `rateUnit`, and `rateVersion`. Changes to standard rates never recalculate prior bookings. Negotiated group rates require owner/manager permission, a group reference, and a reason. Creating a booking does not reserve machines; scheduling is a separate Phase 2 operation.
+RentalRate is append-only through the API. Each Booking copies `agreedRatePaise`, `rateUnit`, and `rateVersion`. Changes to standard rates never recalculate prior bookings. Negotiated group rates require owner/manager permission, a group reference, and a reason. Creating a booking does not reserve machines; dispatch locks the chosen resources when the booking is confirmed and allocated.
 
-## Permissions
+## Master data permissions
+
+See [operations](operations.md) for additional role permissions.
 
 | Role     | Access                                                                                           |
 | -------- | ------------------------------------------------------------------------------------------------ |
-| Owner    | All Phase 1 reads/writes; internal user management                                               |
+| Owner    | All modules and internal user management                                                         |
 | Manager  | Dashboard; all master-data reads/writes; pricing; read team directory; bookings                  |
 | Staff    | Dashboard; customer/village/field reads/writes; equipment/service reads; standard-price bookings |
 | Operator | Farmer/village/field/equipment/service reads; booking reads                                      |
@@ -83,7 +88,7 @@ Login requires password validation followed by a single-use email OTP before a s
 
 On replica sets/sharded clusters, create/update/deactivate master records, append rate history, create bookings, and their audit entries run inside MongoDB transactions. Updates use `updatedAt` conditions to reject concurrent modifications encountered within a request. Production startup refuses standalone MongoDB.
 
-Standalone MongoDB is accepted for local development. It cannot roll back multi-document operations if a later history/audit write fails. It is unsuitable for production financial or scheduling operations. Phase 2 must add resource locking, overlap checks, idempotent financial posting, status transitions, immutable ledgers, and reconciliation before exposing those workflows. Mongoose references are not database foreign keys; Phase 1 services validate exposed relationships, and future modules must apply the same discipline.
+Standalone development supports master data and basic bookings. Commands in the operations module require a transaction-capable deployment. See [operations](operations.md) for transaction boundaries, resource locks and settlement rules.
 
 ## Deployment
 

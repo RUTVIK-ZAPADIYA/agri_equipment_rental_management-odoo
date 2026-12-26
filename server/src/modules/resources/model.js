@@ -7,7 +7,7 @@ export const definitions = {
   },
   farmers: {
     model: models.Farmer,
-    search: ['name', 'phone', 'email'],
+    search: ['name', 'phone', 'email', 'groupName'],
     populate: ['village'],
   },
   fields: {

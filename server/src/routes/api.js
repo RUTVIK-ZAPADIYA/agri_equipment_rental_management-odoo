@@ -15,7 +15,29 @@ import { id, listSchema } from '../validators/resources.js';
 import { assert, ApiError } from '../utils/errors.js';
 import { audit } from '../services/audit.js';
 import { createBooking } from '../modules/bookings/service.js';
+import { changeBooking } from '../modules/bookings/lifecycle.js';
+import { z } from 'zod';
+import { siteCatalog } from '../modules/public/service.js';
+import { operations } from '../modules/operations/routes.js';
 export const api = Router();
+import { preview, confirmMeasurement } from '../modules/operations/jobs.js';
+api.post('/field-confirmation/preview', async (req, res) =>
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: await preview(z.string().parse(req.body.token)),
+  }),
+);
+api.post('/field-confirmation/confirm', async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .json({ success: true, data: await confirmMeasurement(req) }),
+);
+api.get('/public/catalog', async (_req, res) =>
+  res
+    .set('Cache-Control', 'public, max-age=60')
+    .json({ success: true, data: await siteCatalog() }),
+);
+api.use('/operations', operations);
 api.use('/auth', authRouter);
 for (const resource of resources)
   api.use(`/${resource}`, resourceRouter(resource));
@@ -40,13 +62,39 @@ api.get(
   authenticate,
   authorize('farmers:read'),
   async (req, res) => {
-    const { page, limit, farmer } = listSchema.parse(req.query);
+    const { page, limit, farmer, status, season, from, to, queue } = listSchema
+      .extend({
+        queue: z.literal('true').optional(),
+        season: z.string().max(100).optional(),
+        from: z.iso.datetime().optional(),
+        to: z.iso.datetime().optional(),
+      })
+      .parse(req.query);
     const filter = farmer ? { farmer } : {};
+    if (status) filter.status = status;
+    if (season) filter.season = season;
+    if (queue) {
+      filter.status = 'Confirmed';
+      filter.allocated = { $ne: true };
+      filter.endAt = { $gt: new Date() };
+    }
+    if (from)
+      filter.endAt = {
+        $gt: new Date(
+          Math.max(Date.parse(from), queue ? Date.now() : -Infinity),
+        ),
+      };
+    if (to) filter.startAt = { $lt: new Date(to) };
     const [items, total] = await Promise.all([
       Booking.find(filter)
         .populate('farmer', 'name')
         .populate('service', 'name')
-        .sort({ startAt: -1 })
+        .populate('field', 'identifier location')
+        .sort(
+          queue
+            ? { priority: 1, startAt: 1, _id: 1 }
+            : { startAt: 1, priority: 1, _id: 1 },
+        )
         .skip((page - 1) * limit)
         .limit(limit),
       Booking.countDocuments(filter),
@@ -71,6 +119,13 @@ api.post(
   authorize('farmers:write'),
   async (req, res) =>
     res.status(201).json({ success: true, data: await createBooking(req) }),
+);
+api.post(
+  '/bookings/:id/transition',
+  authenticate,
+  authorize('farmers:write'),
+  async (req, res) =>
+    res.json({ success: true, data: await changeBooking(req) }),
 );
 api.get('/notifications', authenticate, async (req, res) =>
   res.json({

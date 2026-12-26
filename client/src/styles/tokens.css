@@ -1,0 +1,118 @@
+/* AgriDesk Enterprise Design System: every workspace colour, size and space comes from here. */
+:root {
+  --bg: #f4f6f2;
+  --surface: #ffffff;
+  --surface-2: #f9faf7;
+  --hover: #eff3ed;
+  --selected: #e8f1e6;
+  --ink: #202b25;
+  --ink-2: #46534b;
+  --muted: #65716a; /* #78837B darkened so small text passes WCAG AA */
+  --line: #e3e9e2;
+  --line-strong: #cfd8cf;
+  --brand: #174b35;
+  --brand-hover: #216544;
+  --on-brand: #ffffff;
+  --link: #1d6243;
+  --accent: #80b85a;
+  --focus: #4f9468;
+
+  --success: #238653;
+  --success-ink: #1b6a41;
+  --success-bg: #e5f3ea;
+  --warning: #d99a32;
+  --warning-ink: #855600;
+  --warning-bg: #fbf1de;
+  --danger: #d64c4c;
+  --danger-ink: #a93232;
+  --danger-bg: #fbeaea;
+  --info: #4387bd;
+  --info-ink: #2a628f;
+  --info-bg: #e7f0f8;
+  --neutral-bg: #edf0ec;
+
+  /* Checked for colour-blind separation on both chart surfaces. */
+  --chart-1: #23784f;
+  --chart-2: #4387bd;
+  --chart-3: #d99a32;
+  --chart-4: #8a5fb0;
+  --chart-5: #c9553f;
+  --chart-grid: #e8ede7;
+  --chart-soft: #23784f1f;
+
+  --side-bg: #123b2a;
+  --side-line: #ffffff17;
+  --side-ink: #c5d6ca;
+  --side-muted: #92ae9c;
+  --side-hover: #ffffff0f;
+  --side-active: #ffffff1c;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+  --page-x: 28px;
+  --control: 36px;
+  --row: 46px;
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px #16281e0a;
+  --shadow-pop: 0 12px 34px -8px #11241a38, 0 2px 6px #11241a14;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text: 14px;
+  --text-lg: 16px;
+  --text-xl: 26px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  --bg: #0b1711;
+  --surface: #12241b;
+  --surface-2: #162a20;
+  --hover: #1c3328;
+  --selected: #1f3d2d;
+  --ink: #e8efe9;
+  --ink-2: #c1cfc5;
+  --muted: #95a89b;
+  --line: #22392d;
+  --line-strong: #34503f;
+  --brand: #3f8f61;
+  --brand-hover: #4aa06f;
+  --on-brand: #06140c;
+  --link: #8fd0a6;
+  --accent: #93c96d;
+  --focus: #7cc596;
+
+  --success: #46b07a;
+  --success-ink: #83d6a8;
+  --success-bg: #173c2a;
+  --warning: #dda544;
+  --warning-ink: #ecc57d;
+  --warning-bg: #3a2e14;
+  --danger: #e06a6a;
+  --danger-ink: #f3a3a3;
+  --danger-bg: #41201f;
+  --info: #5b9dd1;
+  --info-ink: #9cc8ea;
+  --info-bg: #17324a;
+  --neutral-bg: #21362b;
+
+  --chart-1: #3f9a68;
+  --chart-2: #4a90c8;
+  --chart-3: #c48a2c;
+  --chart-4: #9a72c4;
+  --chart-5: #cf6350;
+  --chart-grid: #22392d;
+  --chart-soft: #3f9a6833;
+
+  --side-bg: #0c1c14;
+  --shadow: none;
+  --shadow-pop: 0 14px 40px #0009;
+  color-scheme: dark;
+}
+:root[data-density='compact'] {
+  --row: 38px;
+}

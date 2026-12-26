@@ -1,109 +1,59 @@
-import { useEffect } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useAuth } from './store/auth';
-import { AppLayout } from './layouts/AppLayout';
-import { Login } from './pages/Login';
-import { Dashboard } from './pages/Dashboard';
-import { ResourcePage } from './pages/ResourcePage';
-import { DetailPage } from './pages/DetailPage';
-import { Bookings } from './pages/Bookings';
-import { modules } from './modules/config';
-import { Loading, Toasts, ErrorState, EmptyState } from './components/common';
-import { Button } from './components/ui/button';
-function Guard({ permission, children }) {
-  const allowed = useAuth((s) => s.can(permission));
-  return allowed ? (
-    children
+import { Loading, Toasts } from './components/common';
+import { FarmerConfirmation } from './pages/FarmerConfirmation';
+const Landing = lazy(() => import('./modules/landing/Landing'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const WorkspaceRoutes = lazy(() => import('./routes/WorkspaceRoutes'));
+export default function App() {
+  return location.pathname === '/field-confirmation' ? (
+    <FarmerConfirmation />
   ) : (
-    <EmptyState
-      title="Access restricted"
-      description="Your role does not have permission to open this section."
-    />
+    <Workspace />
   );
 }
-export default function App() {
-  const { user, loading, initialize, clear, connectionError } = useAuth();
+function Workspace() {
+  const { user, loading, initialize, clear } = useAuth();
   useEffect(() => {
     initialize();
     window.addEventListener('session-expired', clear);
     return () => window.removeEventListener('session-expired', clear);
   }, [initialize, clear]);
-  const home =
-    user && (useAuth.getState().can('dashboard:read') ? '/' : '/equipment');
+  const fallback = (
+    <div className="initial-loading">
+      <Loading rows={3} />
+    </div>
+  );
   return (
     <>
-      {loading ? (
-        <div className="initial-loading">
-          <Loading rows={3} />
-        </div>
-      ) : connectionError ? (
-        <div className="initial-loading">
-          <ErrorState
-            message="The API is unavailable. Check that the server and MongoDB are running."
-            retry={initialize}
-          />
-        </div>
-      ) : !user ? (
-        <Login />
-      ) : (
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route
-              index
-              element={
-                home === '/' ? <Dashboard /> : <Navigate to={home} replace />
-              }
-            />
-            {Object.keys(modules).map((resource) => (
-              <Route
-                key={resource}
-                path={`/${resource}`}
-                element={
-                  <Guard permission={`${resource}:read`}>
-                    <ResourcePage key={resource} resource={resource} />
-                  </Guard>
-                }
-              />
-            ))}
-            {Object.keys(modules)
-              .filter((r) => r !== 'users')
-              .map((resource) => (
-                <Route
-                  key={`${resource}-detail`}
-                  path={`/${resource}/:id`}
-                  element={
-                    <Guard permission={`${resource}:read`}>
-                      <DetailPage key={resource} resource={resource} />
-                    </Guard>
-                  }
-                />
-              ))}
-            <Route
-              path="/bookings"
-              element={
-                <Guard permission="farmers:read">
-                  <Bookings />
-                </Guard>
-              }
-            />
-            <Route
-              path="*"
-              element={
-                <EmptyState
-                  title="Page not found"
-                  description="This page is not part of your workspace."
-                  action={
-                    <Button onClick={() => window.location.assign(home)}>
-                      Return to workspace
-                    </Button>
-                  }
-                />
-              }
-            />
-          </Route>
-        </Routes>
-      )}
+      <Suspense fallback={fallback}>
+        {loading ? fallback : user ? <WorkspaceRoutes /> : <PublicPages />}
+      </Suspense>
       <Toasts />
     </>
+  );
+}
+
+// Signed-out deep links show the login page and keep their address, so a
+// successful sign-in continues to the page that was requested.
+function PublicPages() {
+  const home = useLocation().pathname === '/';
+  useEffect(() => {
+    if (!home) window.scrollTo(0, 0);
+  }, [home]);
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.div
+        key={home ? 'site' : 'login'}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.25 }}
+      >
+        {home ? <Landing /> : <LoginPage />}
+      </motion.div>
+    </AnimatePresence>
   );
 }

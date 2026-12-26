@@ -25,6 +25,8 @@ export const schemas = {
       state: required,
       distanceKm: z.number().nonnegative().max(100000).default(0),
       acresPerBigha: positive.nullable().optional(),
+      latitude: z.number().min(-90).max(90).nullable().optional(),
+      longitude: z.number().min(-180).max(180).nullable().optional(),
       notes: text.optional(),
     })
     .strict(),
@@ -32,6 +34,7 @@ export const schemas = {
     .object({
       name: required,
       phone,
+      groupName: text.optional(),
       alternatePhone: phone.or(z.literal('')).optional(),
       email: z.email().or(z.literal('')).optional(),
       address: text.optional(),
@@ -47,6 +50,7 @@ export const schemas = {
       areaAcres: positive.optional(),
       areaBigha: positive.optional(),
       location: text.optional(),
+      crop: text.optional(),
       soilType: text.optional(),
       notes: text.optional(),
     })

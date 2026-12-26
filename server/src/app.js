@@ -1,4 +1,6 @@
 import express from 'express';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 import helmet from 'helmet';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
@@ -20,7 +22,20 @@ app.disable('x-powered-by');
 app.set('trust proxy', 'loopback');
 app.use(
   requestContext,
-  helmet(),
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        // Coverage map tiles and equipment photos stored on Cloudinary.
+        'img-src': [
+          "'self'",
+          'data:',
+          'blob:',
+          'https://tile.openstreetmap.org',
+          'https://res.cloudinary.com',
+        ],
+      },
+    },
+  }),
   cors({ origin: env.CLIENT_ORIGIN, credentials: true }),
 );
 app.use(express.json({ limit: '100kb' }), cookieParser());
@@ -51,6 +66,13 @@ app.get('/api/health', (_req, res) => {
 app.get('/api/v1/openapi.json', (_req, res) => res.json(openapi));
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapi));
 app.use('/api/v1', originGuard, rejectOperators, api);
+if (env.NODE_ENV === 'production') {
+  const client = fileURLToPath(new URL('../../client/dist/', import.meta.url));
+  app.use(express.static(client));
+  app.get(/^(?!\/api(?:\/|$)).*/, (_req, res) =>
+    res.sendFile(path.join(client, 'index.html')),
+  );
+}
 app.use((_req, res) =>
   res
     .status(404)

@@ -78,6 +78,7 @@ try {
       '--experimental-vm-modules',
       '../node_modules/jest/bin/jest.js',
       '--runInBand',
+      ...process.argv.slice(2),
     ],
     {
       cwd: serverRoot,

@@ -1,11 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Tractor, ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 import { Button } from '../components/ui/button';
 import { FieldInput } from '../components/common';
+import { Recovery } from './Recovery';
+const rememberedEmailKey = 'agridesk.rememberedEmail';
+function readEmail() {
+  try {
+    return localStorage.getItem(rememberedEmailKey) || '';
+  } catch {
+    return '';
+  }
+}
+function saveEmail(value) {
+  try {
+    if (value) localStorage.setItem(rememberedEmailKey, value);
+    else localStorage.removeItem(rememberedEmailKey);
+  } catch {
+    /* Restricted storage must not block sign-in. */
+  }
+}
 export function Login() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(readEmail);
+  const [remember, setRemember] = useState(Boolean(email));
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -42,6 +60,15 @@ export function Login() {
     try {
       if (pendingChallenge) {
         const result = await verifyOtp(otp);
+        if (result.user) {
+          saveEmail(remember ? email : '');
+          window.history.replaceState(
+            window.history.state,
+            '',
+            location.pathname + location.search,
+          );
+          window.scrollTo(0, 0);
+        }
         if (result.registrationComplete) {
           setRegistered(true);
           setMode('login');
@@ -68,6 +95,7 @@ export function Login() {
   function switchMode(next) {
     cancelOtp();
     setMode(next);
+    setShow(false);
     setPassword('');
     setConfirmPassword('');
     setOtp('');
@@ -91,45 +119,12 @@ export function Login() {
     }
   }
   return (
-    <div className="login-page">
-      <aside className="login-story">
-        <div className="brand">
-          <span className="brand-icon">
-            <Tractor size={25} />
-          </span>
-          <div>
-            AgriDesk<small>RENTAL MANAGEMENT</small>
-          </div>
-        </div>
-        <div className="login-story-content">
-          <span className="banner-tag">
-            <span />
-            BUILT FOR THE WAY YOU WORK
-          </span>
-          <h1>
-            Rooted in farming.
-            <br />
-            Ready for growth.
-          </h1>
-          <p>
-            Bring your farmers, equipment, and services together. Spend less
-            time on paperwork and more time moving your business forward.
-          </p>
-          <div className="login-tractor" aria-hidden="true">
-            <Tractor strokeWidth={0.8} />
-          </div>
-        </div>
-        <span className="login-footer">
-          A better season starts with a well-run business.
-        </span>
-      </aside>
-      <main className="login-main">
-        <div className="login-form-wrap">
-          <div className="mobile-brand">
-            <Tractor />
-            AgriDesk
-          </div>
-          <span className="eyebrow">YOUR DAILY WORKSPACE</span>
+    <div className="login-form-wrap">
+      <span className="team-label">Team login</span>
+      {mode === 'recovery' ? (
+        <Recovery onBack={() => switchMode('login')} />
+      ) : (
+        <>
           <h2>
             {registered
               ? 'Registration submitted'
@@ -146,7 +141,7 @@ export function Login() {
                 ? `Enter the six-digit code sent to ${email}.`
                 : mode === 'register'
                   ? 'Register for team access. Email verification and owner approval are required.'
-                  : 'Sign in to manage your rental business.'}
+                  : 'Enter your details to receive a sign-in code by email.'}
           </p>
           {registered ? (
             <Button
@@ -252,6 +247,29 @@ export function Login() {
                   </p>
                 </>
               )}
+              {!pendingChallenge && mode === 'login' && (
+                <div className="login-options">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={remember}
+                      onChange={(event) => {
+                        setRemember(event.target.checked);
+                        if (!event.target.checked) saveEmail('');
+                      }}
+                    />
+                    Remember my email
+                  </label>
+                  <button
+                    className="auth-mode-switch"
+                    type="button"
+                    disabled={busy}
+                    onClick={() => switchMode('recovery')}
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
               {notice && (
                 <p className="otp-hint" role="status">
                   {notice}
@@ -274,7 +292,7 @@ export function Login() {
                       : 'Verify and sign in'
                     : mode === 'register'
                       ? 'Register and send code'
-                      : 'Send verification code'}
+                      : 'Login'}
                 <ArrowRight size={17} />
               </Button>
               {pendingChallenge && (
@@ -329,8 +347,8 @@ export function Login() {
               </button>
             </div>
           )}
-        </div>
-      </main>
+        </>
+      )}
     </div>
   );
 }
