@@ -207,3 +207,14 @@ test('SMTP failure invalidates the challenge and exposes no account information'
     confirmPassword: password,
   }).expect(410);
 });
+test('older active accounts without the exact approved status can reset their password', async () => {
+  for (const change of [
+    { $unset: { registrationStatus: 1 } },
+    { $set: { registrationStatus: true } },
+  ]) {
+    const user = await account();
+    await User.collection.updateOne({ _id: user._id }, change);
+    await post('reset-password', await issue(user)).expect(200);
+    await post('login', { email: user.email, password }).expect(200);
+  }
+});

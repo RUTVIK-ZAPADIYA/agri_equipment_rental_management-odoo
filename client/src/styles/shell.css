@@ -27,7 +27,7 @@
   width: var(--sidebar);
   background: var(--side-bg);
   color: var(--side-ink);
-  transition: width 0.2s var(--ease);
+  transition: width 0.28s var(--ease);
 }
 .side-head {
   display: flex;
@@ -98,7 +98,7 @@
 }
 .nav-group > button svg {
   margin-left: auto;
-  transition: rotate 0.2s;
+  transition: rotate 0.28s var(--ease);
 }
 .nav-group > button[aria-expanded='false'] svg {
   rotate: -90deg;
@@ -106,7 +106,7 @@
 .nav-items {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 0.22s var(--ease);
+  transition: grid-template-rows 0.28s var(--ease);
 }
 .nav-items[data-open='false'] {
   grid-template-rows: 0fr;
@@ -255,7 +255,7 @@
 .main-shell {
   min-width: 0;
   margin-left: var(--sidebar);
-  transition: margin 0.2s var(--ease);
+  transition: margin 0.28s var(--ease);
 }
 .topbar {
   position: sticky;
@@ -428,7 +428,7 @@
   color: var(--ink);
   box-shadow: var(--shadow-pop);
   translate: -50% 0;
-  animation: pop 0.16s var(--ease);
+  animation: pop 0.22s var(--ease);
   outline: none;
 }
 .command-input {
@@ -643,8 +643,8 @@
     visibility: hidden;
     transform: translateX(-100%);
     transition:
-      transform 0.22s var(--ease),
-      visibility 0.22s;
+      transform 0.32s var(--ease),
+      visibility 0.32s;
   }
   .sidebar.mobile-open {
     visibility: visible;

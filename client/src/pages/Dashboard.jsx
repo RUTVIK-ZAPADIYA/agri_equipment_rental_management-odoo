@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import { ArrowDown, ArrowUp, SlidersHorizontal } from 'lucide-react';
-import { useApi } from '../hooks/useApi';
+import { useApi, useReport } from '../hooks/useApi';
 import { useAuth } from '../store/auth';
 import { useFinancialYear, usePreferences } from '../store/preferences';
 import { ErrorState, Loading, PageHeader } from '../components/common';
@@ -75,44 +76,50 @@ function Customize({ items, onClose }) {
         </Button>
       }
     >
-      <ul className="arrange">
-        {items.map((w, i) => (
-          <li key={w.id}>
-            <label>
-              <input
-                type="checkbox"
-                checked={!w.hidden}
-                onChange={() =>
-                  save(
-                    items.map((x) =>
-                      x === w ? { ...x, hidden: !x.hidden } : x,
-                    ),
-                  )
-                }
-              />
-              {w.label}
-            </label>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`Move ${w.label} up`}
-              disabled={!i}
-              onClick={() => move(i, i - 1)}
+      <MotionConfig reducedMotion="user">
+        <ul className="arrange">
+          {items.map((w, i) => (
+            <motion.li
+              key={w.id}
+              layout="position"
+              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
             >
-              <ArrowUp size={16} />
-            </button>
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={`Move ${w.label} down`}
-              disabled={i === items.length - 1}
-              onClick={() => move(i, i + 1)}
-            >
-              <ArrowDown size={16} />
-            </button>
-          </li>
-        ))}
-      </ul>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={!w.hidden}
+                  onChange={() =>
+                    save(
+                      items.map((x) =>
+                        x === w ? { ...x, hidden: !x.hidden } : x,
+                      ),
+                    )
+                  }
+                />
+                {w.label}
+              </label>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Move ${w.label} up`}
+                disabled={!i}
+                onClick={() => move(i, i - 1)}
+              >
+                <ArrowUp size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={`Move ${w.label} down`}
+                disabled={i === items.length - 1}
+                onClick={() => move(i, i + 1)}
+              >
+                <ArrowDown size={16} />
+              </button>
+            </motion.li>
+          ))}
+        </ul>
+      </MotionConfig>
     </Sheet>
   );
 }
@@ -145,14 +152,8 @@ export function Dashboard() {
     from: dates.from,
     to: dates.to,
   });
-  const current = useApi(
-    accounts ? '/operations/reports' : null,
-    report(range),
-  );
-  const previous = useApi(
-    accounts ? '/operations/reports' : null,
-    report(previousRange(range)),
-  );
+  const current = useReport(accounts ? report(range) : null);
+  const previous = useReport(accounts ? report(previousRange(range)) : null);
   useEffect(() => {
     const refresh = setInterval(() => {
       if (!document.hidden) reload();
@@ -182,11 +183,13 @@ export function Dashboard() {
   };
   const revenue = current.data && {
     total: total(current.data),
-    previous: total(previous.data),
-    name: rangeName(range, financial),
-    values: fillPeriods(current.data, period, range, { receivedPaise: 0 }).map(
-      (r) => r.receivedPaise,
-    ),
+    // Compare only once both periods have arrived.
+    previous:
+      current.loading || previous.loading ? undefined : total(previous.data),
+    name: rangeName(current.params, financial),
+    values: fillPeriods(current.data, current.params.period, current.params, {
+      receivedPaise: 0,
+    }).map((r) => r.receivedPaise),
   };
   return (
     <>
@@ -209,8 +212,8 @@ export function Dashboard() {
       <div className="widgets">
         {layout
           .filter((w) => !w.hidden)
-          .map((w) => (
-            <div key={w.id} className={`widget ${w.size}`}>
+          .map((w, i) => (
+            <div key={w.id} className={`widget ${w.size}`} style={{ '--i': i }}>
               {content[w.id]()}
             </div>
           ))}

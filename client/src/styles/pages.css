@@ -52,6 +52,7 @@
   border-radius: var(--radius);
   background: var(--line);
   box-shadow: var(--shadow);
+  animation: rise 0.4s var(--ease) backwards;
 }
 .kpi {
   container: kpi / inline-size;
@@ -131,6 +132,15 @@ a.kpi:focus-visible {
   grid-column: span 12;
   display: grid;
   min-width: 0;
+  animation: rise 0.45s calc(60ms + var(--i, 0) * 40ms) var(--ease) backwards;
+}
+.refreshable {
+  animation: fade 0.25s ease-out;
+  transition: opacity 0.2s ease-out;
+}
+.refreshable.stale {
+  transition-delay: 0.12s;
+  opacity: 0.55;
 }
 .widget.large {
   grid-column: span 8;
@@ -239,6 +249,9 @@ a.kpi:focus-visible {
   margin: 14px 0 10px;
   overflow: hidden;
   border-radius: 4px;
+}
+.fleet-bar i {
+  transition: flex-grow 0.5s var(--ease);
 }
 :is(.fleet-bar, .fleet-list) i {
   background: var(--tone);

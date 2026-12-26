@@ -1,4 +1,5 @@
 import { Children, cloneElement, isValidElement, useId } from 'react';
+import { ExitGhost } from './ui/ExitGhost';
 import { AlertCircle, CheckCircle2, Search, X, Inbox } from 'lucide-react';
 import { Button } from './ui/button';
 import { useToasts } from '../store/toasts';
@@ -20,6 +21,7 @@ export function Toasts() {
           >
             <X size={16} />
           </button>
+          <ExitGhost />
         </div>
       ))}
     </div>

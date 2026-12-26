@@ -23,7 +23,7 @@ import { ChartPanel } from '../../components/ChartPanel';
 import { TimeBars } from '../../components/charts/TimeBars';
 import { Tabs } from '../../components/ui/tabs';
 import { Button } from '../../components/ui/button';
-import { useApi, useCollection } from '../../hooks/useApi';
+import { useApi, useCollection, useReport } from '../../hooks/useApi';
 import {
   ago,
   date,
@@ -55,7 +55,7 @@ export function Revenue({ range }) {
   const [chosen, setChosen] = useState(null);
   const period =
     chosen || (length <= 45 ? 'day' : length <= 190 ? 'week' : 'month');
-  const { data, error, reload } = useApi('/operations/reports', {
+  const { data, error, reload, loading, params } = useReport({
     report: 'revenue',
     period,
     from: range.from,
@@ -65,7 +65,10 @@ export function Revenue({ range }) {
   const rows =
     data &&
     (any
-      ? fillPeriods(data, period, range, { payments: 0, receivedPaise: 0 })
+      ? fillPeriods(data, params.period, params, {
+          payments: 0,
+          receivedPaise: 0,
+        })
       : []);
   return (
     <ChartPanel
@@ -73,6 +76,7 @@ export function Revenue({ range }) {
       description="Payments received from farmers"
       file={`revenue-${range.from}-${range.to}`}
       rows={rows}
+      loading={loading}
       columns={revenueColumns}
       error={error}
       retry={reload}
@@ -408,7 +412,7 @@ export const performanceColumns = [
   }),
 ];
 export function Performance({ range }) {
-  const { data, error, reload } = useApi('/operations/reports', {
+  const { data, error, reload, loading } = useReport({
     report: 'machines',
     period: 'month',
     from: range.from,
@@ -431,15 +435,17 @@ export function Performance({ range }) {
       ) : !rows ? (
         <Loading rows={4} />
       ) : (
-        <SimpleTable
-          columns={performanceColumns}
-          rows={rows}
-          empty={{
-            title: 'No equipment yet',
-            description: 'Add equipment to follow its revenue and costs.',
-            icon: Tractor,
-          }}
-        />
+        <div className={`refreshable ${loading ? 'stale' : ''}`}>
+          <SimpleTable
+            columns={performanceColumns}
+            rows={rows}
+            empty={{
+              title: 'No equipment yet',
+              description: 'Add equipment to follow its revenue and costs.',
+              icon: Tractor,
+            }}
+          />
+        </div>
       )}
     </Panel>
   );

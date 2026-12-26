@@ -20,6 +20,7 @@ import { useDebounced } from '../../hooks/useDebounced';
 import { useAuth } from '../../store/auth';
 import { api } from '../../services/api';
 import { date, money } from '../../utils/format';
+import { ExitGhost } from '../ui/ExitGhost';
 const sources = [
   {
     title: 'Farmers',
@@ -222,8 +223,11 @@ export function CommandPalette({ onClose }) {
   return (
     <D.Root open onOpenChange={(open) => !open && onClose()}>
       <D.Portal>
-        <D.Overlay className="overlay sheet-overlay" />
+        <D.Overlay className="overlay sheet-overlay">
+          <ExitGhost />
+        </D.Overlay>
         <D.Content className="command" aria-describedby={undefined}>
+          <ExitGhost to="shrink" />
           <D.Title className="sr-only">Search AgriDesk</D.Title>
           <div className="command-input">
             <Search size={18} />

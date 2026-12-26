@@ -19,6 +19,7 @@ export function ChartPanel({
   empty,
   className,
   summary,
+  loading,
   children,
 }) {
   const [table, setTable] = useState(false);
@@ -60,7 +61,7 @@ export function ChartPanel({
       ) : !rows ? (
         <Loading rows={5} />
       ) : (
-        <>
+        <div className={`refreshable ${loading ? 'stale' : ''}`}>
           {summary}
           {!rows.length ? (
             empty
@@ -69,7 +70,7 @@ export function ChartPanel({
           ) : (
             children
           )}
-        </>
+        </div>
       )}
     </Panel>
   );

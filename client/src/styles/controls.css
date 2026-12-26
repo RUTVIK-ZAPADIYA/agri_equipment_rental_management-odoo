@@ -195,7 +195,16 @@ kbd {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
-  animation: pop 0.14s var(--ease);
+  animation: pop 0.2s var(--ease);
+}
+:is(.menu, .popover, .tooltip)[data-state='closed'] {
+  animation: pop-out 0.12s ease-out forwards;
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+  }
 }
 @keyframes pop {
   from {
@@ -279,9 +288,10 @@ kbd {
   color: #f1f6f1;
   font-size: var(--text-xs);
   font-weight: 500;
+  animation: fade 0.12s ease-out;
 }
 .overlay {
-  animation: fade 0.18s;
+  animation: fade 0.25s ease-out;
 }
 .sheet-overlay {
   position: fixed;
@@ -296,6 +306,13 @@ kbd {
 }
 .dialog {
   border-color: var(--line);
+  animation: dialog 0.24s var(--ease);
+}
+@keyframes dialog {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }
 .sheet {
   position: fixed;
@@ -307,7 +324,7 @@ kbd {
   background: var(--surface);
   color: var(--ink);
   box-shadow: var(--shadow-pop);
-  animation: sheet 0.24s var(--ease);
+  animation: sheet 0.38s var(--ease);
   outline: none;
 }
 .sheet.wide {
@@ -315,8 +332,7 @@ kbd {
 }
 @keyframes sheet {
   from {
-    transform: translateX(40px);
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 .sheet-head {
@@ -615,7 +631,9 @@ input[type='radio'] {
   background: var(--danger-bg);
   color: var(--danger-ink);
 }
+/* Quick responses arrive before the placeholder shows, so nothing flickers. */
 .skeleton-list {
+  animation: fade 0.25s 0.12s ease-out backwards;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -625,7 +643,7 @@ input[type='radio'] {
   height: 34px;
   border-radius: 6px;
   background: var(--neutral-bg);
-  animation: pulse 1.6s infinite;
+  animation: pulse 1.8s ease-in-out infinite;
 }
 .toast-container {
   position: fixed;
@@ -650,7 +668,7 @@ input[type='radio'] {
   color: var(--ink);
   box-shadow: var(--shadow-pop);
   font-size: var(--text);
-  animation: rise 0.22s var(--ease);
+  animation: rise 0.3s var(--ease);
 }
 .toast > svg {
   flex-shrink: 0;

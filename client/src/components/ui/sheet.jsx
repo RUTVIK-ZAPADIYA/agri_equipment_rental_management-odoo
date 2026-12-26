@@ -1,5 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { ExitGhost } from './ExitGhost';
 import { keepOpenForPicker } from '../../utils/escape';
 // Side panel used for record details and long forms.
 export function Sheet({
@@ -14,7 +15,9 @@ export function Sheet({
   return (
     <DialogPrimitive.Root open onOpenChange={(open) => !open && onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="overlay sheet-overlay" />
+        <DialogPrimitive.Overlay className="overlay sheet-overlay">
+          <ExitGhost />
+        </DialogPrimitive.Overlay>
         <DialogPrimitive.Content
           onEscapeKeyDown={keepOpenForPicker}
           className={`sheet ${wide ? 'wide' : ''}`}
@@ -39,6 +42,7 @@ export function Sheet({
           </header>
           <div className="sheet-body">{children}</div>
           {footer && <footer className="sheet-foot">{footer}</footer>}
+          <ExitGhost to="slide" />
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

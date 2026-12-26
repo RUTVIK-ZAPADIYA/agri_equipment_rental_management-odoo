@@ -24,6 +24,8 @@ const invalid = () =>
     'This reset code expired or was already used. Request a new code.',
   );
 const windowMs = 15 * 60000;
+// Same rule as sign-in. Older accounts have no status, or not the exact text.
+const approved = { registrationStatus: { $ne: 'Pending Approval' } };
 
 export async function forgotPassword({ email }) {
   emailTransport();
@@ -40,7 +42,7 @@ export async function forgotPassword({ email }) {
     email,
     active: true,
     deletedAt: null,
-    registrationStatus: 'Approved',
+    ...approved,
   });
   if (!user) return response;
   const previous = await PasswordReset.findOne({ user: user._id });
@@ -150,7 +152,7 @@ export async function resetPassword(req, { challengeId, otp, password }) {
       tokenVersion: reset.tokenVersion,
       active: true,
       deletedAt: null,
-      registrationStatus: 'Approved',
+      ...approved,
     },
     { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
   );

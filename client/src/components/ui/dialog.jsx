@@ -1,5 +1,6 @@
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { ExitGhost } from './ExitGhost';
 import { keepOpenForPicker } from '../../utils/escape';
 import { cn } from '../../utils/cn';
 export const Dialog = DialogPrimitive.Root;
@@ -8,7 +9,9 @@ export const DialogDescription = DialogPrimitive.Description;
 export function DialogContent({ className, children, ...props }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="overlay fixed inset-0 z-50 bg-black/40" />
+      <DialogPrimitive.Overlay className="overlay fixed inset-0 z-50 bg-black/40">
+        <ExitGhost />
+      </DialogPrimitive.Overlay>
       <DialogPrimitive.Content
         onEscapeKeyDown={keepOpenForPicker}
         className={cn(
@@ -24,6 +27,7 @@ export function DialogContent({ className, children, ...props }) {
         >
           <X size={18} />
         </DialogPrimitive.Close>
+        <ExitGhost to="shrink" />
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

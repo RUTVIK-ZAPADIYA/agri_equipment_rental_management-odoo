@@ -41,7 +41,8 @@ export function TimeBars({
       role="img"
       aria-label={`${series.map((s) => s.label).join(', ')} by period. Use the table view for exact values.`}
     >
-      <ResponsiveContainer width="100%" height={height}>
+      {/* Wait for the sidebar to finish moving instead of redrawing each frame. */}
+      <ResponsiveContainer width="100%" height={height} debounce={120}>
         <BarChart
           data={data}
           margin={{ left: 0, right: 8, top: 12, bottom: 0 }}
@@ -85,7 +86,8 @@ export function TimeBars({
               strokeWidth={series.length > 1 ? 2 : 0}
               maxBarSize={34}
               radius={series.length > 1 ? 2 : [4, 4, 0, 0]}
-              animationDuration={350}
+              animationDuration={550}
+              animationEasing="ease-out"
             />
           ))}
         </BarChart>

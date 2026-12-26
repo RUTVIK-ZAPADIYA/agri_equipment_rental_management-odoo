@@ -1,8 +1,16 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '../components/shell/Sidebar';
 import { Topbar } from '../components/shell/Topbar';
 import { TooltipProvider } from '../components/ui/menu';
+import { ExitGhost } from '../components/ui/ExitGhost';
 import { Loading } from '../components/common';
 import { usePreferences } from '../store/preferences';
 import { useAppliedTheme, useMedia } from '../hooks/useTheme';
@@ -38,6 +46,14 @@ export function AppLayout() {
   const compact = useMedia('(max-width: 1180px)');
   const collapsed = usePreferences((s) => s.collapsed);
   const { pathname, search } = useLocation();
+  const main = useRef(null);
+  useLayoutEffect(() => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      main.current.animate?.([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 220,
+        easing: 'ease-out',
+      });
+  }, [pathname]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname, search]);
@@ -79,7 +95,9 @@ export function AppLayout() {
             aria-label="Close navigation overlay"
             className="sidebar-overlay"
             onClick={() => setMenu(false)}
-          />
+          >
+            <ExitGhost />
+          </button>
         )}
         <Sidebar
           open={menu && narrow}
@@ -93,7 +111,7 @@ export function AppLayout() {
             onSearch={() => setPanel('search')}
             onHelp={() => setPanel('help')}
           />
-          <main className="page-content" id="main" tabIndex={-1}>
+          <main className="page-content" id="main" tabIndex={-1} ref={main}>
             <Suspense fallback={<Loading rows={6} />}>
               <Outlet />
             </Suspense>

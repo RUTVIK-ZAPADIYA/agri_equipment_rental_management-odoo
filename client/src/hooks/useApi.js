@@ -52,6 +52,19 @@ export function useApi(path, params, options) {
     options,
   );
 }
+// A report with the dates it was made for. The last one stays on screen while
+// the next loads, so its figures and labels always belong together.
+export function useReport(params) {
+  const { data, ...rest } = useAsync(
+    params && 'report:' + JSON.stringify(params),
+    (signal) =>
+      api
+        .get('/operations/reports', { params, signal })
+        .then(({ data }) => ({ rows: data.data, params })),
+    { keep: true },
+  );
+  return { ...rest, data: data?.rows, params: data?.params || params };
+}
 // Every record of a paged endpoint, up to a safe limit.
 export function useCollection(path, params, options) {
   return useAsync(
