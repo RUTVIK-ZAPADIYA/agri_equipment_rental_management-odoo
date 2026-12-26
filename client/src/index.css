@@ -1,4 +1,11 @@
 @import 'tailwindcss';
+.auth-mode-switch {
+  color: #205d40;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  margin-left: 4px;
+}
 .otp-input {
   letter-spacing: 0.45em;
   text-align: center;

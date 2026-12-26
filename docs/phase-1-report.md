@@ -11,7 +11,7 @@ JavaScript npm workspaces separate `client` and `server`. The Express modular mo
 ## 3. Dependencies installed
 
 - Frontend: React, Vite, Tailwind CSS, shadcn-style Radix UI components, Lucide React, Zustand, Axios, React Router, Recharts, class-variance-authority, clsx, and tailwind-merge.
-- Backend: Node, Express, Mongoose/MongoDB driver, JWT, cookie-parser, bcrypt, Zod, Multer, Cloudinary, Helmet, CORS, express-rate-limit, Morgan, dotenv, and Swagger UI.
+- Backend: Node, Express, Mongoose/MongoDB driver, JWT, cookie-parser, bcrypt, Zod, Nodemailer, Multer, Cloudinary, Helmet, CORS, express-rate-limit, Morgan, dotenv, and Swagger UI.
 - Development/verification: Jest, Supertest, ESLint, Prettier, concurrently, and a project-local Node 24 runtime. Lockfile pins the resolved graph. Glob/minimatch overrides resolve test-tool advisories.
 - No alternative database, ORM, backend framework, or microservice was introduced.
 
@@ -49,8 +49,8 @@ Implemented and tested: bcrypt password hashing, JWT verification, HTTP-only coo
 
 | Check                                                                                                      | Result                                    |
 | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Jest/Supertest against local standalone MongoDB                                                            | 74 passed                                 |
-| Same integration suite against an isolated MongoDB replica set                                             | 75 passed, including transaction rollback |
+| Jest/Supertest against local standalone MongoDB                                                            | 76 passed                                 |
+| Same integration suite against an isolated MongoDB replica set                                             | 77 passed, including transaction rollback |
 | Authentication, authorization, CRUD, relationship guards, validation and invalid requests                  | Passed                                    |
 | Farmer histories, outstanding balance, dashboard aggregates, versioned rates, negotiated booking snapshots | Passed                                    |
 | Frontend production build                                                                                  | Passed                                    |
@@ -60,7 +60,7 @@ Implemented and tested: bcrypt password hashing, JWT verification, HTTP-only coo
 | Backend startup, database health, seed and configuration                                                   | Passed locally                            |
 | Desktop/mobile browser smoke                                                                               | Passed at 1440px / 390px                  |
 
-The browser check used installed Microsoft Edge and existing external browser tooling; no additional application testing framework was installed. It exercised login, real form submissions for villages/farmers/fields/equipment, bigha conversion, negotiated bookings, live totals, mobile navigation, contained table scrolling, farmer profiles, notifications and logout. No browser runtime errors occurred. Browser and API tests used isolated test databases and cleaned up their records; test values are not application seed data.
+The browser check used installed Microsoft Edge and existing external browser tooling; no additional application testing framework was installed. It exercised email OTP login (including an incorrect code), session restoration, create/read/update/deactivate workflows for all six Phase 1 CRUD resources, bigha conversion, negotiated bookings, live totals, mobile navigation, contained table scrolling, farmer profiles, notifications, logout, and mobile OTP re-login. No browser runtime errors occurred. Browser and API tests used isolated test databases and cleaned up their records; test values are not application seed data. Optional equipment fields and village conversion factors can be cleared explicitly with JSON null; required fields cannot be cleared.
 
 [Desktop screenshot](screenshots/dashboard-desktop.png) · [Mobile screenshot](screenshots/dashboard-mobile.png). Screenshots show isolated browser-test records, which were subsequently removed.
 

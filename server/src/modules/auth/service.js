@@ -124,7 +124,6 @@ async function issueChallenge(user, previous, resend = false) {
 export async function requestSignIn(credentials) {
   const user = await User.findOne({
     email: credentials.email,
-    active: true,
     deletedAt: null,
   }).select('+passwordHash');
   const valid = await bcrypt.compare(
@@ -132,6 +131,13 @@ export async function requestSignIn(credentials) {
     user?.passwordHash || dummyHash,
   );
   assert(user && valid, 401, 'Email or password is incorrect.');
+  assert(
+    user.active,
+    403,
+    user.registrationStatus === 'Pending Approval'
+      ? 'Your registration is awaiting approval from the business owner.'
+      : 'Your account is inactive. Contact the business owner.',
+  );
   return issueChallenge(user, await LoginChallenge.findOne({ user: user._id }));
 }
 export async function resendOtp({ challengeId }) {

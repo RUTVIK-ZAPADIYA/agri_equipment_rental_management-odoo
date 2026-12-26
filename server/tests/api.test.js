@@ -1,4 +1,11 @@
-import { beforeAll, afterAll, describe, test, expect } from '@jest/globals';
+import {
+  beforeAll,
+  afterAll,
+  describe,
+  test,
+  expect,
+  jest,
+} from '@jest/globals';
 import request from 'supertest';
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
@@ -623,9 +630,20 @@ describe('Team accounts and session revocation', () => {
     );
     expect((await remove(`/users/${me._id}`)).status).toBe(409);
   });
-  test('role changes invalidate previously issued cookies', async () => {
+  test('profile-only updates retain sessions while actual role changes invalidate issued cookies', async () => {
     const agent = request.agent(app);
     expect((await loginWithOtp(agent, 'new@agri.test')).status).toBe(200);
+    expect((await get('/auth/me', agent)).status).toBe(200);
+    expect(
+      (
+        await patch(`/users/${newUser._id}`, {
+          name: 'Updated operator name',
+          email: 'new@agri.test',
+          role: 'Operator',
+          active: true,
+        })
+      ).status,
+    ).toBe(200);
     expect((await get('/auth/me', agent)).status).toBe(200);
     expect(
       (await patch(`/users/${newUser._id}`, { role: 'Mechanic' })).status,
@@ -1022,6 +1040,28 @@ describe('Email OTP verification and complete session workflow', () => {
 });
 
 describe('Every Phase 1 CRUD resource after OTP authentication', () => {
+  test('logout does not claim success or clear the cookie when session validation fails due to a database error', async () => {
+    const user = await otpAccount();
+    const login = await loginWithOtp(request(app), user.email);
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    const lookup = jest
+      .spyOn(M.User, 'findOne')
+      .mockRejectedValue(new Error('Simulated database failure'));
+    try {
+      const result = await request(app)
+        .post('/api/v1/auth/logout')
+        .set('Origin', origin)
+        .set('Cookie', cookie);
+      expect(result.status).toBe(500);
+      expect(result.headers['set-cookie']).toBeUndefined();
+      expect(result.body.error.message).not.toContain('Simulated');
+    } finally {
+      lookup.mockRestore();
+    }
+    expect(
+      (await request(app).get('/api/v1/auth/me').set('Cookie', cookie)).status,
+    ).toBe(200);
+  });
   test('optional equipment and local conversion fields can be cleared without storing empty unique values', async () => {
     const e = await create('/equipment', {
       code: 'CLEAR-OPTIONALS',

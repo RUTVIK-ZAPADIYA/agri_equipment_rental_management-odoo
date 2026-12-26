@@ -1,4 +1,17 @@
 import { z } from 'zod';
+import { schemas } from '../../validators/resources.js';
+export const registerSchema = z
+  .object({
+    name: z.string().trim().min(2).max(100),
+    email: z.string().trim().email().toLowerCase(),
+    password: schemas.users.shape.password,
+    confirmPassword: z.string().min(12).max(72),
+  })
+  .strict()
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ['confirmPassword'],
+    message: 'Passwords do not match.',
+  });
 const challengeId = z
   .string()
   .regex(/^[A-Za-z0-9_-]{43}$/, 'Invalid verification request. Sign in again.');

@@ -50,6 +50,12 @@ export const User = model('User', {
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: roles, required: true },
   active: { type: Boolean, default: true },
+  registrationStatus: {
+    type: String,
+    enum: ['Approved', 'Pending Approval'],
+    default: 'Approved',
+  },
+  emailVerifiedAt: Date,
   tokenVersion: { type: Number, default: 0 },
   ...soft,
 });

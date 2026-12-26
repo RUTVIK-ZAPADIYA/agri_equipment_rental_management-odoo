@@ -1,7 +1,16 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { requestSignIn, verifyOtp, resendOtp } from './service.js';
-import { verifyOtpSchema, resendOtpSchema } from './validation.js';
+import {
+  verifyOtpSchema,
+  resendOtpSchema,
+  registerSchema,
+} from './validation.js';
+import {
+  register,
+  resendRegistration,
+  verifyRegistration,
+} from './registration-service.js';
 import { loginSchema } from '../../validators/resources.js';
 import {
   authenticate,
@@ -27,6 +36,15 @@ authRouter.post('/login', loginLimit, async (req, res) => {
   const challenge = await requestSignIn(loginSchema.parse(req.body));
   res.set('Cache-Control', 'no-store').json({ success: true, data: challenge });
 });
+authRouter.post('/register', loginLimit, async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .status(202)
+    .json({
+      success: true,
+      data: await register(registerSchema.parse(req.body)),
+    }),
+);
 const otpLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: env.NODE_ENV === 'test' ? 1000 : 40,
@@ -42,6 +60,23 @@ authRouter.post('/resend-otp', otpLimit, async (req, res) =>
     success: true,
     data: await resendOtp(resendOtpSchema.parse(req.body)),
   }),
+);
+authRouter.post('/resend-registration-otp', otpLimit, async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .json({
+      success: true,
+      data: await resendRegistration(resendOtpSchema.parse(req.body)),
+    }),
+);
+authRouter.post('/verify-registration', otpLimit, async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .status(201)
+    .json({
+      success: true,
+      data: await verifyRegistration(req, verifyOtpSchema.parse(req.body)),
+    }),
 );
 authRouter.post('/verify-otp', otpLimit, async (req, res) => {
   const { user, token } = await verifyOtp(req, verifyOtpSchema.parse(req.body));

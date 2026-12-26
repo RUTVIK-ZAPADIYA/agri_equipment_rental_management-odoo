@@ -200,6 +200,12 @@ export const modules = {
       ['name', 'Team member'],
       ['email', 'Email'],
       ['role', 'Role', null, 'badge'],
+      [
+        'registrationStatus',
+        'Registration',
+        (value) => value || 'Approved',
+        'badge',
+      ],
       ['active', 'Status', (v) => (v ? 'Active' : 'Inactive'), 'badge'],
     ],
     fields: [
@@ -225,6 +231,7 @@ export const modules = {
         label: 'Account active',
         type: 'checkbox',
         default: true,
+        hint: 'Enable to approve a verified registration and allow sign-in.',
       },
     ],
   },

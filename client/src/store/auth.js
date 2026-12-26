@@ -29,17 +29,37 @@ export const useAuth = create((set, get) => ({
       connectionError: false,
     });
   },
-  verifyOtp: async (otp) => {
-    const { data } = await api.post('/auth/verify-otp', {
-      challengeId: get().pendingChallenge.challengeId,
-      otp,
+  register: async (details) => {
+    const { data } = await api.post('/auth/register', details);
+    set({
+      pendingChallenge: data.data,
+      user: null,
+      permissions: [],
+      connectionError: false,
     });
-    set({ ...data.data, pendingChallenge: null, connectionError: false });
+  },
+  verifyOtp: async (otp) => {
+    const registration = get().pendingChallenge.purpose === 'registration';
+    const { data } = await api.post(
+      registration ? '/auth/verify-registration' : '/auth/verify-otp',
+      {
+        challengeId: get().pendingChallenge.challengeId,
+        otp,
+      },
+    );
+    if (registration) set({ pendingChallenge: null });
+    else set({ ...data.data, pendingChallenge: null, connectionError: false });
+    return data.data;
   },
   resendOtp: async () => {
-    const { data } = await api.post('/auth/resend-otp', {
-      challengeId: get().pendingChallenge.challengeId,
-    });
+    const { data } = await api.post(
+      get().pendingChallenge.purpose === 'registration'
+        ? '/auth/resend-registration-otp'
+        : '/auth/resend-otp',
+      {
+        challengeId: get().pendingChallenge.challengeId,
+      },
+    );
     set({ pendingChallenge: data.data });
   },
   cancelOtp: () => set({ pendingChallenge: null }),

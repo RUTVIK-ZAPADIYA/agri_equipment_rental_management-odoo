@@ -142,6 +142,8 @@ async function prepare(resource, input, old, req, session) {
     }
   }
   if (resource === 'users') {
+    if (old?.registrationStatus === 'Pending Approval' && data.active === true)
+      data.registrationStatus = 'Approved';
     if (old && String(old._id) === req.user.id)
       assert(
         (!data.role || data.role === 'Owner') && data.active !== false,
@@ -154,10 +156,10 @@ async function prepare(resource, input, old, req, session) {
     }
     if (
       old &&
-      (data.role ||
-        data.passwordHash ||
-        data.email ||
-        data.active !== undefined)
+      (data.passwordHash ||
+        (data.role !== undefined && data.role !== old.role) ||
+        (data.email !== undefined && data.email !== old.email) ||
+        (data.active !== undefined && data.active !== old.active))
     )
       data.tokenVersion = old.tokenVersion + 1;
   }

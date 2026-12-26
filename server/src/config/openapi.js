@@ -4,6 +4,7 @@ import { bookingSchema } from '../modules/bookings/service.js';
 import {
   verifyOtpSchema,
   resendOtpSchema,
+  registerSchema,
 } from '../modules/auth/validation.js';
 const body = (schema) => ({
   required: true,
@@ -136,6 +137,33 @@ Object.assign(paths, {
       tags: ['auth'],
       summary: 'Current user and role permissions',
       security: secured,
+      responses,
+    },
+  },
+  '/auth/register': {
+    post: {
+      tags: ['auth'],
+      summary:
+        'Request team registration and send an email OTP; no account or session yet',
+      requestBody: body(jsonSchema(registerSchema)),
+      responses: { ...responses, 202: success },
+    },
+  },
+  '/auth/verify-registration': {
+    post: {
+      tags: ['auth'],
+      summary:
+        'Verify registration email and create an inactive Staff account pending owner approval',
+      requestBody: body(jsonSchema(verifyOtpSchema)),
+      responses: { ...responses, 201: success },
+    },
+  },
+  '/auth/resend-registration-otp': {
+    post: {
+      tags: ['auth'],
+      summary:
+        'Resend a registration code after the cooldown and rotate challengeId',
+      requestBody: body(jsonSchema(resendOtpSchema)),
       responses,
     },
   },

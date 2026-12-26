@@ -24,14 +24,14 @@ export function emailTransport() {
     });
   return transport;
 }
-export async function sendLoginOtp(email, otp) {
+export async function sendLoginOtp(email, otp, purpose = 'sign-in') {
   const mailer = emailTransport();
   try {
     const result = await mailer.sendMail({
       from: { name: env.SMTP_FROM_NAME, address: env.SMTP_FROM_EMAIL },
       to: email,
-      subject: 'Your AgriDesk sign-in verification code',
-      text: `Your AgriDesk sign-in code is: ${otp}\n\nThis code expires in ${env.OTP_EXPIRES_MINUTES} minutes and can be used once. Do not share it. If you did not request this code, ignore this email.`,
+      subject: `Your AgriDesk ${purpose} verification code`,
+      text: `Your AgriDesk ${purpose} code is: ${otp}\n\nThis code expires in ${env.OTP_EXPIRES_MINUTES} minutes and can be used once. Do not share it. If you did not request this code, ignore this email.`,
     });
     if (!result.accepted?.length || result.rejected?.length)
       throw new Error('Recipient rejected');

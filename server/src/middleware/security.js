@@ -64,11 +64,17 @@ export async function authenticate(req, _res, next) {
     req.user = user;
     next();
   } catch (error) {
-    next(
-      error.status
-        ? error
-        : new ApiError(401, 'Session has expired. Please sign in.'),
-    );
+    if (
+      [
+        'JsonWebTokenError',
+        'TokenExpiredError',
+        'NotBeforeError',
+        'CastError',
+      ].includes(error.name)
+    )
+      return next(new ApiError(401, 'Session has expired. Please sign in.'));
+    // Infrastructure failures must not masquerade as invalid sessions or successful logout.
+    next(error);
   }
 }
 export const authorize = (permission) => (req, _res, next) =>
