@@ -9,6 +9,7 @@ export function ReferenceSelect({
   multiple = false,
   label,
 }) {
+  const [selected, setSelected] = useState(null);
   const [search, setSearch] = useState('');
   const { data, error, loading } = useApi(
     `/${resource}`,
@@ -16,7 +17,13 @@ export function ReferenceSelect({
   );
   const items = Array.isArray(data) ? data : data?.items || [];
   const extras = (
-    Array.isArray(initial) ? initial : initial ? [initial] : []
+    selected && selected._id === value
+      ? [selected]
+      : Array.isArray(initial)
+        ? initial
+        : initial
+          ? [initial]
+          : []
   ).filter(
     (i) => typeof i === 'object' && !items.some((item) => item._id === i._id),
   );
@@ -33,13 +40,17 @@ export function ReferenceSelect({
       <select
         aria-label={label}
         value={value || (multiple ? [] : '')}
-        onChange={(e) =>
+        onChange={(e) => {
+          if (!multiple)
+            setSelected(
+              [...extras, ...items].find((item) => item._id === e.target.value),
+            );
           onChange(
             multiple
               ? Array.from(e.target.selectedOptions, (o) => o.value)
               : e.target.value,
-          )
-        }
+          );
+        }}
         required={required}
         multiple={multiple}
         size={multiple ? 4 : undefined}
@@ -51,7 +62,11 @@ export function ReferenceSelect({
         )}
         {[...extras, ...items].map((item) => (
           <option key={item._id} value={item._id}>
-            {item.name || item.identifier}
+            {resource === 'villages'
+              ? [item.name, item.district, item.state]
+                  .filter(Boolean)
+                  .join(', ')
+              : item.name || item.identifier}
           </option>
         ))}
       </select>
