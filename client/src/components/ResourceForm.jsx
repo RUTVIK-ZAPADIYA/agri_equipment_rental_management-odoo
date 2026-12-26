@@ -1,3 +1,4 @@
+import { LocationFields, VillagePicker } from './LocationFields';
 import { useState } from 'react';
 import {
   Dialog,
@@ -107,64 +108,36 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
         </DialogDescription>
         <form onSubmit={submit}>
           <div className="form-grid">
-            {config.fields.map((field) => (
-              <FieldInput
-                key={field.key}
-                label={field.label}
-                required={field.required || (!record && field.requiredOnCreate)}
-                error={errors[field.key]}
-              >
-                {field.reference ? (
-                  <ReferenceSelect
-                    resource={field.reference}
-                    label={field.label}
+            {resource === 'villages' && (
+              <LocationFields
+                location={values}
+                errors={errors}
+                onChange={(changes) => setValues((v) => ({ ...v, ...changes }))}
+              />
+            )}
+            {config.fields
+              .filter(
+                (field) =>
+                  resource !== 'villages' ||
+                  !['name', 'state', 'district'].includes(field.key),
+              )
+              .map((field) =>
+                field.reference === 'villages' ? (
+                  <VillagePicker
+                    key={field.key}
                     value={values[field.key]}
-                    initial={record?.[field.key]}
+                    initial={record?.village}
+                    error={errors.village}
                     onChange={(v) => update(field.key, v)}
-                    required={field.required}
-                    multiple={field.type === 'multiselect'}
-                  />
-                ) : field.type === 'select' ? (
-                  <select
-                    value={values[field.key]}
-                    onChange={(e) => update(field.key, e.target.value)}
-                    required={field.required}
-                  >
-                    {field.options.map((o) => (
-                      <option key={o}>{o}</option>
-                    ))}
-                  </select>
-                ) : field.type === 'textarea' ? (
-                  <textarea
-                    rows={3}
-                    maxLength={500}
-                    value={values[field.key]}
-                    onChange={(e) => update(field.key, e.target.value)}
                   />
                 ) : (
-                  <input
-                    type={
-                      field.type === 'money' ? 'number' : field.type || 'text'
-                    }
-                    value={
-                      field.type === 'checkbox' ? undefined : values[field.key]
-                    }
-                    checked={
-                      field.type === 'checkbox'
-                        ? Boolean(values[field.key])
-                        : undefined
-                    }
-                    onChange={(e) =>
-                      update(
-                        field.key,
-                        field.type === 'checkbox'
-                          ? e.target.checked
-                          : e.target.value,
-                      )
-                    }
+                  <FieldInput
+                    key={field.key}
+                    label={field.label}
                     required={
                       field.required || (!record && field.requiredOnCreate)
                     }
+<<<<<<< HEAD
                     min={
                       ['money', 'number'].includes(field.type) ? 0 : undefined
                     }
@@ -201,6 +174,86 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
                 {field.hint && <small>{field.hint}</small>}
               </FieldInput>
             ))}
+=======
+                    error={errors[field.key]}
+                  >
+                    {field.reference ? (
+                      <ReferenceSelect
+                        resource={field.reference}
+                        label={field.label}
+                        value={values[field.key]}
+                        initial={record?.[field.key]}
+                        onChange={(v) => update(field.key, v)}
+                        required={field.required}
+                        multiple={field.type === 'multiselect'}
+                      />
+                    ) : field.type === 'select' ? (
+                      <select
+                        value={values[field.key]}
+                        onChange={(e) => update(field.key, e.target.value)}
+                        required={field.required}
+                      >
+                        {field.options.map((o) => (
+                          <option key={o}>{o}</option>
+                        ))}
+                      </select>
+                    ) : field.type === 'textarea' ? (
+                      <textarea
+                        rows={3}
+                        maxLength={500}
+                        value={values[field.key]}
+                        onChange={(e) => update(field.key, e.target.value)}
+                      />
+                    ) : (
+                      <input
+                        type={
+                          field.type === 'money'
+                            ? 'number'
+                            : field.type || 'text'
+                        }
+                        value={
+                          field.type === 'checkbox'
+                            ? undefined
+                            : values[field.key]
+                        }
+                        checked={
+                          field.type === 'checkbox'
+                            ? Boolean(values[field.key])
+                            : undefined
+                        }
+                        onChange={(e) =>
+                          update(
+                            field.key,
+                            field.type === 'checkbox'
+                              ? e.target.checked
+                              : e.target.value,
+                          )
+                        }
+                        required={
+                          field.required || (!record && field.requiredOnCreate)
+                        }
+                        min={
+                          ['money', 'number'].includes(field.type)
+                            ? 0
+                            : undefined
+                        }
+                        step={
+                          ['money', 'number'].includes(field.type)
+                            ? 'any'
+                            : undefined
+                        }
+                        maxLength={field.type === 'password' ? 72 : 500}
+                        minLength={field.type === 'password' ? 12 : undefined}
+                        autoComplete={
+                          field.type === 'password' ? 'new-password' : undefined
+                        }
+                      />
+                    )}
+                    {field.hint && <small>{field.hint}</small>}
+                  </FieldInput>
+                ),
+              )}
+>>>>>>> b58abba530b855929a918b479343618e69a8ecee
           </div>
           {error && (
             <p className="form-error" role="alert">

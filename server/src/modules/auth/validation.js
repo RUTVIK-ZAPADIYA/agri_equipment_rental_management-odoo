@@ -24,3 +24,15 @@ export const verifyOtpSchema = z
   })
   .strict();
 export const resendOtpSchema = z.object({ challengeId }).strict();
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email().toLowerCase(),
+}).strict();
+export const resetPasswordSchema = registerSchema.pick({
+  password: true,
+  confirmPassword: true,
+}).extend({
+  challengeId,
+  otp: verifyOtpSchema.shape.otp,
+}).refine((data) => data.password === data.confirmPassword, {
+  path: ['confirmPassword'], message: 'Passwords do not match.',
+});

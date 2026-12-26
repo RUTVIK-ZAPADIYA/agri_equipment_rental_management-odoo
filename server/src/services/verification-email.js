@@ -7,8 +7,11 @@ const bannerId = 'fields@agridesk';
 export function verificationEmail(otp, purpose) {
   if (!/^\d{6}$/.test(otp)) throw new Error('Invalid verification code');
   const registering = purpose === 'registration';
-  const title = registering ? 'Verify your email' : 'Confirm your sign-in';
-  const instructions = registering
+  const resetting = purpose === 'password reset';
+  const title = resetting ? 'Reset your password' : registering ? 'Verify your email' : 'Confirm your sign-in';
+  const instructions = resetting
+    ? 'Enter this code on the password reset screen and choose a strong new password for your AgriDesk account.'
+    : registering
     ? 'Enter this code on the registration screen to verify your email and request access from the business owner.'
     : 'Enter this code on the sign-in screen to open your AgriDesk workspace.';
   const safety = registering
@@ -16,7 +19,7 @@ export function verificationEmail(otp, purpose) {
     : 'If you didn’t try to sign in, change your password and contact your business owner.';
   const minutes = env.OTP_EXPIRES_MINUTES;
   const expiry = `Expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
-  const label = registering ? 'registration' : 'sign-in';
+  const label = resetting ? 'password reset' : registering ? 'registration' : 'sign-in';
   return {
     subject: `Your AgriDesk ${label} verification code`,
     text: `Your AgriDesk ${label} code is: ${otp}\n\n${instructions}\n\n${expiry}. Use it once and keep it private.\n\n${safety}`,
