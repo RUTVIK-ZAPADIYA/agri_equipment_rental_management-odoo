@@ -64,13 +64,18 @@ authRouter.post('/resend-otp', otpLimit, async (req, res) =>
   }),
 );
 authRouter.post('/forgot-password', loginLimit, async (req, res) =>
-  res.set('Cache-Control', 'no-store').status(202).json({
-    success: true, data: await forgotPassword(forgotPasswordSchema.parse(req.body)),
-  }),
+  res
+    .set('Cache-Control', 'no-store')
+    .status(202)
+    .json({
+      success: true,
+      data: await forgotPassword(forgotPasswordSchema.parse(req.body)),
+    }),
 );
 authRouter.post('/reset-password', otpLimit, async (req, res) =>
   res.set('Cache-Control', 'no-store').json({
-    success: true, data: await resetPassword(resetPasswordSchema.parse(req.body)),
+    success: true,
+    data: await resetPassword(resetPasswordSchema.parse(req.body)),
   }),
 );
 authRouter.post('/resend-registration-otp', otpLimit, async (req, res) =>

@@ -77,7 +77,9 @@ export async function startMailbox() {
 export function deliveredCode(email) {
   const message = mailbox.messages.findLast((item) => item.to === email);
   if (!message) throw new Error(`No test email delivered to ${email}`);
-  const code = message.raw.match(/(?:sign-in|registration|password reset) code is: (\d{6})/);
+  const code = message.raw.match(
+    /(?:sign-in|registration|password reset) code is: (\d{6})/,
+  );
   if (!code) throw new Error('Verification code missing from email.');
   return code[1];
 }
