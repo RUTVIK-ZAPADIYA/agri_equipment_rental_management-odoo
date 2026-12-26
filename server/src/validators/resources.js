@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { roles } from '../config/permissions.js';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy.js';
 export const id = z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid record.');
 const text = z.string().trim().max(500);
 const required = text.min(1, 'This field is required.');
@@ -10,6 +14,7 @@ const phone = z
 const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const password = z
   .string()
+  .refine(isStrongPassword, passwordRequirement)
   .min(12)
   .max(72)
   .refine(
@@ -103,7 +108,7 @@ export const schemas = {
 export const loginSchema = z
   .object({
     email: z.email().toLowerCase(),
-    password: z.string().min(1).max(72),
+    password,
   })
   .strict();
 export const listSchema = z

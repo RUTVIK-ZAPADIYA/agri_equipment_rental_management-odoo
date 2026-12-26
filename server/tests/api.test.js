@@ -105,7 +105,7 @@ describe('Authentication and HTTP security', () => {
     for (const email of ['owner@agri.test', 'missing@agri.test']) {
       const r = await mutate(request(app), 'post', '/auth/login', {
         email,
-        password: 'wrong',
+        password: 'Wrong-password-2026',
       });
       expect(r.status).toBe(401);
       expect(r.body.error.message).toBe('Email or password is incorrect.');

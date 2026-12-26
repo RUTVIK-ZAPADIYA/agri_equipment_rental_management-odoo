@@ -4,6 +4,10 @@ import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 import { Button } from '../components/ui/button';
 import { FieldInput } from '../components/common';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy';
 export function Login() {
   const [email, setEmail] = useState('');
   const [mode, setMode] = useState('login');
@@ -48,6 +52,10 @@ export function Login() {
           setOtp('');
         }
       } else {
+        if (!isStrongPassword(password)) {
+          setError(passwordRequirement);
+          return;
+        }
         if (mode === 'register') {
           if (password !== confirmPassword) {
             setError('Passwords do not match.');
@@ -193,10 +201,13 @@ export function Login() {
                         }
                         placeholder="Enter your password"
                         value={password}
+                        aria-invalid={
+                          password.length > 0 && !isStrongPassword(password)
+                        }
+                        aria-describedby="password-feedback"
                         onChange={(e) => setPassword(e.target.value)}
                         required
                         maxLength={72}
-                        minLength={mode === 'register' ? 12 : undefined}
                       />
                       <button
                         type="button"
@@ -206,6 +217,19 @@ export function Login() {
                         {show ? <EyeOff size={18} /> : <Eye size={18} />}
                       </button>
                     </div>
+                    <small
+                      id="password-feedback"
+                      role="status"
+                      className={
+                        password && !isStrongPassword(password)
+                          ? 'password-warning'
+                          : undefined
+                      }
+                    >
+                      {password && isStrongPassword(password)
+                        ? 'Strong password.'
+                        : passwordRequirement}
+                    </small>
                   </FieldInput>
                   {mode === 'register' && (
                     <FieldInput label="Confirm password" required>
@@ -214,7 +238,6 @@ export function Login() {
                         autoComplete="new-password"
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
-                        minLength={12}
                         maxLength={72}
                         required
                       />

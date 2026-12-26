@@ -11,6 +11,10 @@ import { ReferenceSelect } from './ReferenceSelect';
 import { api } from '../services/api';
 import { errorMessage } from '../utils/format';
 import { useToasts } from '../store/toasts';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy';
 export function ResourceForm({ resource, config, record, onClose, onSaved }) {
   const [values, setValues] = useState(() =>
     Object.fromEntries(
@@ -33,6 +37,16 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
   const update = (key, value) => setValues((v) => ({ ...v, [key]: value }));
   async function submit(event) {
     event.preventDefault();
+    const weakPassword = config.fields.find(
+      (field) =>
+        field.type === 'password' &&
+        values[field.key] &&
+        !isStrongPassword(values[field.key]),
+    );
+    if (weakPassword) {
+      setErrors({ [weakPassword.key]: passwordRequirement });
+      return;
+    }
     setBusy(true);
     setError('');
     setErrors({});
@@ -160,11 +174,29 @@ export function ResourceForm({ resource, config, record, onClose, onSaved }) {
                         : undefined
                     }
                     maxLength={field.type === 'password' ? 72 : 500}
-                    minLength={field.type === 'password' ? 12 : undefined}
+                    aria-invalid={
+                      field.type === 'password' &&
+                      Boolean(values[field.key]) &&
+                      !isStrongPassword(values[field.key])
+                    }
                     autoComplete={
                       field.type === 'password' ? 'new-password' : undefined
                     }
                   />
+                )}
+                {field.type === 'password' && values[field.key] && (
+                  <small
+                    role="status"
+                    className={
+                      !isStrongPassword(values[field.key])
+                        ? 'password-warning'
+                        : undefined
+                    }
+                  >
+                    {isStrongPassword(values[field.key])
+                      ? 'Strong password.'
+                      : passwordRequirement}
+                  </small>
                 )}
                 {field.hint && <small>{field.hint}</small>}
               </FieldInput>

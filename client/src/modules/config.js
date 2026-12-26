@@ -216,7 +216,7 @@ export const modules = {
         label: 'Password',
         type: 'password',
         requiredOnCreate: true,
-        hint: '12–72 characters. Leave blank when editing to keep the current password.',
+        hint: 'Use 12–72 characters with uppercase, lowercase, a number, and a symbol. Leave blank when editing to keep the current password.',
       },
       {
         key: 'role',

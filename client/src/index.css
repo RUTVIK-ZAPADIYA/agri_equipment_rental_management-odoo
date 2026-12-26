@@ -1720,3 +1720,6 @@ td a:hover {
     scroll-behavior: auto !important;
   }
 }
+.form-field small.password-warning {
+  color: #b42318;
+}
