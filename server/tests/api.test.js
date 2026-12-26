@@ -105,7 +105,7 @@ describe('Authentication and HTTP security', () => {
     for (const email of ['owner@agri.test', 'missing@agri.test']) {
       const r = await mutate(request(app), 'post', '/auth/login', {
         email,
-        password: 'wrong',
+        password: 'Wrong-password-2026',
       });
       expect(r.status).toBe(401);
       expect(r.body.error.message).toBe('Email or password is incorrect.');
@@ -1186,4 +1186,23 @@ describe('Every Phase 1 CRUD resource after OTP authentication', () => {
       (await definitions[resource].model.findById(id)).deletedAt,
     ).toBeTruthy();
   });
+});
+
+test('farmer location creates one village and reuses it when edited', async () => {
+  const location = { state: 'Gujarat', district: 'Anand', name: 'Gana' };
+  const response = await create('/farmers', {
+    name: 'Directory test',
+    phone: '9912345678',
+    village: location,
+  });
+  expect(response.status).toBe(201);
+  const saved = response.body.data;
+  expect(await M.Village.findById(saved.village).lean()).toMatchObject(
+    location,
+  );
+  const changed = await patch('/farmers/' + saved._id, {
+    village: { ...location, name: 'gana' },
+  });
+  expect(changed.status).toBe(200);
+  expect(changed.body.data.village).toBe(saved.village);
 });

@@ -2,5 +2,9 @@ node_modules
 dist
 coverage
 package-lock.json
+<<<<<<< HEAD
 server/.local-replica
 server/.test-data
+=======
+client/public/locations.json
+>>>>>>> 6fbf801dc220552f29146a514cf582902b9d7d12

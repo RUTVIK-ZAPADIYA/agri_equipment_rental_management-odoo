@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { roles } from '../config/permissions.js';
+import {
+  isStrongPassword,
+  passwordRequirement,
+} from '../../../shared/password-policy.js';
 export const id = z.string().regex(/^[a-f\d]{24}$/i, 'Select a valid record.');
 const text = z.string().trim().max(500);
 const required = text.min(1, 'This field is required.');
@@ -10,6 +14,7 @@ const phone = z
 const amount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const password = z
   .string()
+  .refine(isStrongPassword, passwordRequirement)
   .min(12)
   .max(72)
   .refine(
@@ -17,6 +22,10 @@ const password = z
     'Password must be at most 72 UTF-8 bytes.',
   );
 const positive = z.number().positive().max(1e9);
+const villageReference = z.union([
+  id,
+  z.object({ state: required, district: required, name: required }).strict(),
+]);
 export const schemas = {
   villages: z
     .object({
@@ -38,7 +47,7 @@ export const schemas = {
       alternatePhone: phone.or(z.literal('')).optional(),
       email: z.email().or(z.literal('')).optional(),
       address: text.optional(),
-      village: id,
+      village: villageReference,
       notes: text.optional(),
     })
     .strict(),
@@ -46,7 +55,7 @@ export const schemas = {
     .object({
       identifier: required,
       farmer: id,
-      village: id,
+      village: villageReference,
       areaAcres: positive.optional(),
       areaBigha: positive.optional(),
       location: text.optional(),
@@ -107,7 +116,7 @@ export const schemas = {
 export const loginSchema = z
   .object({
     email: z.email().toLowerCase(),
-    password: z.string().min(1).max(72),
+    password,
   })
   .strict();
 export const listSchema = z

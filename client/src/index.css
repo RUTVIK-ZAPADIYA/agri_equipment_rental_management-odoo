@@ -21,3 +21,6 @@
   --color-input: var(--line-strong);
   --color-ring: var(--focus);
 }
+.form-field small.password-warning {
+  color: #b42318;
+}

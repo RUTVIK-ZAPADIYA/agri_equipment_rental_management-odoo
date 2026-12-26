@@ -21,7 +21,12 @@ import { User } from '../../models/index.js';
 import { permissions } from '../../config/permissions.js';
 import { env } from '../../config/env.js';
 import { audit } from '../../services/audit.js';
+<<<<<<< HEAD
 import { requestRecovery, resetPassword } from './recovery.js';
+=======
+import { forgotPassword, resetPassword } from './password-reset-service.js';
+import { forgotPasswordSchema, resetPasswordSchema } from './validation.js';
+>>>>>>> 6fbf801dc220552f29146a514cf582902b9d7d12
 export const authRouter = Router();
 const loginLimit = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -71,6 +76,21 @@ authRouter.post('/resend-otp', otpLimit, async (req, res) =>
   res.set('Cache-Control', 'no-store').json({
     success: true,
     data: await resendOtp(resendOtpSchema.parse(req.body)),
+  }),
+);
+authRouter.post('/forgot-password', loginLimit, async (req, res) =>
+  res
+    .set('Cache-Control', 'no-store')
+    .status(202)
+    .json({
+      success: true,
+      data: await forgotPassword(forgotPasswordSchema.parse(req.body)),
+    }),
+);
+authRouter.post('/reset-password', otpLimit, async (req, res) =>
+  res.set('Cache-Control', 'no-store').json({
+    success: true,
+    data: await resetPassword(resetPasswordSchema.parse(req.body)),
   }),
 );
 authRouter.post('/resend-registration-otp', otpLimit, async (req, res) =>
