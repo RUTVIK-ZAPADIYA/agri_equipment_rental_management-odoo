@@ -1,21 +1,19 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Archive, Pencil, Plus, ShieldCheck } from 'lucide-react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Archive, Pencil, Plus, ShieldCheck, UserPlus } from 'lucide-react';
 import { modules } from '../modules/config';
 import { recordDetails, titleOf } from '../modules/record';
 import { useAuth } from '../store/auth';
+import { api } from '../services/api';
 import { Button } from '../components/ui/button';
 import { Sheet } from '../components/ui/sheet';
 import { DataTable } from '../components/table/DataTable';
 import { Deactivate } from '../components/Deactivate';
 import { ResourceForm } from '../components/ResourceForm';
-<<<<<<< Updated upstream
 import { BookingForm } from '../components/BookingForm';
-import { ServiceCard, ServicePhoto } from '../components/ServiceCard';
-=======
+import { ServiceCard } from '../components/ServiceCard';
 import { SectionTabs } from '../components/shell/SectionTabs';
 import { SheetActions } from '../components/SheetActions';
->>>>>>> Stashed changes
 import { Permissions } from './users/Permissions';
 import { AccountActivity } from './users/AccountActivity';
 import { Details, PageHeader } from '../components/common';
@@ -29,38 +27,15 @@ function MemberSheet({ record, actions, onClose }) {
       onClose={onClose}
       footer={actions.length > 0 && <SheetActions actions={actions} />}
     >
-<<<<<<< Updated upstream
-      {resource === 'equipment' && record.imageUrl && (
-        <img
-          className="record-photo"
-          src={record.imageUrl}
-          alt={record.name}
-          loading="lazy"
-        />
-      )}
-      {resource === 'rental-services' && <ServicePhoto service={record} />}
-      {history.loading && !history.data ? (
-        <Loading rows={1} />
-      ) : (
-        history.data && (
-          <dl className="mini-figures">
-            {figures[resource](history.data).map(([label, value]) => (
-              <div key={label}>
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )
-      )}
-      <Details items={recordDetails(config, record)} />
-      {resource === 'users' && canAudit && (
-        <AccountActivity user={record._id} />
-      )}
-=======
-      <Details items={recordDetails(modules.users, record)} />
+      <Details
+        items={recordDetails(modules.users, record).filter(
+          // Only the record that belongs to this role.
+          ([label]) =>
+            label !==
+            (record.role === 'Farmer' ? 'Employee record' : 'Farmer record'),
+        )}
+      />
       {canAudit && <AccountActivity user={record._id} />}
->>>>>>> Stashed changes
     </Sheet>
   );
 }
@@ -72,13 +47,18 @@ export function ResourcePage({ resource }) {
   const me = useAuth((s) => s.user);
   const canWrite = can(`${resource}:write`);
   const members = resource === 'users';
+  // Services are shown as photo cards with their own menu.
+  const cards = resource === 'rental-services';
+  const canArchive = can('records:delete');
   const [editor, setEditor] = useState(null);
   const [archiving, setArchiving] = useState(null);
   const [open, setOpen] = useState(null);
+  const [service, setService] = useState(null);
   const [granting, setGranting] = useState(null);
   const [revision, setRevision] = useState(0);
   const refresh = () => setRevision((r) => r + 1);
-  const creating = canWrite && search.get('new') === '1';
+  // New team members have a page of their own.
+  const creating = canWrite && !members && search.get('new') === '1';
   const closeEditor = () => {
     setEditor(null);
     if (creating) setSearch({}, { replace: true });
@@ -96,7 +76,7 @@ export function ResourcePage({ resource }) {
           primary: true,
           onSelect: then(setEditor),
         },
-        open.role !== 'Owner' &&
+        !['Owner', 'Farmer'].includes(open.role) &&
           can('users:permissions') && {
             label: 'Permissions',
             icon: ShieldCheck,
@@ -111,12 +91,41 @@ export function ResourcePage({ resource }) {
           },
       ].filter(Boolean)
     : [];
-  const add = canWrite && (
-    <Button onClick={() => setEditor({})}>
-      <Plus size={16} />
-      Add {config.singular}
-    </Button>
-  );
+  const cardActions = (row) =>
+    [
+      row.active &&
+        can('bookings:write') && {
+          label: 'Create booking',
+          icon: Plus,
+          onSelect: () => setService(row),
+        },
+      canWrite && {
+        label: 'Edit',
+        icon: Pencil,
+        onSelect: () => setEditor(row),
+      },
+      canArchive && {
+        label: 'Deactivate',
+        icon: Archive,
+        tone: 'danger',
+        onSelect: () => setArchiving(row),
+      },
+    ].filter(Boolean);
+  const add = members
+    ? canWrite && (
+        <Button asChild>
+          <Link to="/enroll">
+            <UserPlus size={16} />
+            Enroll staff
+          </Link>
+        </Button>
+      )
+    : canWrite && (
+        <Button onClick={() => setEditor({})}>
+          <Plus size={16} />
+          Add {config.singular}
+        </Button>
+      );
   return (
     <>
       <PageHeader title={config.title}>{add}</PageHeader>
@@ -129,7 +138,22 @@ export function ResourcePage({ resource }) {
         filters={config.filters}
         initial={status ? { status } : undefined}
         serverSearch
-        card={resource === 'rental-services' ? ServiceCard : undefined}
+        card={cards ? ServiceCard : undefined}
+        rowActions={cards ? cardActions : undefined}
+        bulkActions={
+          cards && canArchive
+            ? [
+                {
+                  label: 'Deactivate',
+                  icon: Archive,
+                  tone: 'danger',
+                  confirm: (n) =>
+                    `${n} ${n === 1 ? 'service' : 'services'} will leave the active lists. History is kept. Services still in use are skipped.`,
+                  run: (row) => api.delete(`/${resource}/${row._id}`),
+                },
+              ]
+            : undefined
+        }
         searchLabel={config.search}
         rowName={titleOf}
         onOpen={
@@ -165,6 +189,9 @@ export function ResourcePage({ resource }) {
           onClose={closeEditor}
           onSaved={refresh}
         />
+      )}
+      {service && (
+        <BookingForm service={service} onClose={() => setService(null)} />
       )}
       {archiving && (
         <Deactivate

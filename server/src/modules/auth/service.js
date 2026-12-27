@@ -135,7 +135,7 @@ export async function requestSignIn(credentials) {
     user.active,
     403,
     user.registrationStatus === 'Pending Approval'
-      ? 'Your registration is awaiting approval from the business owner.'
+      ? 'Your registration is waiting for our office to approve it.'
       : 'Your account is inactive. Contact the business owner.',
   );
   return issueChallenge(user, await LoginChallenge.findOne({ user: user._id }));

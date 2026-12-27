@@ -18,13 +18,26 @@ const screens = {
   Operator: lazy(() => import('./portals/operator/OperatorPortal')),
   Mechanic: lazy(() => import('./portals/MechanicPortal')),
 };
-// Farmers open these from a private link and have no account.
+// Farmers sign in here with a session of their own, apart from the team's.
+const FarmerPortal = lazy(() => import('./portals/farmer/FarmerPortal'));
+// These open from a private link, without signing in.
 const farmerPages = {
   '/field-confirmation': FarmerConfirmation,
   '/rental-request': RentalRequest,
   '/bill': BillPage,
 };
+const fallback = (
+  <div className="initial-loading">
+    <Loading rows={3} />
+  </div>
+);
 export default function App() {
+  if (/^\/farmer(\/|$)/.test(location.pathname))
+    return (
+      <Suspense fallback={fallback}>
+        <FarmerPortal />
+      </Suspense>
+    );
   const Page = farmerPages[location.pathname] || Workspace;
   return <Page />;
 }
@@ -43,11 +56,6 @@ function Workspace() {
       window.removeEventListener('online', recheck);
     };
   }, [initialize, clear]);
-  const fallback = (
-    <div className="initial-loading">
-      <Loading rows={3} />
-    </div>
-  );
   return (
     <>
       <Suspense fallback={fallback}>

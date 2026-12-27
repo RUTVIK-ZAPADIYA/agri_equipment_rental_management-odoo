@@ -60,7 +60,7 @@ export function NewJobBanner({ notices }) {
 }
 /** Browsers only ask for permission after a tap, so the operator is offered one. */
 export function AllowNotifications({ explain = false }) {
-  const { state, push } = usePermission();
+  const { state, push, connecting } = usePermission();
   const toast = useToasts((s) => s.add);
   if (state === 'default')
     return (
@@ -83,7 +83,9 @@ export function AllowNotifications({ explain = false }) {
       {state === 'granted'
         ? push
           ? 'New job notifications are on for this device, even when the portal is closed.'
-          : 'New job notifications are on for this device while the portal is open.'
+          : connecting
+            ? 'Connecting this device to new job notifications… Keep the portal open for a moment.'
+            : 'New job notifications are on for this device while the portal is open.'
         : 'New job notifications are blocked. Allow them for this site in the browser settings.'}
     </p>
   );

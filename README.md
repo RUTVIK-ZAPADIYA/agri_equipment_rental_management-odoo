@@ -31,7 +31,7 @@ The people are invented. Their email addresses cannot receive mail, their phone 
 ## Workflows
 
 1. Register villages, travel distances, and the **local** acres-per-bigha conversion if known.
-2. Add farmers and associate them with villages. Farmers are customers and do not gain application accounts.
+2. Add farmers and associate them with villages. Farmers are customers, not team members. They can use the [farmer portal](docs/portals.md#farmer-portal) at `/farmer`.
 3. Add each farmer’s fields on the farmer’s page. Enter acres, or bigha with the village’s factor.
 4. Register equipment, purchase details, category, operating status, location, and engine hours.
 5. Configure rental services. Every service is charged by the hour. A changed rate needs a reason and starts a new rate version.
@@ -70,5 +70,5 @@ npm.cmd audit
 - [Workspace design system and shared components](docs/design-system.md)
 - [Public website, tractor animation and content replacement](docs/website.md)
 - [Email OTP configuration and login/logout workflow](docs/email-otp.md)
-- [Register from the login page and approve team access](docs/registration.md)
+- [Farmers create their own account; the owner enrolls the team](docs/registration.md)
 - [Historical Phase 1 report](docs/phase-1-report.md)

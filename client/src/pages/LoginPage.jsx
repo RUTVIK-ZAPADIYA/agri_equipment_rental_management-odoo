@@ -35,6 +35,9 @@ export default function LoginPage() {
             </p>
           )}
           <Login />
+          <a className="lg-farmer" href="/farmer">
+            Are you a farmer? Sign in here
+          </a>
         </div>
       </main>
     </div>

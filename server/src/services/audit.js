@@ -28,7 +28,7 @@ export async function audit(
     [
       {
         actor: req.user?._id,
-        role: req.user?.role,
+        role: req.user?.role || (req.farmer && 'Farmer'),
         action,
         resource,
         resourceId: record?._id,

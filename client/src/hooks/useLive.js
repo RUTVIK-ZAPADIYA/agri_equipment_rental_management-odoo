@@ -18,11 +18,15 @@ export function useLiveConnection() {
     if (channel) channel.onmessage = (event) => announce(event.data);
     const stop = new AbortController();
     const share = (detail) => {
+      // An event may still be on its way when the page is left.
+      if (stop.signal.aborted) return;
       announce(detail);
       channel?.postMessage(detail);
     };
     const listen = () =>
       new Promise((resolve) => {
+        // The turn can arrive just after leaving; keeping it would silence every tab.
+        if (stop.signal.aborted) return resolve();
         let source;
         let timer;
         let opened = false;

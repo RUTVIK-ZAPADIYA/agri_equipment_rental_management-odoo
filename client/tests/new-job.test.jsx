@@ -14,6 +14,7 @@ import {
 } from '../src/portals/operator/NewJob';
 import {
   freshJobs,
+  keepPushConnected,
   signalNewJob,
   usePermission,
 } from '../src/portals/operator/jobAlerts';
@@ -115,4 +116,56 @@ test('permission is asked for only after a tap', async () => {
   expect(requestPermission).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText('Turn on new job notifications'));
   expect(await screen.findByText(/are on for this device/)).toBeTruthy();
+});
+
+test('a device is registered one attempt at a time, again after a failure', async () => {
+  jest.useFakeTimers();
+  const endpoint = 'https://fcm.googleapis.com/fcm/send/x';
+  const key = Uint8Array.from([1, 2, 3]);
+  let device = null;
+  const pushManager = {
+    getSubscription: jest.fn(async () => device),
+    subscribe: jest
+      .fn()
+      .mockRejectedValueOnce(new Error('push service error'))
+      .mockImplementation(async () => {
+        await Promise.resolve();
+        device = {
+          options: { applicationServerKey: key.buffer },
+          toJSON: () => ({ endpoint, keys: {} }),
+        };
+        return device;
+      }),
+  };
+  globalThis.PushManager = class {};
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { ready: Promise.resolve({ pushManager }) },
+  });
+  jest
+    .spyOn(api, 'get')
+    .mockResolvedValue({ data: { data: { publicKey: 'AQID' } } });
+  const post = jest.spyOn(api, 'post').mockResolvedValue({ data: {} });
+  const stop = keepPushConnected();
+  try {
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(usePermission.getState()).toMatchObject({
+      push: false,
+      connecting: false,
+    });
+    await jest.advanceTimersByTimeAsync(60000);
+    expect(usePermission.getState().push).toBe(true);
+    expect(post).toHaveBeenCalledWith('/push/devices', { endpoint, keys: {} });
+    device = null;
+    // React may start this twice at once, for example after a sign-in.
+    keepPushConnected()();
+    keepPushConnected()();
+    await jest.advanceTimersByTimeAsync(1000);
+    expect(pushManager.subscribe).toHaveBeenCalledTimes(3);
+  } finally {
+    stop();
+    jest.useRealTimers();
+    delete navigator.serviceWorker;
+    delete globalThis.PushManager;
+  }
 });

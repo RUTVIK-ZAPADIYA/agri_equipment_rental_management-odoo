@@ -5,6 +5,12 @@ export const ref = (key, label, resource, optional = false) => [
   resource,
   optional,
 ];
+/** Someone who can really do this work, so the choice is never refused later. */
+const person = (key, label, jobTitle) => [
+  ...ref(key, label, 'operations/employees'),
+  { params: () => ({ active: 'true', ...(jobTitle ? { jobTitle } : {}) }) },
+];
+const taskWorkers = { params: () => ({ can: 'tasks:work' }) };
 export const select = (key, label, choices) => [key, label, 'select', choices];
 export const num = (key, label) => [key, label, 'number'];
 export const cash = (key, label, optional = false) => [
@@ -47,7 +53,10 @@ export const taskForm = command('task', 'New task or inquiry', [
   ['channel', 'Contacted by', 'select', channels, true],
   [
     ...ref('assignee', 'Assign to', 'users', true),
-    { when: (v, can) => can('tasks:assign') && can('users:read') },
+    {
+      ...taskWorkers,
+      when: (v, can) => can('tasks:assign') && can('users:read'),
+    },
   ],
   ['dueAt', 'Due', 'datetime-local', null, true],
   ['details', 'Details', 'textarea', null, true],
@@ -57,7 +66,7 @@ export const absenceForm = command(
   'absence',
   'Record operator absence',
   [
-    ref('employee', 'Operator', 'operations/employees'),
+    person('employee', 'Operator', 'Operator'),
     ['startAt', 'From', 'datetime-local'],
     ['endAt', 'Until', 'datetime-local'],
     ['reason', 'Reason'],
@@ -212,7 +221,7 @@ export const areas = {
             command(
               'assignTask',
               'Assign',
-              [ref('assignee', 'Assign to', 'users')],
+              [[...ref('assignee', 'Assign to', 'users'), taskWorkers]],
               { data: { task: t._id }, permission: 'tasks:assign' },
             ),
           ]
@@ -259,7 +268,7 @@ export const areas = {
         { idempotent: true },
       ),
       command('attendance', 'Record attendance', [
-        ref('employee', 'Employee', 'operations/employees'),
+        person('employee', 'Employee'),
         ['day', 'Work date', 'date'],
         num('minutes', 'Minutes worked'),
       ]),
@@ -289,7 +298,7 @@ export const areas = {
         'Schedule service',
         [
           ref('equipment', 'Equipment', 'equipment'),
-          ref('mechanic', 'Mechanic', 'operations/employees'),
+          person('mechanic', 'Mechanic', 'Mechanic'),
           select('kind', 'Work type', ['Preventive', 'Breakdown']),
           ['description', 'Description'],
           [
@@ -323,7 +332,7 @@ export const areas = {
       const assign = command(
         'assignRepair',
         'Assign mechanic',
-        [ref('mechanic', 'Mechanic', 'operations/employees')],
+        [person('mechanic', 'Mechanic', 'Mechanic')],
         { data, permission: 'dispatch:write' },
       );
       if (row.status === 'Reported')
@@ -411,7 +420,7 @@ export const areas = {
     actions: [
       command('fuel', 'Record diesel', [
         ref('equipment', 'Equipment', 'equipment'),
-        ref('employee', 'Operator', 'operations/employees'),
+        person('employee', 'Operator', 'Operator'),
         ref('job', 'Job', 'operations/jobs', true),
         num('engineHours', 'Meter reading'),
         num('litres', 'Litres'),
@@ -544,7 +553,10 @@ export const areas = {
                 ['name', 'Name'],
                 ['phone', 'Phone'],
                 select('state', 'Status', ['Active', 'Inactive']),
-                ref('user', 'New team account', 'users', true),
+                [
+                  ...ref('user', 'New team account', 'users', true),
+                  { params: () => ({ active: 'true', role: row.jobTitle }) },
+                ],
               ],
               {
                 data: { employee: row._id },
@@ -565,7 +577,15 @@ export const areas = {
         ['name', 'Full name'],
         ['phone', 'Phone'],
         select('jobTitle', 'Position', ['Operator', 'Mechanic', 'Staff']),
-        ref('user', 'Linked team account', 'users', true),
+        [
+          ...ref('user', 'Linked team account', 'users', true),
+          {
+            params: (v) => ({
+              active: 'true',
+              ...(v.jobTitle ? { role: v.jobTitle } : {}),
+            }),
+          },
+        ],
         [
           ...cash('hourlyRatePaise', 'Hourly pay (₹)', true),
           { when: (_v, can) => can('accounts:write') },

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, IndianRupee } from 'lucide-react';
+import { ArrowLeft, Download, IndianRupee } from 'lucide-react';
 import { api } from '../services/api';
 import { save } from '../services/download';
 import { Button } from '../components/ui/button';
@@ -102,6 +102,12 @@ export function BillPage() {
   const due = bill?.balancePaise > 0;
   return (
     <main className="page-content farmer-review">
+      {sessionStorage.getItem('farmer-portal') && (
+        <a className="bill-back" href="/farmer/bills">
+          <ArrowLeft size={18} />
+          Back to my bills · मेरे बिल
+        </a>
+      )}
       <section className="panel bill">
         {error && (
           <p className="form-error" role="alert">

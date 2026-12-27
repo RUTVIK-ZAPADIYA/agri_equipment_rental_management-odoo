@@ -25,6 +25,7 @@ import { attention } from '../modules/portals/attention.js';
 import { portals } from '../modules/portals/routes.js';
 import { siteCatalog } from '../modules/public/service.js';
 import { publicRequests } from '../modules/public/requests.js';
+import { farmerAccess, farmerPortal } from '../modules/farmer/routes.js';
 import { operations } from '../modules/operations/routes.js';
 import { automation } from '../modules/automation/routes.js';
 import { pushKey, saveDevice } from '../modules/automation/push.js';
@@ -47,6 +48,8 @@ api.get('/public/catalog', async (_req, res) =>
     .json({ success: true, data: await siteCatalog() }),
 );
 api.use('/public/requests', publicRequests);
+api.use('/farmer', farmerPortal);
+api.use('/farmers', farmerAccess);
 api.use('/operations', operations);
 api.use('/automation', automation);
 api.use('/auth', authRouter);

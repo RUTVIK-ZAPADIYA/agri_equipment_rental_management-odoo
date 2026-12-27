@@ -410,6 +410,21 @@ replica(
     expect(available.body.data.some((r) => r._id === resources.employee)).toBe(
       false,
     );
+    // Changing a reserved booking may keep its own operator and machine.
+    const own = async (kind) =>
+      (
+        await owner
+          .get('/api/v1/operations/available')
+          .query({ booking: first._id, travelMinutes: 0, kind })
+          .expect(200)
+      ).body.data.map((r) => r._id);
+    expect(await own('operator')).toContain(resources.employee);
+    expect(await own('equipment')).toContain(resources.equipment);
+    await send(owner, `/bookings/${first._id}/transition`, {
+      action: 'confirm',
+    })
+      .expect(409)
+      .then((r) => expect(r.body.error.message).toMatch(/already confirmed/));
     const other = await fleet();
     const allocation = {
       equipment: other.equipment,

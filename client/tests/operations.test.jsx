@@ -32,6 +32,22 @@ test('retrying a failed receipt preserves the idempotency key and paise', async 
   expect(post.mock.calls[0][1]).toEqual(post.mock.calls[1][1]);
   expect(post.mock.calls[0][1].amountPaise).toBe(12525);
 });
+test('the choice of a mechanic asks only for active mechanics', async () => {
+  const get = jest
+    .spyOn(api, 'get')
+    .mockResolvedValue({ data: { data: { items: [] } } });
+  const action = areas.maintenance
+    .rowActions('repairs', { _id: 'r', status: 'Reported' })
+    .find((a) => a.url.endsWith('assignRepair'));
+  render(<ActionForm action={action} onSaved={() => {}} onClose={() => {}} />);
+  fireEvent.focus(screen.getByRole('combobox', { name: 'Mechanic' }));
+  await waitFor(() => expect(get).toHaveBeenCalled());
+  expect(get.mock.calls[0][0]).toBe('/operations/employees');
+  expect(get.mock.calls[0][1].params).toMatchObject({
+    jobTitle: 'Mechanic',
+    active: 'true',
+  });
+});
 test('password reset requests a code, rejects weak passwords and submits the challenge', async () => {
   const post = jest.spyOn(api, 'post').mockResolvedValue({
     data: {

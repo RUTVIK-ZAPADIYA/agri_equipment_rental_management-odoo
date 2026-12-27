@@ -57,7 +57,7 @@ export async function authenticate(req, _res, next) {
       deletedAt: null,
     });
     assert(
-      user && claims.version === user.tokenVersion,
+      user && user.role !== 'Farmer' && claims.version === user.tokenVersion,
       401,
       'Session has expired. Please sign in.',
     );

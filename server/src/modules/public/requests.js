@@ -30,13 +30,18 @@ const requestSchema = z
   })
   .strict();
 /** Phone numbers are typed in many ways; the last ten digits identify a person. */
-async function registered(phone) {
+export async function withPhone(phone, session = null) {
   const digits = phone.replace(/\D/g, '').slice(-10);
-  if (digits.length < 10) return null;
-  const found = await M.Farmer.find({
+  if (digits.length < 10) return [];
+  return M.Farmer.find({
     phone: { $regex: digits.split('').join('\\D*') + '\\D*$' },
     deletedAt: null,
-  }).limit(2);
+  })
+    .limit(2)
+    .session(session);
+}
+export async function registered(phone) {
+  const found = await withPhone(phone);
   // Two records with one number need a person to tell them apart.
   return found.length === 1 ? found[0] : null;
 }

@@ -48,108 +48,117 @@ export async function changeBooking(req) {
   return atomic(async (session) => {
     const b = await Booking.findById(bookingId).session(session);
     assert(b, 404, 'Booking not found.');
+    return applyChange(req, b, data, session);
+  });
+}
+/**
+ * Applies a change that the caller may make. A farmer cancelling in the portal
+ * uses it as well, without a signed-in team member.
+ */
+export async function applyChange(req, b, data, session) {
+  const actor = req.user?._id;
+  assert(
+    ['Pending', 'Confirmed'].includes(b.status),
+    409,
+    b.status === 'In Progress'
+      ? 'Work has started, so this booking can no longer be changed.'
+      : 'This booking is already closed.',
+  );
+  // The automatic queue may have been faster than the person.
+  assert(
+    data.action !== 'confirm' || b.status === 'Pending',
+    409,
+    'This booking is already confirmed.',
+  );
+  assert(
+    !b.allocated || data.action === 'cancel',
+    409,
+    'Release the machine and operator first, or use “Move to a new time”.',
+  );
+  const before = { status: b.status, startAt: b.startAt, endAt: b.endAt };
+  const event = {
+    action: data.action,
+    reason: data.reason,
+    actor,
+    at: new Date(),
+    previousStart: b.startAt,
+    previousEnd: b.endAt,
+  };
+  if (data.action === 'confirm') {
+    b.status = 'Confirmed';
+    // A person took the decision, so automation leaves the rest to people.
+    if (b.queue?.state) b.set('queue.state', 'Manual');
+  }
+  if (data.action === 'cancel') {
+    // The machine and operator become free in the same step.
+    if (b.allocated) await withdraw(b, session, data.reason);
+    b.status = 'Cancelled';
+    b.set('queue.state', undefined);
+  }
+  if (data.action === 'reschedule') {
     assert(
-      ['Pending', 'Confirmed'].includes(b.status),
-      409,
-      b.status === 'In Progress'
-        ? 'Work has started, so this booking can no longer be changed.'
-        : 'This booking is already closed.',
+      Date.parse(data.startAt) > Date.now() &&
+        Date.parse(data.endAt) > Date.parse(data.startAt),
+      422,
+      'Select a future time window.',
     );
-    assert(
-      !b.allocated || data.action === 'cancel',
-      409,
-      'Release the machine and operator first, or use “Move to a new time”.',
-    );
-    const before = { status: b.status, startAt: b.startAt, endAt: b.endAt };
-    const event = {
-      action: data.action,
-      reason: data.reason,
-      actor: req.user._id,
-      at: new Date(),
-      previousStart: b.startAt,
-      previousEnd: b.endAt,
-    };
-    if (data.action === 'confirm') {
-      assert(
-        b.status === 'Pending',
-        409,
-        'Only pending bookings can be confirmed.',
-      );
-      b.status = 'Confirmed';
-      // A person took the decision, so automation leaves the rest to people.
-      if (b.queue?.state) b.set('queue.state', 'Manual');
+    b.startAt = data.startAt;
+    b.endAt = data.endAt;
+    if (b.queue?.state && b.status === 'Pending') {
+      // A new time is a fresh chance; the place in the queue stays the same.
+      b.set('queue.state', 'Queued');
+      b.set('queue.code', undefined);
+      b.set('queue.reason', undefined);
+      b.set('queue.attempts', 0);
     }
-    if (data.action === 'cancel') {
-      // The machine and operator become free in the same step.
-      if (b.allocated) await withdraw(b, session, data.reason);
-      b.status = 'Cancelled';
-      b.set('queue.state', undefined);
-    }
-    if (data.action === 'reschedule') {
-      assert(
-        Date.parse(data.startAt) > Date.now() &&
-          Date.parse(data.endAt) > Date.parse(data.startAt),
-        422,
-        'Select a future time window.',
-      );
-      b.startAt = data.startAt;
-      b.endAt = data.endAt;
-      if (b.queue?.state && b.status === 'Pending') {
-        // A new time is a fresh chance; the place in the queue stays the same.
-        b.set('queue.state', 'Queued');
-        b.set('queue.code', undefined);
-        b.set('queue.reason', undefined);
-        b.set('queue.attempts', 0);
-      }
-    }
-    b.history.push(event);
-    await b.save({ session });
-    await audit(req, data.action, 'bookings', b, session, {
-      before,
-      after: { status: b.status, startAt: b.startAt, endAt: b.endAt },
-    });
-    const about = await related(b);
-    await emailFarmer(
-      about.farmer,
-      {
-        confirm: 'booking.confirmed',
-        cancel: 'booking.cancelled',
-        reschedule: 'booking.rescheduled',
-      }[data.action],
+  }
+  b.history.push(event);
+  await b.save({ session });
+  await audit(req, data.action, 'bookings', b, session, {
+    before,
+    after: { status: b.status, startAt: b.startAt, endAt: b.endAt },
+  });
+  const about = await related(b);
+  await emailFarmer(
+    about.farmer,
+    {
+      confirm: 'booking.confirmed',
+      cancel: 'booking.cancelled',
+      reschedule: 'booking.rescheduled',
+    }[data.action],
+    {
+      session,
+      values: bookingValues(b, about),
+      facts: farmerFacts(
+        b,
+        about,
+        [
+          data.action === 'reschedule' && [
+            'Previous time',
+            indiaTime(event.previousStart),
+          ],
+          ['Reason', data.reason],
+        ].filter(Boolean),
+      ),
+      record: b,
+    },
+  );
+  await emit(
+    data.action === 'cancel' ? 'resources.freed' : 'booking.requested',
+    b,
+    { session, actor },
+  );
+  if (b.createdBy && !b.createdBy.equals(actor))
+    await notify(
+      [b.createdBy],
+      outcome[data.action],
+      `${b.number} · ${indiaTime(b.startAt)}${data.reason ? ' · ' + data.reason : ''}`,
       {
         session,
-        values: bookingValues(b, about),
-        facts: farmerFacts(
-          b,
-          about,
-          [
-            data.action === 'reschedule' && [
-              'Previous time',
-              indiaTime(event.previousStart),
-            ],
-            ['Reason', data.reason],
-          ].filter(Boolean),
-        ),
+        event: 'booking.changed',
         record: b,
+        path: `/bookings?find=${b.number}`,
       },
     );
-    await emit(
-      data.action === 'cancel' ? 'resources.freed' : 'booking.requested',
-      b,
-      { session, actor: req.user._id },
-    );
-    if (b.createdBy && !b.createdBy.equals(req.user._id))
-      await notify(
-        [b.createdBy],
-        outcome[data.action],
-        `${b.number} · ${indiaTime(b.startAt)}${data.reason ? ' · ' + data.reason : ''}`,
-        {
-          session,
-          event: 'booking.changed',
-          record: b,
-          path: `/bookings?find=${b.number}`,
-        },
-      );
-    return b;
-  });
+  return b;
 }

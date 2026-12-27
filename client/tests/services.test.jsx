@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { TooltipProvider } from '../src/components/ui/menu';
 import { ResourcePage } from '../src/pages/ResourcePage';
 import { servicePhoto } from '../src/components/ServiceCard';
@@ -58,11 +58,13 @@ afterEach(() => {
   cleanup();
   jest.restoreAllMocks();
 });
+const Address = () => <output>{useLocation().pathname}</output>;
 const show = () =>
   render(
     <MemoryRouter>
       <TooltipProvider>
         <ResourcePage resource="rental-services" />
+        <Address />
       </TooltipProvider>
     </MemoryRouter>,
   );
@@ -87,7 +89,7 @@ test('each service shows its photo and details, and opens from the photo', async
   expect(other.getByText('Not included')).toBeTruthy();
   expect(other.getByText('Inactive')).toBeTruthy();
   fireEvent.click(image);
-  expect(await screen.findByRole('dialog')).toBeTruthy();
+  expect(screen.getByText('/rental-services/1')).toBeTruthy();
 });
 
 test('cards keep selection and sorting', async () => {
@@ -100,4 +102,25 @@ test('cards keep selection and sorting', async () => {
   await waitFor(() =>
     expect(titles()).toEqual(['Canal watering', 'Seed Drill']),
   );
+});
+
+test('the menu of a card offers its next steps, and booking only while active', async () => {
+  show();
+  const open = async (name) => {
+    fireEvent.keyDown(await screen.findByLabelText(`Actions for ${name}`), {
+      key: 'Enter',
+    });
+    const items = (await screen.findAllByRole('menuitem')).map(
+      (i) => i.textContent,
+    );
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    return items;
+  };
+  expect(await open('Seed Drill')).toEqual([
+    'Create booking',
+    'Edit',
+    'Deactivate',
+  ]);
+  expect(await open('Canal watering')).toEqual(['Edit', 'Deactivate']);
 });

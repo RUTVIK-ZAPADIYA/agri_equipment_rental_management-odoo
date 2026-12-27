@@ -105,7 +105,7 @@
 .lg .login-form-wrap :is(label, button) {
   font-size: 15px;
 }
-.lg .login-form-wrap input:not([type='checkbox']) {
+.lg .login-form-wrap :is(input:not([type='checkbox']), select) {
   min-height: 48px;
   font-size: 16px;
 }
@@ -152,6 +152,16 @@
 }
 .lg .auth-mode-switch {
   color: var(--green);
+}
+.lg-farmer {
+  display: inline-block;
+  margin-top: 14px;
+  color: var(--green);
+  font-size: 15px;
+  font-weight: 600;
+}
+.lg-farmer:hover {
+  text-decoration: underline;
 }
 @media (max-width: 860px) {
   .lg {

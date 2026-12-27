@@ -124,6 +124,8 @@ export const schemas = {
       active: z.boolean().default(true),
       // An existing employee record to connect, or 'new' to create one from this account.
       employee: id.or(z.literal('new')).optional(),
+      // The customer record that a Farmer account opens.
+      farmer: id.optional(),
     })
     .strict(),
 };
@@ -149,6 +151,11 @@ export const listSchema = z
     category: id.optional(),
     status: text.optional(),
     active: z.enum(['true', 'false']).optional(),
+    // For choosing a person: only those the next step accepts.
+    role: z.enum(roles).optional(),
+    jobTitle: text.optional(),
+    can: z.enum(allPermissions).optional(),
+    unlinked: z.literal('true').optional(),
   })
   .strict();
 export function parseResource(resource, body, update = false) {

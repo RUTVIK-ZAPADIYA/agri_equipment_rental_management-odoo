@@ -19,9 +19,12 @@ function special(resource, field, record) {
       minLength: undefined,
       check: (v) => (isStrongPassword(v) ? '' : passwordRequirement),
     };
+  // The account opens the bookings and bills of this customer.
+  if (resource === 'users' && field.key === 'farmer')
+    return { when: (v) => v.role === 'Farmer' };
   if (resource === 'users' && field.key === 'employee')
     return {
-      when: (v) => v.role !== 'Owner',
+      when: (v) => !['Owner', 'Farmer'].includes(v.role),
       render: ({ values, errors, onChange }) => (
         <EmployeeLink
           value={values.employee}
@@ -115,7 +118,13 @@ export function ResourceForm({
   async function save(values) {
     const payload = {};
     for (const field of source) {
-      if (field.key === 'employee' && values.role === 'Owner') continue;
+      if (
+        resource === 'users' &&
+        ((field.key === 'employee' &&
+          ['Owner', 'Farmer'].includes(values.role)) ||
+          (field.key === 'farmer' && values.role !== 'Farmer'))
+      )
+        continue;
       const value = values[field.key];
       if (value === '' || value === undefined) {
         if (record && field.nullable) payload[field.key] = null;

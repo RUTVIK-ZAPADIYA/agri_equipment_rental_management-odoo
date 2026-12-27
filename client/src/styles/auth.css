@@ -35,6 +35,14 @@
   font-weight: 650;
   color: #163f2c;
 }
+.bill-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--link);
+  font-weight: 600;
+}
 .farmer-review form {
   display: grid;
   gap: 16px;

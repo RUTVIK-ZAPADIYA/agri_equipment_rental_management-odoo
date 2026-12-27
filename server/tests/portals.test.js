@@ -224,6 +224,24 @@ describe('Roles and portals', () => {
     expect(JSON.stringify(machines.body)).not.toContain('Paise');
     await get(as.manager, url + 'revenue').expect(403);
   });
+  test('people are offered only for work they can do', async () => {
+    const people = async (path) =>
+      (await get(as.manager, path).expect(200)).body.data.items;
+    const mechanics = await people(
+      '/operations/employees?jobTitle=Mechanic&active=true&limit=100',
+    );
+    expect(mechanics.length).toBeGreaterThan(0);
+    expect(mechanics.every((e) => e.jobTitle === 'Mechanic' && e.active)).toBe(
+      true,
+    );
+    const workers = await people('/users?can=tasks:work&limit=100');
+    const roles = new Set(workers.map((u) => u.role));
+    expect(roles).toContain('Staff');
+    for (const role of ['Operator', 'Mechanic', 'Farmer'])
+      expect(roles).not.toContain(role);
+    const operators = await people('/users?role=Operator&limit=100');
+    expect(operators.every((u) => u.role === 'Operator')).toBe(true);
+  });
   test('staff register farmers but cannot deactivate them', async () => {
     const { body } = await post(as.staff, '/farmers', {
       name: 'New farmer',

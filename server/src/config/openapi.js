@@ -158,7 +158,7 @@ Object.assign(paths, {
     post: {
       tags: ['auth'],
       summary:
-        'Request team registration and send an email OTP; no account or session yet',
+        'Register as a farmer and send an email OTP; no account or session yet',
       requestBody: body(jsonSchema(registerSchema)),
       responses: { ...responses, 202: success },
     },
@@ -167,7 +167,7 @@ Object.assign(paths, {
     post: {
       tags: ['auth'],
       summary:
-        'Verify registration email and create an inactive Staff account pending owner approval',
+        'Verify the email and create a Farmer account. It opens the farmer portal at once, or waits for the office if the phone number or village needs checking',
       requestBody: body(jsonSchema(verifyOtpSchema)),
       responses: { ...responses, 201: success },
     },
@@ -293,6 +293,18 @@ import { businessSchema, paymentReport } from '../modules/billing/routes.js';
 import { profileSchema } from '../modules/users/profile.js';
 import { deviceSchema } from '../modules/automation/push.js';
 import { transitionSchema } from '../modules/bookings/lifecycle.js';
+import {
+  codeSchema,
+  linkSchema,
+  phoneSchema,
+} from '../modules/farmer/access.js';
+import {
+  cancelSchema,
+  confirmSchema,
+  languageSchema,
+  messageSchema,
+  requestSchema,
+} from '../modules/farmer/routes.js';
 for (const [name, spec] of Object.entries(commands))
   paths['/operations/' + name] = {
     post: {
@@ -396,6 +408,59 @@ for (const [name, summary] of [
 paths['/public/bills/pdf'].post.responses = pdfFile;
 paths['/public/bills/pay'].post.responses = { ...responses, 201: success };
 paths['/public/bills/paid'] = publicPost(paymentReport, 'billing');
+// Farmers have a session of their own. It opens nothing outside /farmer.
+const asFarmer = [{ farmerCookie: [] }];
+for (const [name, schema, summary] of [
+  ['code', phoneSchema, 'Email a sign-in code; the answer is always the same'],
+  ['verify', codeSchema, 'Sign in with the code'],
+  ['link', linkSchema, 'Sign in with the link from the office'],
+])
+  paths['/farmer/auth/' + name] = {
+    post: { ...publicPost(schema, 'farmer portal').post, summary },
+  };
+for (const [path, method, summary, schema] of [
+  ['/auth/logout', 'post', 'End every session of this farmer'],
+  ['/me', 'get', 'Own details, fields and how to reach the office'],
+  ['/me', 'patch', 'Change the language', languageSchema],
+  ['/home', 'get', 'Work to confirm, amount due and coming bookings'],
+  ['/services', 'get', 'Services that can be requested'],
+  ['/bookings', 'get', 'Own bookings, newest first'],
+  ['/bookings', 'post', 'Request a machine', requestSchema],
+  ['/bookings/{id}', 'get', 'One own booking'],
+  ['/bookings/{id}/cancel', 'post', 'Cancel an own booking', cancelSchema],
+  [
+    '/bookings/{id}/confirm-work',
+    'post',
+    'Accept the measured work',
+    confirmSchema,
+  ],
+  ['/bills', 'get', 'Own bills with their private pages'],
+  ['/messages', 'post', 'Write to the office', messageSchema],
+]) {
+  paths['/farmer' + path] ??= path.includes('{id}')
+    ? { parameters: [idParameter] }
+    : {};
+  paths['/farmer' + path][method] = {
+    tags: ['farmer portal'],
+    summary,
+    security: asFarmer,
+    ...(schema ? { requestBody: body(jsonSchema(schema)) } : {}),
+    responses,
+  };
+}
+paths['/farmers/{id}/portal-access'] = {
+  parameters: [idParameter],
+  ...Object.fromEntries(
+    [
+      ['get', 'Last sign-in and whether an unused link exists'],
+      ['post', 'Create a sign-in link: 48 hours, one use'],
+      ['delete', 'End every session of this farmer'],
+    ].map(([method, summary]) => [
+      method,
+      { tags: ['farmers'], summary, security: secured, responses },
+    ]),
+  ),
+};
 paths['/payments/razorpay/webhook'] = {
   post: {
     tags: ['billing'],
@@ -536,6 +601,14 @@ export const openapi = {
   servers: [{ url: '/api/v1' }],
   components: {
     securitySchemes: {
+      farmerCookie: {
+        type: 'apiKey',
+        in: 'cookie',
+        name:
+          process.env.NODE_ENV === 'production'
+            ? '__Host-agri_farmer'
+            : 'agri_farmer',
+      },
       sessionCookie: {
         type: 'apiKey',
         in: 'cookie',

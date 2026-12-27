@@ -50,6 +50,8 @@ export const User = model('User', {
   },
   passwordHash: { type: String, required: true, select: false },
   role: { type: String, enum: roles, required: true },
+  // Only for the Farmer role: whose bookings and bills this account opens.
+  farmer: { ...ref('Farmer', false), unique: true, sparse: true },
   phone: str(),
   // What people tell about themselves; see modules/users/profile.js.
   alternatePhone: str(),

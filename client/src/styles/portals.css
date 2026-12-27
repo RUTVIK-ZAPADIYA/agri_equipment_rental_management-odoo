@@ -699,6 +699,164 @@ body:has(.op-shell) .toast-container {
 .op-queue a {
   color: var(--link);
 }
+/* Farmer portal: the operator's large controls, in the farmer's own words. */
+.fp-shell .badge {
+  font-size: 13.5px;
+}
+.fp-shell .details dt,
+.fp-shell .form-field small {
+  font-size: 14px;
+}
+.fp-shell .details dd {
+  font-size: 16px;
+}
+.fp-details {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.fp-details .details {
+  gap: 14px 18px;
+}
+.op-now .details {
+  margin: 10px 0 14px;
+}
+.fp-due strong {
+  display: block;
+  font-size: 24px;
+  line-height: 1.25;
+}
+.fp-due > svg:first-child {
+  color: var(--link);
+}
+.fp-shell .form-field > span,
+.fp-hours > span {
+  font-size: 16px;
+  font-weight: 600;
+}
+.fp-shell .op-form textarea {
+  width: 100%;
+  padding: 12px;
+  font-size: 18px;
+}
+.fp-shell .op-pair > .form-field {
+  min-width: 0;
+}
+.fp-services {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 16px;
+}
+.fp-services li {
+  display: grid;
+}
+.fp-services button {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  text-align: left;
+}
+.fp-services .service-photo {
+  width: 100%;
+}
+.fp-services button > span {
+  display: grid;
+  gap: 2px;
+  padding: 11px 13px 13px;
+}
+.fp-services strong {
+  font-size: 16px;
+  line-height: 1.25;
+}
+.fp-services b {
+  color: var(--link);
+  font-size: 17px;
+}
+.fp-services small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.fp-hours {
+  display: grid;
+  grid-template-columns: 1fr 56px 56px 56px;
+  align-items: center;
+  gap: 6px;
+}
+.fp-hours button {
+  display: grid;
+  place-items: center;
+  height: 56px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--link);
+}
+.fp-hours button:disabled {
+  opacity: 0.4;
+}
+.fp-hours output {
+  font-size: 24px;
+  font-weight: 680;
+  text-align: center;
+}
+.fp-sent {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  text-align: center;
+}
+.fp-sent > svg {
+  color: var(--success);
+}
+.fp-sign-in h1 {
+  margin-bottom: 6px;
+  color: var(--forest);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 1.15;
+}
+.fp-sign-in .lg-card :is(p, .form-field small) {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.fp-sign-in .op-back {
+  margin-top: 0;
+}
+.fp-sign-in .form-field > span {
+  font-size: 16px;
+}
+.fp-language {
+  margin: 0 0 22px;
+}
+.op-form .fp-code {
+  font-size: 26px;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+.fp-team {
+  display: inline-block;
+  margin-top: 22px;
+  padding: 10px 0;
+  color: var(--muted);
+  font-size: 15px;
+  text-decoration: underline;
+}
+.fp-team + .fp-team {
+  display: block;
+  margin-top: 0;
+}
+@media (max-width: 340px) {
+  .fp-services {
+    grid-template-columns: 1fr;
+  }
+}
 /* Automation */
 .auto-note {
   display: flex;

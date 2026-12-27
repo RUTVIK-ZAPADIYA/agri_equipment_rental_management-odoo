@@ -4,6 +4,7 @@ import { useAuth } from '../store/auth';
 import { errorMessage } from '../utils/format';
 import { Button } from '../components/ui/button';
 import { FieldInput } from '../components/common';
+import { VillageChoice } from '../components/VillageChoice';
 import { ForgotPassword } from '../components/ForgotPassword';
 import {
   isStrongPassword,
@@ -28,8 +29,14 @@ function saveEmail(value) {
 export function Login() {
   const [email, setEmail] = useState(readEmail);
   const [remember, setRemember] = useState(Boolean(email));
-  const [mode, setMode] = useState('login');
+  const [mode, setMode] = useState(() =>
+    new URLSearchParams(window.location.search).has('register')
+      ? 'register'
+      : 'login',
+  );
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [village, setVillage] = useState({});
   const [confirmPassword, setConfirmPassword] = useState('');
   const [registered, setRegistered] = useState(false);
   const [password, setPassword] = useState('');
@@ -73,7 +80,7 @@ export function Login() {
           );
           window.scrollTo(0, 0);
         }
-        if (result.registrationComplete) {
+        if (result.approvalRequired) {
           setRegistered(true);
           setMode('login');
           setOtp('');
@@ -88,7 +95,14 @@ export function Login() {
             setError('Passwords do not match.');
             return;
           }
-          await register({ name, email, password, confirmPassword });
+          await register({
+            name,
+            email,
+            phone,
+            ...village,
+            password,
+            confirmPassword,
+          });
         } else {
           // The API rejects these before checking the account.
           if (!isStrongPassword(password)) {
@@ -151,16 +165,16 @@ export function Login() {
               : pendingChallenge
                 ? 'Verify your email'
                 : mode === 'register'
-                  ? 'Create your account'
+                  ? 'Create your farmer account'
                   : 'Welcome back'}
           </h2>
           <p>
             {registered
-              ? 'Your email is verified. The business owner must approve your account before you can sign in.'
+              ? 'Your email is verified. Our office will check your details and open your account. After that you can sign in here.'
               : pendingChallenge
                 ? `Enter the six-digit code sent to ${email}.`
                 : mode === 'register'
-                  ? 'Register for team access. Email verification and owner approval are required.'
+                  ? 'For farmers: request machines and see your bookings and bills. We send a code to your email to confirm it.'
                   : 'Enter your details to receive a sign-in code by email.'}
           </p>
           {registered ? (
@@ -191,12 +205,28 @@ export function Login() {
                     <input
                       type="email"
                       autoComplete="username"
-                      placeholder="you@company.com"
+                      placeholder="you@example.com"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       required
                     />
                   </FieldInput>
+                  {mode === 'register' && (
+                    <>
+                      <FieldInput label="Mobile number" required>
+                        <input
+                          type="tel"
+                          autoComplete="tel"
+                          pattern="\+?[\d ]{10,17}"
+                          title="Enter a mobile number with at least 10 digits"
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          required
+                        />
+                      </FieldInput>
+                      <VillageChoice value={village} onChange={setVillage} />
+                    </>
+                  )}
                   <FieldInput label="Password" required>
                     <div className="password-input">
                       <input
@@ -243,7 +273,6 @@ export function Login() {
                         maxLength={72}
                         required
                       />
-                      <small>Roles are assigned by the business owner.</small>
                     </FieldInput>
                   )}
                 </>
@@ -353,15 +382,15 @@ export function Login() {
               )}
             </form>
           )}
-          <div className="login-security">
-            <ShieldCheck size={16} />
-            <span>Secure access for your internal team</span>
-          </div>
+          {mode === 'login' && !registered && (
+            <div className="login-security">
+              <ShieldCheck size={16} />
+              <span>Team accounts are created by the business owner</span>
+            </div>
+          )}
           {!pendingChallenge && !registered && (
             <div className="login-help">
-              {mode === 'register'
-                ? 'Already have an account?'
-                : 'Need an account?'}{' '}
+              {mode === 'register' ? 'Already have an account?' : 'New farmer?'}{' '}
               <button
                 type="button"
                 className="auth-mode-switch"
@@ -370,7 +399,7 @@ export function Login() {
                   switchMode(mode === 'register' ? 'login' : 'register')
                 }
               >
-                {mode === 'register' ? 'Sign in' : 'Register'}
+                {mode === 'register' ? 'Sign in' : 'Create an account'}
               </button>
             </div>
           )}

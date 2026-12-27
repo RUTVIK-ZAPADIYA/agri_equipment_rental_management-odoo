@@ -1,6 +1,6 @@
 # Employee portals
 
-One application and one sign-in serve every internal role. After sign-in each role opens its own portal. Farmers do not have accounts.
+One application and one sign-in serve every internal role. After sign-in each role opens its own portal. The **Farmer** role is for customers: it opens only the [farmer portal](#farmer-portal).
 
 | Role     | Address       | Made for                                                                     |
 | -------- | ------------- | ---------------------------------------------------------------------------- |
@@ -8,6 +8,7 @@ One application and one sign-in serve every internal role. After sign-in each ro
 | Manager  | `/manager/*`  | Requests, dispatch, delays, verification, breakdowns and operational reports |
 | Staff    | `/staff/*`    | Farmers, requests, inquiries and collections from one page                   |
 | Operator | `/operator/*` | Own field jobs on a phone, with or without a connection                      |
+| Farmer   | `/farmer/*`   | A customer's own bookings, bills and requests, in English or Hindi           |
 | Mechanic | `/mechanic/*` | Breakdowns, own repairs, services due, engine hours and spare parts          |
 
 Addresses from before the portals, such as `/bookings`, open inside the portal of whoever is signed in. An address that belongs to another portal shows **Access denied**. This is only convenience: the API checks every request.
@@ -31,16 +32,43 @@ Default access that differs from earlier versions:
 
 ## Accounts and employees
 
-Operators and mechanics need an employee record before work can be assigned to them. An active operator or mechanic account gets one by itself: the unlinked record with the same phone number, or a new one. **Add team member** can also link a chosen one. An employee record is linked to one account at most. Like all operations, this needs a MongoDB replica set.
+Operators and mechanics need an employee record before work can be assigned to them. An active operator or mechanic account gets one by itself: the unlinked record with the same phone number, or a new one. **Enroll staff** can also link a chosen one. An employee record is linked to one account at most. Like all operations, this needs a MongoDB replica set.
 
 ## From job to invoice
 
 1. The [automatic queue](automation.md) or a manager allocates a machine and an operator. The operator acknowledges the duty and can report being on the way, also offline. Optional settings: an instruction, required photographs, and verification by the office.
 2. The operator starts the job inside its booked time and enters engine hours, records progress and photographs, then completes it.
-3. The farmer confirms with the one-day link.
+3. The farmer confirms in the farmer portal, or with the one-day link.
 4. Without verification the invoice is issued now. Otherwise the job is **Awaiting verification**: a manager approves it, which issues the invoice, or returns it with a note. The operator corrects a returned job and the farmer confirms again.
 
 Work that reaches the server more than 15 minutes after it was recorded always needs verification. The person who did a job cannot verify it.
+
+## Farmer portal
+
+Farmers open `/farmer` on their phone, in English or Hindi. They see their bookings, bills and fields, ask for a machine, confirm finished work, pay bills online when Razorpay is set up, and write to the office. Changes to a name, number, address or field go through the office.
+
+**Signing in.** There are three ways, and all open the same portal. With an email address and password, the farmer uses the normal login page:
+
+- A farmer can [create an account](registration.md) on the website. Someone who cannot do it alone is enrolled by the office: under **Team > Enroll staff**, choose **Farmer** and the farmer record. The sign-in code goes to the account's email address. A farmer has one account at most, and it holds no team permissions.
+- Making this account inactive closes every way in. Deactivating (removing) it closes only the email and password.
+
+Without an account, the farmer enters the mobile number on record:
+
+- With an email address on record, a six-digit code goes to that address. The page answers the same for every number, so it does not reveal who is a customer. A number used by two farmers gets no code.
+- Without an email address, open the farmer in the office, choose **Portal access** and create a sign-in link. It works once, within 48 hours. Send it only to the farmer's own phone: whoever opens it is signed in as that farmer. This needs **Register and edit farmers** and is written to the audit trail.
+
+A farmer stays signed in for 30 days. **Sign out** in the portal or **Sign out everywhere** in the office ends every session of that farmer, and so does deactivating the farmer.
+
+**What a farmer can do alone**
+
+| Action            | Rule                                                                                                      |
+| ----------------- | --------------------------------------------------------------------------------------------------------- |
+| Request a machine | Joins the same queue as every other request. Five open requests at most                                   |
+| Cancel            | A request at any time; a confirmed booking until 12 hours before it starts. The office is told            |
+| Confirm work      | Accepts the measurement on the screen. The bill follows as in [From job to invoice](#from-job-to-invoice) |
+| Report a problem  | Creates an inquiry under **Tasks**. The work stays unconfirmed                                            |
+
+The farmer's session is separate from the team's: neither opens the other's pages or API. Every request is limited to the farmer's own records. The phone number shown for calling the office comes from **Settings → Company details**.
 
 ## Repairs
 
@@ -62,7 +90,7 @@ A session lasts at most `JWT_EXPIRES_IN` (12 hours at most). The operator can ke
 
 ## Notifications and audit trail
 
-A new job shows a banner in the operator portal until it is opened or put off. After **Turn on new job notifications**, the device also shows it while the portal is in the background or closed. The closed portal is reached by web push, which needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in `server/.env` (`npm run push:keys` creates them), HTTPS (or `localhost`) and, on iPhones, the installed portal. A push is queued in the same transaction as the assignment and repeated after a failure for up to a day. Signing out, a new password or deactivation stops it for that person's devices.
+A new job shows a banner in the operator portal until it is opened or put off. After **Turn on new job notifications**, the device also shows it while the portal is in the background or closed. The closed portal is reached by web push, which needs `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` in `server/.env` (`npm run push:keys` creates them), HTTPS (or `localhost`) and, on iPhones, the installed portal. The first connection can take up to a minute; **Account** shows when it is ready, and a failed one is repeated while the portal is open. A push is queued in the same transaction as the assignment and repeated after a failure for up to a day. Signing out, a new password or deactivation stops it for that person's devices.
 
 Open pages receive new notifications live. Notifications are created from real events: new requests, assignments, instructions, delays, breakdowns, services due, part requests and approvals. Each API process checks for delayed jobs and services due every five minutes. Repeated checks do not create duplicates.
 

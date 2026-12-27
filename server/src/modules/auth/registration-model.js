@@ -9,6 +9,10 @@ const schema = new mongoose.Schema(
       lowercase: true,
       trim: true,
     },
+    phone: { type: String, trim: true, maxlength: 20 },
+    // A village the office serves, or the name typed for one it does not list.
+    village: { type: mongoose.Schema.Types.ObjectId, ref: 'Village' },
+    villageName: { type: String, trim: true, maxlength: 100 },
     passwordHash: { type: String, select: false },
     tokenHash: { type: String, required: true, unique: true },
     codeHash: { type: String, select: false },

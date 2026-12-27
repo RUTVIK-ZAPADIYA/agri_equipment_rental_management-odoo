@@ -25,5 +25,9 @@ export const definitions = {
     search: ['name', 'description'],
     populate: ['categories'],
   },
-  users: { model: models.User, search: ['name', 'email'], populate: [] },
+  users: {
+    model: models.User,
+    search: ['name', 'email'],
+    populate: [{ path: 'farmer', select: 'name phone' }],
+  },
 };

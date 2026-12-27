@@ -15,6 +15,7 @@ import {
   Shield,
   Tags,
   Tractor,
+  UserPlus,
   Users,
   Wallet,
   Wrench,
@@ -42,6 +43,7 @@ const team = {
   icon: Shield,
   tabs: [
     item('/users', 'Team members', Shield, 'users:read'),
+    item('/enroll', 'Enroll staff', UserPlus, 'users:write'),
     item('/audit', 'Audit trail', FileClock, 'audit:read'),
   ],
 };

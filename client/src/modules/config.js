@@ -1,3 +1,4 @@
+import { roles } from '../../../server/src/config/permissions.js';
 import { col } from '../components/table/columns';
 export const equipmentStatuses = [
   'Available',
@@ -473,10 +474,12 @@ export const modules = {
       col('email', 'Email'),
       col('phone', 'Phone', null, { optional: true }),
       col('role', 'Role', 'badge'),
-      col('employee.name', 'Employee record', null, {
+      col('employee.name', 'Linked record', null, {
         optional: true,
         render: (r) =>
-          r.role === 'Owner' ? '—' : r.employee?.name || 'Not linked',
+          r.role === 'Owner'
+            ? '—'
+            : (r.farmer || r.employee)?.name || 'Not linked',
       }),
       col('lastLoginAt', 'Last sign-in', 'datetime', { optional: true }),
       col('registrationStatus', 'Registration', 'badge', {
@@ -490,7 +493,7 @@ export const modules = {
         key: 'role',
         label: 'Roles',
         quick: true,
-        options: ['Owner', 'Manager', 'Staff', 'Operator', 'Mechanic'],
+        options: roles,
         value: (r) => r.role,
       },
       {
@@ -531,10 +534,16 @@ export const modules = {
         key: 'role',
         label: 'Role',
         type: 'select',
-        options: ['Owner', 'Manager', 'Staff', 'Operator', 'Mechanic'],
+        options: roles,
         required: true,
         default: 'Staff',
-        hint: 'Changing the role removes extra permissions given earlier.',
+        hint: 'Farmers open only the farmer portal. Changing the role removes extra permissions given earlier.',
+      },
+      {
+        key: 'farmer',
+        label: 'Farmer record',
+        reference: 'farmers',
+        required: true,
       },
       {
         key: 'employee',

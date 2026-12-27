@@ -27,7 +27,7 @@ function toField(
   if (type === 'select') field.options = options;
   if (type === 'reference') {
     field.resource = options;
-    if (action.url === '/operations/allocate') {
+    if (['/operations/allocate', '/operations/reassign'].includes(action.url)) {
       // Only machines and operators that are free for this booking and travel time.
       field.resource = 'operations/available';
       field.params = (values) => ({

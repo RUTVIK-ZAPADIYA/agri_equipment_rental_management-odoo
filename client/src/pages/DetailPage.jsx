@@ -5,7 +5,7 @@ import {
   useParams,
   useSearchParams,
 } from 'react-router-dom';
-import { Archive, Pencil, Plus, Upload } from 'lucide-react';
+import { Archive, Pencil, Plus, Smartphone, Upload } from 'lucide-react';
 import { modules } from '../modules/config';
 import { recordDetails, titleOf } from '../modules/record';
 import { useApi, useCollection } from '../hooks/useApi';
@@ -27,6 +27,7 @@ import { Button } from '../components/ui/button';
 import { Deactivate } from '../components/Deactivate';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
+import { PortalAccess } from '../components/PortalAccess';
 import { FarmerFields } from '../components/FarmerFields';
 import { ServicePhoto } from '../components/ServiceCard';
 const sum = (rows, key) =>
@@ -328,6 +329,7 @@ export function DetailPage({ resource }) {
   const [editing, setEditing] = useState(false);
   const [booking, setBooking] = useState(false);
   const [archiving, setArchiving] = useState(false);
+  const [portal, setPortal] = useState(false);
   const navigate = useNavigate();
   const can = useAuth((s) => s.can);
   const canWrite = can(`${resource}:write`);
@@ -371,6 +373,12 @@ export function DetailPage({ resource }) {
           <Button variant="ghost" onClick={() => setArchiving(true)}>
             <Archive size={15} />
             Deactivate
+          </Button>
+        )}
+        {canWrite && resource === 'farmers' && (
+          <Button variant="outline" onClick={() => setPortal(true)}>
+            <Smartphone size={15} />
+            Portal access
           </Button>
         )}
         {canWrite && (
@@ -476,6 +484,9 @@ export function DetailPage({ resource }) {
           onClose={() => setEditing(false)}
           onSaved={refresh}
         />
+      )}
+      {portal && (
+        <PortalAccess farmer={record} onClose={() => setPortal(false)} />
       )}
       {archiving && (
         <Deactivate

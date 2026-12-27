@@ -6,8 +6,8 @@ import { prepareInstall } from '../../pwa/install';
 import { useAuth } from '../../store/auth';
 import { useToasts } from '../../store/toasts';
 import {
-  connectPush,
   isNewJob,
+  keepPushConnected,
   signalNewJob,
   usePermission,
 } from './jobAlerts';
@@ -26,7 +26,7 @@ export default function OperatorPortal() {
   const online = useField((s) => s.state === 'online');
   const allowed = usePermission((s) => s.state === 'granted');
   useEffect(() => {
-    if (online && allowed) connectPush();
+    if (online && allowed) return keepPushConnected();
   }, [user, online, allowed]);
   useLiveConnection();
   useLive((notice) => {

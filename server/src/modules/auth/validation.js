@@ -1,13 +1,26 @@
 import { z } from 'zod';
-import { schemas } from '../../validators/resources.js';
+import { id, schemas } from '../../validators/resources.js';
 export const registerSchema = z
   .object({
     name: z.string().trim().min(2).max(100),
     email: z.string().trim().email().toLowerCase(),
+    phone: z
+      .string()
+      .trim()
+      .regex(/^\+?[\d ]{10,17}$/, 'Enter your mobile number.')
+      .refine((v) => v.replace(/\D/g, '').length >= 10, {
+        message: 'Enter your mobile number.',
+      }),
+    village: id.optional(),
+    villageName: z.string().trim().min(2).max(100).optional(),
     password: schemas.users.shape.password,
     confirmPassword: z.string().min(12).max(72),
   })
   .strict()
+  .refine((data) => Boolean(data.village) !== Boolean(data.villageName), {
+    path: ['village'],
+    message: 'Choose your village.',
+  })
   .refine((data) => data.password === data.confirmPassword, {
     path: ['confirmPassword'],
     message: 'Passwords do not match.',

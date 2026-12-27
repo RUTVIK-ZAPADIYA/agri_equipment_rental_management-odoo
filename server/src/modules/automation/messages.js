@@ -1,6 +1,6 @@
 /**
  * Every message automation can send. `email` and `inApp` are the defaults; the
- * Owner can mute either. Farmers have no account, so they only receive email.
+ * Owner can mute either. Farmers see their bookings in their own portal, so they only receive email.
  * The wording here can be replaced in the automation settings.
  */
 const farmer = (label, en, hi) => ({

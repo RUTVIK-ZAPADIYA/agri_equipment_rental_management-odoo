@@ -23,6 +23,7 @@ import { User } from '../../models/index.js';
 import { effective } from '../../config/permissions.js';
 import { env } from '../../config/env.js';
 import { audit } from '../../services/audit.js';
+import { openAccount } from '../farmer/access.js';
 import { forgotPassword, resetPassword } from './password-reset-service.js';
 export const authRouter = Router();
 const loginLimit = rateLimit({
@@ -91,11 +92,18 @@ authRouter.post('/verify-registration', otpLimit, async (req, res) =>
     .status(201)
     .json({
       success: true,
-      data: await verifyRegistration(req, verifyOtpSchema.parse(req.body)),
+      data: await verifyRegistration(req, res, verifyOtpSchema.parse(req.body)),
     }),
 );
 authRouter.post('/verify-otp', otpLimit, async (req, res) => {
   const { user, token } = await verifyOtp(req, verifyOtpSchema.parse(req.body));
+  if (user.role === 'Farmer') {
+    // Farmers never receive a team session, only their own.
+    await openAccount(req, res, user);
+    return res
+      .set('Cache-Control', 'no-store')
+      .json({ success: true, data: { portal: '/farmer' } });
+  }
   res.cookie(cookieName, token, {
     ...cookieOptions,
     maxAge: Number.parseInt(env.JWT_EXPIRES_IN) * 3600000,

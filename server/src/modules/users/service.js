@@ -39,11 +39,41 @@ export async function accountDetails(items) {
     item.permissions = effective(item);
   }
 }
+/** A Farmer account always belongs to one customer, and no other account does. */
+export async function linkFarmer(req, data, old, account, session) {
+  if (account.role !== 'Farmer') {
+    assert(!data.farmer, 422, 'Only a Farmer account belongs to a farmer.');
+    if (old?.farmer) data.farmer = null;
+    return;
+  }
+  assert(
+    allows(req.user, 'farmers:write'),
+    403,
+    'You need permission to edit farmers for this.',
+  );
+  assert(account.farmer, 422, 'Choose the farmer this account belongs to.');
+  if (!data.farmer) return;
+  assert(
+    await M.Farmer.exists({ _id: data.farmer, deletedAt: null }).session(
+      session,
+    ),
+    422,
+    'The selected farmer is unavailable.',
+  );
+  assert(
+    !(await M.User.exists({
+      farmer: data.farmer,
+      _id: { $ne: old?._id },
+    }).session(session)),
+    409,
+    'This farmer already has an account.',
+  );
+}
 export async function linkEmployee(req, user, choice, session) {
   assert(
-    user.role !== 'Owner',
+    !['Owner', 'Farmer'].includes(user.role),
     422,
-    'The owner account does not use an employee record.',
+    'This role does not use an employee record.',
   );
   const linked = await M.Employee.findOne({ user: user._id }).session(session);
   if (linked && (choice === 'new' || linked.id === choice)) {
@@ -180,6 +210,11 @@ export async function savePermissions(req, userId, input) {
       user.role !== 'Owner',
       409,
       'The owner always has every permission.',
+    );
+    assert(
+      user.role !== 'Farmer',
+      409,
+      'A farmer uses the farmer portal and has no team permissions.',
     );
     assert(
       !grants.some((p) => revokes.includes(p)),

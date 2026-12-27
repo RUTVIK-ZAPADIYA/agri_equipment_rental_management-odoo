@@ -620,39 +620,68 @@ export async function confirmMeasurement(req) {
     accepted: z.literal(true),
   }).parse(req.body);
   return transaction(async (s) => {
-    const { job, measurement, booking } = await review(token, s);
-    measurement.confirmedAt = new Date();
-    measurement.confirmedByName = name;
-    await measurement.save({ session: s });
-    job.set('confirmationHash', undefined);
-    job.markModified('confirmationHash');
-    job.confirmationUntil = undefined;
-    // Every other link to the same measurement ends here too.
-    job.set('emailedHash', undefined);
-    job.markModified('emailedHash');
-    job.emailedUntil = undefined;
-    const check = needsCheck(job, measurement, booking, await getSettings(s));
-    if (check) job.requiresVerification = true;
-    if (job.requiresVerification) {
-      // Nothing is billed until a manager has checked the recorded work.
-      job.status = 'Awaiting verification';
-      await job.save({ session: s });
-      await notifyHolders(
-        'jobs:verify',
-        'Job pending verification',
-        `${booking.number} · ${measurement.quantity} ${measurement.unit.toLowerCase()} confirmed by ${name}${check ? '. ' + check : ''}`,
-        {
-          session: s,
-          event: 'manager.verify',
-          record: booking,
-          path: `/bookings?find=${booking.number}`,
-        },
-      );
-    } else await complete(job, measurement, booking, s);
-    await audit(req, 'farmer confirmed', 'jobs', job, s, {
-      before: { status: 'Awaiting confirmation' },
-      after: { status: job.status, confirmedByName: name },
-    });
+    await accept(req, await review(token, s), name, s);
     return { confirmed: true };
+  });
+}
+/** The signed-in farmer accepts exactly the measurement that was on the screen. */
+export async function confirmOwnWork(req, { booking: bookingId, measurement }) {
+  return transaction(async (s) => {
+    const booking = await M.Booking.findOne({
+      _id: bookingId,
+      farmer: req.farmer._id,
+    }).session(s);
+    assert(booking, 404, 'Booking not found.');
+    const job = await M.Job.findOne({
+      booking: booking._id,
+      status: 'Awaiting confirmation',
+    }).session(s);
+    assert(job, 409, 'This work is already confirmed.');
+    const latest = await latestMeasurement(job, s);
+    assert(
+      latest?._id.equals(measurement),
+      409,
+      'The office corrected this measurement. Please check it again.',
+    );
+    await accept(
+      req,
+      { job, measurement: latest, booking },
+      req.farmer.name,
+      s,
+    );
+  });
+}
+async function accept(req, { job, measurement, booking }, name, s) {
+  measurement.confirmedAt = new Date();
+  measurement.confirmedByName = name;
+  await measurement.save({ session: s });
+  job.set('confirmationHash', undefined);
+  job.markModified('confirmationHash');
+  job.confirmationUntil = undefined;
+  // Every other link to the same measurement ends here too.
+  job.set('emailedHash', undefined);
+  job.markModified('emailedHash');
+  job.emailedUntil = undefined;
+  const check = needsCheck(job, measurement, booking, await getSettings(s));
+  if (check) job.requiresVerification = true;
+  if (job.requiresVerification) {
+    // Nothing is billed until a manager has checked the recorded work.
+    job.status = 'Awaiting verification';
+    await job.save({ session: s });
+    await notifyHolders(
+      'jobs:verify',
+      'Job pending verification',
+      `${booking.number} · ${measurement.quantity} ${measurement.unit.toLowerCase()} confirmed by ${name}${check ? '. ' + check : ''}`,
+      {
+        session: s,
+        event: 'manager.verify',
+        record: booking,
+        path: `/bookings?find=${booking.number}`,
+      },
+    );
+  } else await complete(job, measurement, booking, s);
+  await audit(req, 'farmer confirmed', 'jobs', job, s, {
+    before: { status: 'Awaiting confirmation' },
+    after: { status: job.status, confirmedByName: name },
   });
 }

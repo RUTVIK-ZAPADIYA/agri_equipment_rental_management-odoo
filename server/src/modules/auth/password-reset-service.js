@@ -10,6 +10,7 @@ import { User } from '../../models/index.js';
 import { env } from '../../config/env.js';
 import { ApiError, assert } from '../../utils/errors.js';
 import { audit } from '../../services/audit.js';
+import { endSessions } from '../farmer/sessions.js';
 import { emailTransport, sendLoginOtp } from '../../services/email.js';
 import { PasswordReset } from './password-reset-model.js';
 
@@ -157,6 +158,7 @@ export async function resetPassword(req, { challengeId, otp, password }) {
     { $set: { passwordHash }, $inc: { tokenVersion: 1 } },
   );
   if (!user) throw invalid();
+  if (user.farmer) await endSessions(user.farmer);
   await audit(req, 'password reset', 'users', user);
   try {
     await sendLoginOtp(reset.email, '', 'password changed');

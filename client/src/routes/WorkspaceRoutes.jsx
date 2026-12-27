@@ -36,6 +36,7 @@ const Notifications = page(
   () => import('../pages/Notifications'),
   'Notifications',
 );
+const Enroll = page(() => import('../pages/Enroll'), 'Enroll');
 const Settings = page(() => import('../pages/Settings'), 'Settings');
 const Automation = page(() => import('../pages/Automation'), 'Automation');
 const AutomationSettings = page(
@@ -98,6 +99,7 @@ export function WorkspaceRoutes({ layout: Layout, dashboard: Home, home }) {
           path="/engine-hours"
           element={guarded('maintenance:work', <EngineHours />)}
         />
+        <Route path="/enroll" element={guarded('users:write', <Enroll />)} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
         <Route

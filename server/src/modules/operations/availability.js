@@ -18,12 +18,15 @@ export async function availability(query) {
     search: z.string().max(100).default(''),
     limit: z.coerce.number().int().positive().max(100).default(30),
   }).parse(query);
-  const b = await one(
-    M.Booking,
-    { _id: booking, status: 'Confirmed', allocated: { $ne: true } },
-    null,
-  );
-  const filter = overlaps(windowFor(b, travelMinutes));
+  const b = await one(M.Booking, { _id: booking, status: 'Confirmed' }, null);
+  // When a reserved booking is changed, its own machine and operator stay possible.
+  const current =
+    b.allocated &&
+    (await M.MachineAssignment.findOne({ booking, status: 'Assigned' }));
+  const filter = {
+    ...overlaps(windowFor(b, current?.travelMinutes ?? travelMinutes)),
+    booking: { $ne: b._id },
+  };
   const match = {
     deletedAt: null,
     name: {

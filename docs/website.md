@@ -1,6 +1,6 @@
 # Public website and login page
 
-The website lives in `client/src/modules/landing`. Signed-out visitors see it at `/`; every other address shows `/login`'s page and keeps the address, so signing in continues to the requested screen. Signed-in users go to their workspace as before.
+The website lives in `client/src/modules/landing`. Signed-out visitors see it at `/`; every other address shows `/login`'s page and keeps the address, so signing in continues to the requested screen. Signed-in users go to their workspace as before. **Farmer login** opens the separate [farmer portal](portals.md#farmer-portal) at `/farmer`.
 
 ## The tractor run
 

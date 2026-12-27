@@ -91,6 +91,9 @@ export function Navigation() {
               <span>{label}</span>
             </a>
           ))}
+          <a className="ag-farmer" href="/farmer">
+            <span>Farmer login</span>
+          </a>
         </nav>
         <Link className="ag-login" to="/login">
           <UserRound size={17} />

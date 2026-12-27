@@ -411,12 +411,18 @@ for (const [name, spec] of Object.entries(commands))
   });
 for (const [name, view] of Object.entries(views))
   operations.get('/' + name, authorize(view.permission), async (req, res) => {
-    const { page, limit, search, status } = listSchema.parse(req.query);
+    const { page, limit, search, status, active, jobTitle, unlinked } =
+      listSchema.parse(req.query);
     const filter = {
       ...view.filter,
       ...(view.scope ? await view.scope(req) : {}),
     };
     if (status && view.model.schema.path('status')) filter.status = status;
+    if (name === 'employees') {
+      if (active) filter.active = active === 'true';
+      if (jobTitle) filter.jobTitle = jobTitle;
+      if (unlinked) filter.user = null;
+    }
     if (search && name === 'jobs')
       filter.booking = {
         $in: await M.Booking.distinct('_id', {

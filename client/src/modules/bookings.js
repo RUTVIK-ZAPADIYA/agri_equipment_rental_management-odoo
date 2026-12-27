@@ -161,7 +161,10 @@ export function bookingActions(b, can) {
         'checkout',
         'Check out tool',
         [
-          ref('equipment', 'Tool', 'equipment'),
+          [
+            ...ref('equipment', 'Tool', 'equipment'),
+            { params: () => ({ status: 'Available' }) },
+          ],
           cash('amountPaise', 'Deposit received (₹)'),
           select('method', 'Method', ['Cash', 'UPI']),
           ['condition', 'Condition'],

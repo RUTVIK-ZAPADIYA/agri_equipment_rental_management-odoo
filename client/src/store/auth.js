@@ -62,7 +62,11 @@ export const useAuth = create((set, get) => ({
         otp,
       },
     );
-    if (registration) set({ pendingChallenge: null });
+    if (data.data.portal) {
+      // A farmer: that portal has its own session and starts afresh.
+      forget();
+      window.location.assign(data.data.portal);
+    } else if (registration) set({ pendingChallenge: null });
     else {
       await remember(data.data);
       set({ ...data.data, pendingChallenge: null, connectionError: false });

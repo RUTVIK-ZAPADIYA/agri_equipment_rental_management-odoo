@@ -6,13 +6,15 @@ import {
   randomInt,
   timingSafeEqual,
 } from 'node:crypto';
-import { User } from '../../models/index.js';
+import { User, Village } from '../../models/index.js';
 import { RegistrationRequest } from './registration-model.js';
 import { env } from '../../config/env.js';
 import { atomic } from '../../config/db.js';
 import { ApiError, assert } from '../../utils/errors.js';
 import { emailTransport, sendLoginOtp } from '../../services/email.js';
 import { audit } from '../../services/audit.js';
+import { openAccount } from '../farmer/access.js';
+import { admitFarmer } from './registration-farmer.js';
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
 const hashCode = (token, code) =>
   createHmac('sha256', env.JWT_SECRET)
@@ -53,6 +55,9 @@ async function issue(input, previous, resend = false) {
   const data = {
     name: input.name,
     email: input.email,
+    phone: input.phone,
+    village: input.village ?? null,
+    villageName: input.villageName ?? null,
     tokenHash: hashToken(challengeId),
     codeHash: hashCode(challengeId, code),
     state: 'sending',
@@ -116,6 +121,12 @@ async function issue(input, previous, resend = false) {
   };
 }
 export async function register(input) {
+  assert(
+    !input.village ||
+      (await Village.exists({ _id: input.village, deletedAt: null })),
+    422,
+    'Choose your village from the list.',
+  );
   return issue(
     input,
     await RegistrationRequest.findOne({ email: input.email }),
@@ -134,7 +145,7 @@ export async function resendRegistration({ challengeId }) {
   );
   return issue(pending, pending, true);
 }
-export async function verifyRegistration(req, { challengeId, otp }) {
+export async function verifyRegistration(req, res, { challengeId, otp }) {
   const tokenHash = hashToken(challengeId);
   const request = await RegistrationRequest.findOneAndUpdate(
     {
@@ -179,7 +190,7 @@ export async function verifyRegistration(req, { challengeId, otp }) {
     }
     throw new ApiError(422, 'The registration code is incorrect.');
   }
-  await atomic(async (session) => {
+  const account = await atomic(async (session) => {
     await assertNewEmail(request.email, session);
     const consumed = await RegistrationRequest.findOneAndUpdate(
       {
@@ -192,26 +203,34 @@ export async function verifyRegistration(req, { challengeId, otp }) {
       { returnDocument: 'after', session },
     );
     if (!consumed) throw invalid();
+    const farmer = await admitFarmer(req, request, session);
     const [user] = await User.create(
       [
         {
           name: request.name,
           email: request.email,
+          phone: request.phone,
           passwordHash: request.passwordHash,
-          role: 'Staff',
-          active: false,
-          registrationStatus: 'Pending Approval',
+          // Whoever registers is a farmer. Only the office enrolls the team.
+          role: 'Farmer',
+          farmer: farmer?._id,
+          active: Boolean(farmer),
+          registrationStatus: farmer ? 'Approved' : 'Pending Approval',
           emailVerifiedAt: new Date(),
         },
       ],
       { session },
     );
     await audit(req, 'registration', 'users', user, session);
+    return user;
   });
-  return {
-    registrationComplete: true,
-    approvalRequired: true,
-    message:
-      'Your email is verified. Your account is awaiting approval from the business owner.',
-  };
+  if (!account.active)
+    return {
+      registrationComplete: true,
+      approvalRequired: true,
+      message:
+        'Your email is verified. Our office will check your details and open your account.',
+    };
+  await openAccount(req, res, account);
+  return { registrationComplete: true, portal: '/farmer' };
 }

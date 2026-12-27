@@ -379,6 +379,9 @@ a.kpi:focus-visible {
   font-size: var(--text);
   line-height: 1.5;
 }
+.portal-about {
+  margin-bottom: 14px;
+}
 .confirm-link > button {
   margin-top: 10px;
 }
@@ -522,7 +525,7 @@ button.event:hover {
   justify-content: flex-start;
   gap: 8px;
 }
-.queue {
+.waiting .queue {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 10px;
@@ -532,7 +535,7 @@ button.event:hover {
   padding: 2px 14px 14px;
   list-style: none;
 }
-.queue li {
+.waiting .queue li {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -541,7 +544,7 @@ button.event:hover {
   border-left: 3px solid var(--warning);
   border-radius: var(--radius-sm);
 }
-.queue li > button:first-child {
+.waiting .queue li > button:first-child {
   display: block;
   flex: 1;
   min-width: 0;
@@ -549,14 +552,14 @@ button.event:hover {
   padding: 0;
   text-align: left;
 }
-.queue li > button:first-child:hover strong {
+.waiting .queue li > button:first-child:hover strong {
   text-decoration: underline;
 }
-.queue strong {
+.waiting .queue strong {
   font-size: var(--text);
   font-weight: 600;
 }
-.queue small {
+.waiting .queue small {
   display: block;
   margin-top: 2px;
   color: var(--muted);
@@ -1272,4 +1275,101 @@ button.slot:not(:disabled):hover {
 }
 .service-body .row-actions {
   margin-top: auto;
+}
+
+/* Enroll staff */
+.enroll {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 640px);
+  gap: 20px;
+  align-items: start;
+}
+.enroll-roles {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.enroll-roles legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.enroll-roles label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.enroll-roles label:hover {
+  background: var(--hover);
+}
+.enroll-roles label:has(:checked) {
+  border-color: var(--brand);
+  background: var(--selected);
+}
+.enroll-roles label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.enroll-roles input {
+  position: absolute;
+  opacity: 0;
+}
+.enroll-roles svg {
+  flex: none;
+  color: var(--link);
+}
+.enroll-roles strong,
+.enroll-roles small {
+  display: block;
+}
+.enroll-roles small {
+  margin-top: 2px;
+  color: var(--muted);
+}
+.enroll .wide > button {
+  margin-top: 8px;
+}
+.enroll footer,
+.enrolled footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.enrolled {
+  max-width: 640px;
+}
+.enrolled h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.enrolled h2 svg {
+  flex: none;
+  color: var(--success);
+}
+.enrolled pre {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font: inherit;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 860px) {
+  .enroll {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

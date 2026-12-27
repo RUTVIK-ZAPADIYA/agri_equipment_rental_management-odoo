@@ -281,43 +281,63 @@ export function DataTable({
         )}
         <div className="toolbar-end">
           {toolbar}
-<<<<<<< Updated upstream
           {Card ? (
-            <div className="quick-filter">
-              <select
-                aria-label="Sort by"
-                value={sort ? `${sort.key}:${sort.dir}` : ''}
-                onChange={(e) => {
-                  const [key, dir] = e.target.value.split(':');
-                  setPage(1);
-                  setSort(key ? { key, dir } : null);
-                }}
-              >
-                <option value="">Sort by: default</option>
-                {columns.flatMap((c) => [
-                  <option key={c.key} value={`${c.key}:asc`}>
-                    {c.label} ↑
-                  </option>,
-                  <option key={`${c.key}-desc`} value={`${c.key}:desc`}>
-                    {c.label} ↓
-                  </option>,
-                ])}
-              </select>
-            </div>
+            <>
+              <div className="quick-filter">
+                <select
+                  aria-label="Sort by"
+                  value={sort ? `${sort.key}:${sort.dir}` : ''}
+                  onChange={(e) => {
+                    const [key, dir] = e.target.value.split(':');
+                    setPage(1);
+                    setSort(key ? { key, dir } : null);
+                  }}
+                >
+                  <option value="">Sort by: default</option>
+                  {columns.flatMap((c) => [
+                    <option key={c.key} value={`${c.key}:asc`}>
+                      {c.label} ↑
+                    </option>,
+                    <option key={`${c.key}-desc`} value={`${c.key}:desc`}>
+                      {c.label} ↓
+                    </option>,
+                  ])}
+                </select>
+              </div>
+              <Tip label="Export to CSV">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Export to CSV"
+                  disabled={exporting || !total}
+                  onClick={() => exportRows()}
+                >
+                  <Download size={16} />
+                </Button>
+              </Tip>
+            </>
           ) : (
             <Menu>
-              <Tip label="Columns">
+              <Tip label="Table options">
                 <MenuTrigger asChild>
                   <Button
-                    variant="outline"
+                    variant="ghost"
                     size="icon"
-                    aria-label="Choose columns"
+                    aria-label="Table options"
                   >
-                    <Columns3 size={16} />
+                    <SlidersHorizontal size={16} />
                   </Button>
                 </MenuTrigger>
               </Tip>
-              <MenuContent label="Visible columns">
+              <MenuContent>
+                <MenuItem
+                  icon={Download}
+                  disabled={exporting || !total}
+                  onSelect={() => exportRows()}
+                >
+                  Export to CSV
+                </MenuItem>
+                <MenuSeparator />
                 {columns.slice(1).map((c) => (
                   <MenuCheck
                     key={c.key}
@@ -336,53 +356,6 @@ export function DataTable({
               </MenuContent>
             </Menu>
           )}
-          <Tip label="Export to CSV">
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Export to CSV"
-              disabled={exporting || !total}
-              onClick={() => exportRows()}
-            >
-              <Download size={16} />
-            </Button>
-          </Tip>
-=======
-          <Menu>
-            <Tip label="Table options">
-              <MenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Table options">
-                  <SlidersHorizontal size={16} />
-                </Button>
-              </MenuTrigger>
-            </Tip>
-            <MenuContent>
-              <MenuItem
-                icon={Download}
-                disabled={exporting || !total}
-                onSelect={() => exportRows()}
-              >
-                Export to CSV
-              </MenuItem>
-              <MenuSeparator />
-              {columns.slice(1).map((c) => (
-                <MenuCheck
-                  key={c.key}
-                  checked={!hidden.includes(c.key)}
-                  onCheckedChange={(on) =>
-                    setTable(id, {
-                      hidden: on
-                        ? hidden.filter((k) => k !== c.key)
-                        : [...hidden, c.key],
-                    })
-                  }
-                >
-                  {c.label}
-                </MenuCheck>
-              ))}
-            </MenuContent>
-          </Menu>
->>>>>>> Stashed changes
         </div>
       </div>
       <FilterChips

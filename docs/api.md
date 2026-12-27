@@ -72,11 +72,16 @@ Creation returns 201; reads, updates, deactivation and logout return 200. Invali
 | `/operations/invoices/:id/pdf` | GET                | The bill as PDF; `/link` returns its private payment page                                    |
 | `/operations/emailInvoice`     | POST               | Email a bill with its PDF                                                                    |
 | `/public/bills/<step>`         | POST               | `view`, `pdf`, `pay` and `paid` for the farmer; all take the `token` of the link             |
+| `/farmer/auth/<step>`          | POST               | `code`, `verify` or `link` sign a farmer in; `logout` ends the sessions                      |
+| `/farmer/<view>`               | GET                | `me`, `home`, `services`, `bookings`, `bookings/:id`, `bills`: only the farmer's own records |
+| `/farmer/bookings`             | POST               | Request a machine; `/:id/cancel` and `/:id/confirm-work` act on an own booking               |
+| `/farmer/messages`             | POST               | A message becomes an inquiry for the office                                                  |
+| `/farmers/:id/portal-access`   | GET, POST, DELETE  | State, new sign-in link, sign out everywhere; needs `farmers:write`                          |
 | `/payments/razorpay/webhook`   | POST               | Signed reports from Razorpay                                                                 |
 
 Every `/operations/<command>` request and job photograph accepts an `X-Operation-Id` header with a UUID. Repeating a request with the same ID returns the first result instead of applying it again. See [employee portals](portals.md#working-without-a-connection).
 
-Master-data list query parameters: `page` (default 1), `limit` (default 15, max 100), `search` (max 100 characters). Supported resource filters include `village`, `farmer`, `category`, `status`, and `active`. Search is escaped literal matching, not user-controlled regular expressions. Lists are ordered by creation time and ID descending. History sections return at most 50 recent records; all outstanding invoices contribute to balance calculation regardless of the history display limit.
+Master-data list query parameters: `page` (default 1), `limit` (default 15, max 100), `search` (max 100 characters). Supported resource filters include `village`, `farmer`, `category`, `status`, and `active`. Lists of people can be limited to those who fit the next step: `/users?role=Operator` or `/users?can=tasks:work`, and `/operations/employees?jobTitle=Mechanic&active=true&unlinked=true`. Search is escaped literal matching, not user-controlled regular expressions. Lists are ordered by creation time and ID descending. History sections return at most 50 recent records; all outstanding invoices contribute to balance calculation regardless of the history display limit.
 
 ## Sign in from PowerShell
 

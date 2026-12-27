@@ -10,6 +10,7 @@ export function verificationEmail(otp, purpose) {
     throw new Error('Invalid verification code');
   const registering = purpose === 'registration';
   const resetting = purpose === 'password reset';
+  const farmer = purpose === 'farmer sign-in';
   const title = changed
     ? 'Your password was changed'
     : resetting
@@ -22,13 +23,17 @@ export function verificationEmail(otp, purpose) {
     : resetting
       ? 'Enter this code on the password reset screen and choose a strong new password for your AgriDesk account.'
       : registering
-        ? 'Enter this code on the registration screen to verify your email and request access from the business owner.'
-        : 'Enter this code on the sign-in screen to open your AgriDesk workspace.';
+        ? 'Enter this code on the registration screen to verify your email and create your farmer account. अपना खाता बनाने के लिए यह कोड डालें।'
+        : farmer
+          ? 'Enter this code to open your farmer account. अपना खाता खोलने के लिए यह कोड डालें।'
+          : 'Enter this code on the sign-in screen to open your AgriDesk workspace.';
   const safety = resetting
     ? 'If you did not request a password reset, you can ignore this email. Your password will change only after this code is verified.'
     : registering
       ? 'If you didn’t request an account, you can ignore this email.'
-      : 'If you didn’t try to sign in, change your password and contact your business owner.';
+      : farmer
+        ? 'If you did not ask for it, ignore this email. Nobody from our office will ask you for this code.'
+        : 'If you didn’t try to sign in, change your password and contact your business owner.';
   const minutes = env.OTP_EXPIRES_MINUTES;
   const expiry = `Expires in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
   const label = resetting

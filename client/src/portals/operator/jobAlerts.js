@@ -8,15 +8,30 @@ export const usePermission = create(() => ({
   state: supported() ? Notification.permission : null,
   // Whether this device is reached while the portal is closed.
   push: false,
+  connecting: false,
 }));
 export async function allowNotifications() {
   usePermission.setState({ state: await Notification.requestPermission() });
 }
+// One after the other: two at once would register the same device twice.
+let turn = Promise.resolve();
 export const connectPush = () =>
-  registerPush()
+  (turn = turn.then(async () => {
+    // The first answer of a push service can take a while.
+    usePermission.setState({ connecting: true });
     // Some browsers block push services; the open portal still notifies.
-    .catch(() => false)
-    .then((push) => usePermission.setState({ push }));
+    const push = await registerPush().catch(() => false);
+    usePermission.setState({ push, connecting: false });
+  }));
+/** A push service that did not answer is asked again while the portal is open. */
+export function keepPushConnected() {
+  connectPush();
+  const timer = setInterval(() => {
+    const { push, connecting } = usePermission.getState();
+    if (!push && !connecting) connectPush();
+  }, 60000);
+  return () => clearInterval(timer);
+}
 /** New jobs nobody has looked at yet. One that was answered or taken back is old news. */
 export const freshJobs = (notices, jobs) =>
   (notices || []).filter(

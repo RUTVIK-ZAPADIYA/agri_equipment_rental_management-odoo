@@ -1,4 +1,11 @@
-export const roles = ['Owner', 'Manager', 'Staff', 'Operator', 'Mechanic'];
+export const roles = [
+  'Owner',
+  'Manager',
+  'Staff',
+  'Operator',
+  'Mechanic',
+  'Farmer',
+];
 /** Every permission the API checks, grouped and named for people. The Owner holds all of them. */
 export const catalog = [
   [
@@ -174,6 +181,8 @@ export const permissions = {
     'parts:read',
     'parts:request',
   ],
+  // A customer. The farmer portal has its own session and its own rules.
+  Farmer: [],
 };
 const holds = (list, permission) =>
   list.some((p) => p === '*' || p === permission);
@@ -183,6 +192,7 @@ export const can = (role, permission) =>
 /** Role defaults, plus what was granted to this person, less what was withdrawn. */
 export function effective(user) {
   if (user.role === 'Owner') return ['*'];
+  if (user.role === 'Farmer') return [];
   const set = new Set([
     ...(permissions[user.role] || []),
     ...(user.permissionGrants || []),

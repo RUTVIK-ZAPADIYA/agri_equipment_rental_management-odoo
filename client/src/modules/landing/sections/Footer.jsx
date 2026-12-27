@@ -23,6 +23,7 @@ export function Footer({ services, enquire }) {
                 {label}
               </a>
             ))}
+            <a href="/farmer">Farmer login</a>
             <Link to="/login">ERP Login</Link>
           </nav>
           <div>

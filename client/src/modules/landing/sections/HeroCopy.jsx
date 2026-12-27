@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, LogIn } from 'lucide-react';
 import { Magnetic } from '../Magnetic';
@@ -41,9 +40,9 @@ export function HeroCopy() {
           </a>
         </Magnetic>
         <Magnetic>
-          <Link to="/login" className="ag-btn ag-outline">
-            Access ERP <LogIn size={17} />
-          </Link>
+          <a href="/farmer" className="ag-btn ag-outline">
+            Farmer login <LogIn size={17} />
+          </a>
         </Magnetic>
       </motion.div>
     </div>

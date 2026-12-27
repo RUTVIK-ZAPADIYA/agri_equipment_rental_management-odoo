@@ -24,7 +24,7 @@ Bookings made before automation was installed are not touched. A manager can add
 2. The next queue pass reserves machines and an operator and confirms the booking, or keeps it waiting with a reason and the next free time.
 3. The operator is told at once and acknowledges the duty. An unanswered duty is escalated to managers.
 4. The operator starts, records progress and photographs, and completes the job.
-5. The farmer confirms the measurement through a private link.
+5. The farmer confirms the measurement in the farmer portal or through a private link.
 6. The bill is issued if nothing needs a second look. Work recorded late, work that differs too much from the booking, and jobs marked for verification wait for a manager. No bill is made from unconfirmed measurements, and there is no GST.
 7. Staff record the payment after receiving it. Automation never marks anything as paid; it only sends the receipt and reminders.
 

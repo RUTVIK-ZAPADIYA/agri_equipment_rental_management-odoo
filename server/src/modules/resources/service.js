@@ -9,9 +9,11 @@ import {
   assertDelegable,
   ensureEmployee,
   linkEmployee,
+  linkFarmer,
   unlinkEmployee,
 } from '../users/service.js';
 import { allows } from '../../config/permissions.js';
+import { endSessions } from '../farmer/sessions.js';
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const live = { deletedAt: null };
 export async function list(resource, query) {
@@ -21,10 +23,18 @@ export async function list(resource, query) {
     filter.$or = search.map((field) => ({
       [field]: { $regex: escapeRegex(query.search), $options: 'i' },
     }));
-  for (const key of ['village', 'farmer', 'category', 'status'])
+  for (const key of ['village', 'farmer', 'category', 'status', 'role'])
     if (query[key] && model.schema.path(key)) filter[key] = query[key];
   if (query.active && model.schema.path('active'))
     filter.active = query.active === 'true';
+  if (query.can && resource === 'users') {
+    const team = await model
+      .find({ ...live, active: true })
+      .select('role permissionGrants permissionRevokes');
+    filter._id = {
+      $in: team.filter((u) => allows(u, query.can)).map((u) => u._id),
+    };
+  }
   const [items, total] = await Promise.all([
     model
       .find(filter)
@@ -219,6 +229,7 @@ async function prepare(resource, input, old, req, session) {
       data.permissionRevokes = [];
     }
     assertDelegable(req.user, old, merged);
+    await linkFarmer(req, data, old, merged, session);
     if (old?.registrationStatus === 'Pending Approval' && data.active === true)
       data.registrationStatus = 'Approved';
     if (old && String(old._id) === req.user.id)
@@ -297,6 +308,13 @@ export async function save(resource, input, recordId, req) {
       );
     if (resource === 'users') {
       if (old && record.role !== old.role) await unlinkEmployee(old, session);
+      // A new password, address, farmer or status also counts in the portal.
+      if (
+        old?.farmer &&
+        (record.tokenVersion !== old.tokenVersion ||
+          !old.farmer.equals(record.farmer))
+      )
+        await endSessions(old.farmer, session);
       if (employee) await linkEmployee(req, record, employee, session);
       else await ensureEmployee(req, record, session);
     }
@@ -367,6 +385,8 @@ export async function remove(resource, recordId, req) {
     if (resource === 'users') {
       record.active = false;
       record.tokenVersion += 1;
+      if (record.farmer) await endSessions(record.farmer, session);
+      record.set('farmer', undefined);
     }
     await record.save({ session });
     await audit(req, 'deactivate', resource, record, session);

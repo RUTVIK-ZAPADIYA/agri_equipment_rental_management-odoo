@@ -4,7 +4,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import { randomUUID } from 'node:crypto';
 import { app } from '../src/app.js';
-import { User, AuditLog } from '../src/models/index.js';
+import { AuditLog, Farmer, Task, User, Village } from '../src/models/index.js';
 import { RegistrationRequest } from '../src/modules/auth/registration-model.js';
 import { connectDatabase } from '../src/config/db.js';
 import { env } from '../src/config/env.js';
@@ -15,9 +15,13 @@ const post = (path, body, agent = request(app)) =>
     .post(`/api/v1/auth/${path}`)
     .set('Origin', env.CLIENT_ORIGIN)
     .send(body);
+let village;
+let people = 0;
 const details = () => ({
-  name: 'New Team Member',
+  name: `New Farmer ${(people += 1)}`,
   email: `register-${randomUUID()}@agri.test`,
+  phone: String(9100000000 + people),
+  village: village.id,
   password,
   confirmPassword: password,
 });
@@ -30,6 +34,11 @@ beforeAll(async () => {
   await connectDatabase();
   if (!mongoose.connection.name.startsWith('agri_test_'))
     throw new Error('Refusing non-test database.');
+  village = await Village.create({
+    name: 'Registration Village',
+    district: 'Anand',
+    state: 'Gujarat',
+  });
   await User.create({
     name: 'Registration Owner',
     email: 'registration-owner@agri.test',
@@ -64,7 +73,7 @@ afterAll(async () => {
   await mongoose.disconnect();
   await closeMailbox();
 });
-describe('Public team registration with email verification and owner approval', () => {
+describe('Public registration creates farmers', () => {
   test('accepts valid registration, sends email and creates no internal account or session before verification', async () => {
     const input = details();
     const response = await post('register', input);
@@ -89,6 +98,11 @@ describe('Public team registration with email verification and owner approval', 
       { password: 'short', confirmPassword: 'short' },
       { email: 'invalid' },
       { name: '' },
+      { phone: '12345' },
+      { phone: '9         1' },
+      { village: undefined },
+      { villageName: 'Two villages' },
+      { village: '0'.repeat(24) },
     ])
       expect((await post('register', { ...details(), ...patch })).status).toBe(
         422,
@@ -97,6 +111,8 @@ describe('Public team registration with email verification and owner approval', 
   test.each([
     { role: 'Owner' },
     { role: 'Manager' },
+    { role: 'Staff' },
+    { farmer: '0'.repeat(24) },
     { active: true },
     { registrationStatus: 'Approved' },
   ])('rejects privilege fields in registration: %j', async (extra) => {
@@ -124,8 +140,86 @@ describe('Public team registration with email verification and owner approval', 
     ).toBe(409);
     expect(mailbox.messages.length).toBe(count);
   });
-  test('verification creates only an inactive Staff account and the password remains hashed', async () => {
+  test('a new customer gets a farmer record, a Farmer account and the farmer portal only', async () => {
     const input = details();
+    const agent = request.agent(app);
+    const r = await post('register', input, agent);
+    const result = await post(
+      'verify-registration',
+      {
+        challengeId: r.body.data.challengeId,
+        otp: deliveredCode(input.email),
+      },
+      agent,
+    );
+    expect(result.status).toBe(201);
+    expect(result.body.data).toEqual({
+      registrationComplete: true,
+      portal: '/farmer',
+    });
+    const user = await User.findOne({ email: input.email }).select(
+      '+passwordHash',
+    );
+    expect(user).toMatchObject({
+      role: 'Farmer',
+      active: true,
+      registrationStatus: 'Approved',
+    });
+    expect(user.emailVerifiedAt).toBeTruthy();
+    expect(await bcrypt.compare(password, user.passwordHash)).toBe(true);
+    const farmer = await Farmer.findById(user.farmer);
+    expect(farmer).toMatchObject({
+      name: input.name,
+      phone: input.phone,
+      email: input.email,
+      village: village._id,
+    });
+    const completed = await RegistrationRequest.findOne({
+      email: input.email,
+    }).select('+passwordHash +codeHash');
+    expect(completed.passwordHash).toBeUndefined();
+    expect(completed.codeHash).toBeUndefined();
+    expect(
+      await AuditLog.exists({ resourceId: user._id, action: 'registration' }),
+    ).toBeTruthy();
+    const me = await agent.get('/api/v1/farmer/me');
+    expect(me.status).toBe(200);
+    expect(JSON.stringify(me.body)).toContain(input.name);
+    expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
+    expect((await agent.get('/api/v1/farmers')).status).toBe(401);
+    // Later the email address and password open the same portal.
+    const login = await post('login', { email: input.email, password });
+    const again = await post('verify-otp', {
+      challengeId: login.body.data.challengeId,
+      otp: deliveredCode(input.email),
+    });
+    expect(again.body.data).toEqual({ portal: '/farmer' });
+  });
+  test('the verified email address of a known farmer opens that record', async () => {
+    const input = details();
+    const farmer = await Farmer.create({
+      name: 'Known Farmer',
+      phone: '+91 90000 11111',
+      email: input.email.toUpperCase(),
+      village: village._id,
+    });
+    const r = await post('register', input);
+    const result = await verify(
+      r.body.data.challengeId,
+      deliveredCode(input.email),
+    );
+    expect(result.body.data.portal).toBe('/farmer');
+    const user = await User.findOne({ email: input.email });
+    expect(String(user.farmer)).toBe(farmer.id);
+    expect(await Farmer.countDocuments({ phone: input.phone })).toBe(0);
+  });
+  test('the phone number of a customer opens nothing until the owner decides', async () => {
+    const input = details();
+    const farmer = await Farmer.create({
+      name: 'Someone Else',
+      phone: '+91 ' + input.phone,
+      village: village._id,
+    });
     const r = await post('register', input);
     const result = await verify(
       r.body.data.challengeId,
@@ -134,75 +228,54 @@ describe('Public team registration with email verification and owner approval', 
     expect(result.status).toBe(201);
     expect(result.body.data.approvalRequired).toBe(true);
     expect(result.headers['set-cookie']).toBeUndefined();
-    const user = await User.findOne({ email: input.email }).select(
-      '+passwordHash',
-    );
-    expect(user.role).toBe('Staff');
-    expect(user.active).toBe(false);
-    expect(user.registrationStatus).toBe('Pending Approval');
-    expect(user.emailVerifiedAt).toBeTruthy();
-    expect(await bcrypt.compare(password, user.passwordHash)).toBe(true);
-    const completed = await RegistrationRequest.findOne({
-      email: input.email,
-    }).select('+passwordHash +codeHash');
-    expect(completed.passwordHash).toBeUndefined();
-    expect(completed.codeHash).toBeUndefined();
+    const user = await User.findOne({ email: input.email });
+    expect(user).toMatchObject({
+      role: 'Farmer',
+      active: false,
+      registrationStatus: 'Pending Approval',
+    });
+    expect(user.farmer).toBeUndefined();
+    expect(await Farmer.countDocuments({ name: input.name })).toBe(0);
+    expect(
+      await Task.exists({ title: new RegExp(input.name + '$') }),
+    ).toBeTruthy();
     expect((await post('login', { email: input.email, password })).status).toBe(
       403,
     );
-    expect(
-      await AuditLog.exists({ resourceId: user._id, action: 'registration' }),
-    ).toBeTruthy();
-  });
-  test('only owner approval grants access, followed by the normal email OTP sign-in flow', async () => {
-    const input = details();
-    const r = await post('register', input);
-    expect(
-      (await verify(r.body.data.challengeId, deliveredCode(input.email)))
-        .status,
-    ).toBe(201);
-    const user = await User.findOne({ email: input.email });
-    expect(
-      (
-        await request(app)
-          .patch(`/api/v1/users/${user._id}`)
-          .set('Origin', env.CLIENT_ORIGIN)
-          .send({ active: true })
-      ).status,
-    ).toBe(401);
-    const approved = await owner
-      .patch(`/api/v1/users/${user._id}`)
-      .set('Origin', env.CLIENT_ORIGIN)
-      .send({ active: true });
+    const approve = (body, agent = owner) =>
+      agent
+        .patch(`/api/v1/users/${user._id}`)
+        .set('Origin', env.CLIENT_ORIGIN)
+        .send(body);
+    expect((await approve({ active: true }, request(app))).status).toBe(401);
+    // An account without a farmer record cannot be opened by mistake.
+    expect((await approve({ active: true })).status).toBe(422);
+    const approved = await approve({ active: true, farmer: farmer.id });
     expect(approved.status).toBe(200);
     expect(approved.body.data.registrationStatus).toBe('Approved');
-    const agent = request.agent(app);
-    const login = await post('login', { email: input.email, password }, agent);
-    expect(login.status).toBe(200);
-    expect(login.headers['set-cookie']).toBeUndefined();
+    expect((await post('login', { email: input.email, password })).status).toBe(
+      200,
+    );
+  });
+  test('a village outside the list waits for the office', async () => {
+    const input = { ...details(), villageName: 'Faraway' };
+    delete input.village;
+    const r = await post('register', input);
+    // The typed village must survive a new code.
+    await RegistrationRequest.updateOne(
+      { email: input.email },
+      { lastSentAt: new Date(Date.now() - 301000) },
+    );
+    const next = await resend(r.body.data.challengeId);
+    const result = await verify(
+      next.body.data.challengeId,
+      deliveredCode(input.email),
+    );
+    expect(result.body.data.approvalRequired).toBe(true);
     expect(
-      (
-        await post(
-          'verify-otp',
-          {
-            challengeId: login.body.data.challengeId,
-            otp: deliveredCode(input.email),
-          },
-          agent,
-        )
-      ).status,
-    ).toBe(200);
-    expect((await agent.get('/api/v1/farmers')).status).toBe(200);
-    expect(
-      (
-        await agent
-          .post('/api/v1/equipment')
-          .set('Origin', env.CLIENT_ORIGIN)
-          .send({})
-      ).status,
-    ).toBe(403);
-    expect((await post('logout', {}, agent)).status).toBe(200);
-    expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
+      await Task.exists({ details: new RegExp(input.phone + '.*Faraway') }),
+    ).toBeTruthy();
+    expect(await Farmer.exists({ phone: input.phone })).toBeNull();
   });
   test('registration codes cannot be used as login codes and wrong codes do not create accounts', async () => {
     const input = details();
@@ -310,7 +383,7 @@ describe('Public team registration with email verification and owner approval', 
     );
     expect((await resend(r.body.data.challengeId)).status).toBe(410);
   });
-  test('concurrent verification creates at most one account without granting a session', async () => {
+  test('concurrent verification creates at most one account and one farmer', async () => {
     const input = details();
     const r = await post('register', input);
     const code = deliveredCode(input.email);
@@ -319,8 +392,8 @@ describe('Public team registration with email verification and owner approval', 
       verify(r.body.data.challengeId, code),
     ]);
     expect(results.filter((value) => value.status === 201)).toHaveLength(1);
-    expect(results.every((value) => !value.headers['set-cookie'])).toBe(true);
     expect(await User.countDocuments({ email: input.email })).toBe(1);
+    expect(await Farmer.countDocuments({ email: input.email })).toBe(1);
   });
   test('SMTP rejection fails closed without creating an account', async () => {
     const input = details();
