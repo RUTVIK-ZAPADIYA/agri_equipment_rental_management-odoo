@@ -22,15 +22,17 @@ Use `127.0.0.1` consistently. Cookie authentication and mutation Origin checks e
 
 ### Sample data
 
-The demo script fills every collection with linked sample records. It uses the same database as `npm.cmd run dev`. Run `npm.cmd run seed:demo` from the project root after setup to populate the local development database. Sample bookings, invoices, payments and expenses count toward dashboard totals. Booking and invoice numbers start with `DEMO-`. Demo users are disabled, so sign in with your existing account.
+`npm.cmd run seed:demo` fills an empty local database with 250 linked records: villages, farmers, fields, employees, machines, spare parts, repairs and a year of bookings, plus the jobs, bills, payments, stock movements, attendance and expenses that belong to them. It uses the same database as `npm.cmd run dev` and needs the owner account from `npm.cmd run seed`.
 
-Running the command again skips existing sample records. It never changes your own records. MongoDB automatically removes the expired sample verification records after one day.
+`npm.cmd run seed:demo:replace` first **removes all current business records**, including your own, and then adds the same data. Back up the database before you run it. Real sign-in accounts, the four standard rental services and their rates, settings, the audit trail and the automation history stay.
+
+The people are invented. Their email addresses cannot receive mail, their phone numbers are not valid Indian mobile numbers, and nobody knows their passwords, so sign in with your own account. While the invented manager is active, alerts for managers go to that account instead of the owner.
 
 ## Workflows
 
 1. Register villages, travel distances, and the **local** acres-per-bigha conversion if known.
 2. Add farmers and associate them with villages. Farmers are customers and do not gain application accounts.
-3. Add each farmer’s fields on the **Fields** tab of the farmer. Enter acres, or bigha with the village’s factor.
+3. Add each farmer’s fields on the farmer’s page. Enter acres, or bigha with the village’s factor.
 4. Register equipment, purchase details, category, operating status, location, and engine hours.
 5. Configure rental services. Every service is charged by the hour. A changed rate needs a reason and starts a new rate version.
 6. Open a rental service profile and choose **Create booking**. Owners/managers may negotiate group pricing by supplying a group reference and reason. Each booking keeps its agreed rate and rate version.

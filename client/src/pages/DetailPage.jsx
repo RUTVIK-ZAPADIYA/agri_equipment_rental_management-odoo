@@ -1,6 +1,11 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Pencil, Plus, Upload } from 'lucide-react';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
+import { Archive, Pencil, Plus, Upload } from 'lucide-react';
 import { modules } from '../modules/config';
 import { recordDetails, titleOf } from '../modules/record';
 import { useApi, useCollection } from '../hooks/useApi';
@@ -9,18 +14,17 @@ import { useAuth } from '../store/auth';
 import { useToasts } from '../store/toasts';
 import { acres, datetime, errorMessage, money, number } from '../utils/format';
 import {
-  Badge,
   Details,
   ErrorState,
   Loading,
   PageHeader,
   Panel,
-  Timeline,
 } from '../components/common';
 import { SimpleTable } from '../components/table/DataTable';
 import { col } from '../components/table/columns';
 import { Tabs } from '../components/ui/tabs';
 import { Button } from '../components/ui/button';
+import { Deactivate } from '../components/Deactivate';
 import { ResourceForm } from '../components/ResourceForm';
 import { BookingForm } from '../components/BookingForm';
 import { FarmerFields } from '../components/FarmerFields';
@@ -152,36 +156,6 @@ function Related({ name, rows, description }) {
     </Panel>
   );
 }
-function farmerActivity(record, h) {
-  return [
-    { at: record.createdAt, title: 'Farmer registered' },
-    ...h.fields.map((f) => ({
-      at: f.createdAt,
-      title: 'Field added',
-      note: `${f.identifier} · ${acres(f.areaAcres)}`,
-    })),
-    ...h.bookings.map((b) => ({
-      at: b.createdAt,
-      title: `Booking ${b.number}`,
-      note: `${b.service?.name || 'Service'} for ${datetime(b.startAt)} · ${b.status}`,
-    })),
-    ...(h.invoices || [])
-      .filter((i) => i.issuedAt)
-      .map((i) => ({
-        at: i.issuedAt,
-        title: `Invoice ${i.number}`,
-        note: money(i.totalPaise),
-      })),
-    ...(h.payments || []).map((p) => ({
-      at: p.paidAt,
-      title: 'Payment received',
-      note: `${money(p.amountPaise)} by ${p.method}`,
-    })),
-  ]
-    .sort((a, b) => new Date(b.at) - new Date(a.at))
-    .slice(0, 60)
-    .map((e) => ({ ...e, time: datetime(e.at) }));
-}
 function MachineJobs({ id }) {
   const { data, error, reload } = useCollection('/operations/jobs');
   if (error) return <ErrorState message={error} retry={reload} />;
@@ -209,7 +183,7 @@ function VillageFields({ id }) {
   );
 }
 /** Tabs and headline figures for each kind of record, limited to what the API returned. */
-function sections(resource, record, h, can, refresh) {
+function sections(resource, record, h, can) {
   const tab = (id, label, render) => ({ id, label, render });
   if (resource === 'farmers')
     return {
@@ -221,12 +195,8 @@ function sections(resource, record, h, can, refresh) {
             ]
           : []),
         ['Bookings', h.bookings.length],
-        ['Land', acres(sum(h.fields, 'areaAcres'))],
       ],
       tabs: [
-        tab('fields', 'Fields', () => (
-          <FarmerFields farmer={record} rows={h.fields} onChange={refresh} />
-        )),
         tab('bookings', 'Bookings', () => (
           <Related name="bookings" rows={h.bookings} />
         )),
@@ -240,29 +210,12 @@ function sections(resource, record, h, can, refresh) {
               )),
             ]
           : []),
-        tab('activity', 'Activity', () => (
-          <Panel title="Activity">
-            <Timeline items={farmerActivity(record, h)} />
-          </Panel>
-        )),
       ],
     };
   if (resource === 'villages')
     return {
-      figures: [
-        ['Registered farmers', number(h.farmerCount)],
-        ['Distance from base', `${number(record.distanceKm)} km`],
-        [
-          'Service coverage',
-          record.latitude != null && record.longitude != null
-            ? 'On public map'
-            : 'Not on map yet',
-        ],
-      ],
+      figures: [],
       tabs: [
-        tab('farmers', 'Farmers', () => (
-          <Related name="farmers" rows={h.farmers} />
-        )),
         ...(can('fields:read')
           ? [tab('fields', 'Fields', () => <VillageFields id={record._id} />)]
           : []),
@@ -271,8 +224,6 @@ function sections(resource, record, h, can, refresh) {
   if (resource === 'equipment')
     return {
       figures: [
-        ['Status', <Badge key="s">{record.status}</Badge>],
-        ['Engine hours', `${number(record.engineHours)} h`],
         ...(h.machineInvoices
           ? [
               ['Billed', money(sum(h.machineInvoices, 'totalPaise'))],
@@ -313,21 +264,7 @@ function sections(resource, record, h, can, refresh) {
           : []),
       ],
     };
-  return {
-    figures: [
-      ['Standard rate', rate(record.currentRatePaise, record.unit)],
-      ['Rate version', record.rateVersion],
-      [
-        'Status',
-        <Badge key="s">{record.active ? 'Active' : 'Inactive'}</Badge>,
-      ],
-    ],
-    tabs: [
-      tab('rates', 'Rate history', () => (
-        <Related name="rates" rows={h.rates} />
-      )),
-    ],
-  };
+  return { figures: [], tabs: [] };
 }
 function EquipmentPhoto({ record, canWrite, reload }) {
   const [busy, setBusy] = useState(false);
@@ -390,6 +327,8 @@ export function DetailPage({ resource }) {
   const history = useApi(`/${resource}/${id}/history`);
   const [editing, setEditing] = useState(false);
   const [booking, setBooking] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const navigate = useNavigate();
   const can = useAuth((s) => s.can);
   const canWrite = can(`${resource}:write`);
   function refresh() {
@@ -399,9 +338,15 @@ export function DetailPage({ resource }) {
   if (error) return <ErrorState message={error} retry={reload} />;
   if (!record) return <Loading />;
   const h = history.data;
-  const content = h && sections(resource, record, h, can, refresh);
+  const content = h && sections(resource, record, h, can);
+  const full =
+    h &&
+    Object.values(h).some(
+      (rows) => Array.isArray(rows) && rows.length >= h.historyLimit,
+    );
   const tab = params.get('tab') || 'overview';
   const active = content?.tabs.find((t) => t.id === tab);
+  const canArchive = can('records:delete');
   const canBook =
     can('bookings:write') &&
     (resource === 'farmers' ||
@@ -422,6 +367,12 @@ export function DetailPage({ resource }) {
             .join(' · ') || config.singular
         }
       >
+        {canArchive && (
+          <Button variant="ghost" onClick={() => setArchiving(true)}>
+            <Archive size={15} />
+            Deactivate
+          </Button>
+        )}
         {canWrite && (
           <Button variant="outline" onClick={() => setEditing(true)}>
             <Pencil size={15} />
@@ -435,7 +386,7 @@ export function DetailPage({ resource }) {
           </Button>
         )}
       </PageHeader>
-      {content && (
+      {content?.figures.length > 0 && (
         <dl className="figure-strip">
           {content.figures.map(([label, value]) => (
             <div key={label}>
@@ -445,20 +396,19 @@ export function DetailPage({ resource }) {
           ))}
         </dl>
       )}
-      <div className="page-tabs">
-        <Tabs
-          items={[
-            { id: 'overview', label: 'Overview' },
-            ...(content?.tabs || []),
-          ]}
-          value={active ? tab : 'overview'}
-          onChange={(next) =>
-            setParams(next === 'overview' ? {} : { tab: next }, {
-              replace: true,
-            })
-          }
-        />
-      </div>
+      {content?.tabs.length > 0 && (
+        <div className="page-tabs">
+          <Tabs
+            items={[{ id: 'overview', label: 'Overview' }, ...content.tabs]}
+            value={active ? tab : 'overview'}
+            onChange={(next) =>
+              setParams(next === 'overview' ? {} : { tab: next }, {
+                replace: true,
+              })
+            }
+          />
+        </div>
+      )}
       {active ? (
         active.render()
       ) : (
@@ -471,7 +421,11 @@ export function DetailPage({ resource }) {
             )}
             <Details
               items={[
-                ...recordDetails(config, record),
+                // The heading already names the record; blanks say nothing.
+                ...recordDetails(config, record).filter(
+                  ([, value]) =>
+                    value !== titleOf(record) && value != null && value !== '',
+                ),
                 ['Added', datetime(record.createdAt)],
                 ['Last updated', datetime(record.updatedAt)],
               ]}
@@ -486,13 +440,21 @@ export function DetailPage({ resource }) {
               />
             )}
             {resource === 'farmers' && h && (
-              <Related name="bookings" rows={h.bookings.slice(0, 5)} />
+              <FarmerFields
+                farmer={record}
+                rows={h.fields}
+                onChange={refresh}
+              />
             )}
             {resource === 'rental-services' && h && (
-              <Related name="rates" rows={h.rates.slice(0, 5)} />
+              <Related name="rates" rows={h.rates} />
             )}
             {resource === 'villages' && h && (
-              <Related name="farmers" rows={h.farmers.slice(0, 8)} />
+              <Related
+                name="farmers"
+                rows={h.farmers}
+                description={`${number(h.farmerCount)} registered`}
+              />
             )}
             {history.error && (
               <ErrorState message={history.error} retry={history.reload} />
@@ -501,9 +463,9 @@ export function DetailPage({ resource }) {
           </div>
         </div>
       )}
-      {active && h && (
+      {full && (
         <p className="history-note">
-          Each list shows up to {h.historyLimit} of the most recent records.
+          Long lists show the {h.historyLimit} most recent records.
         </p>
       )}
       {editing && (
@@ -513,6 +475,14 @@ export function DetailPage({ resource }) {
           record={record}
           onClose={() => setEditing(false)}
           onSaved={refresh}
+        />
+      )}
+      {archiving && (
+        <Deactivate
+          resource={resource}
+          record={record}
+          onClose={() => setArchiving(false)}
+          onDone={() => navigate(`/${resource}`, { replace: true })}
         />
       )}
       {booking && (

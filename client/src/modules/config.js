@@ -12,7 +12,6 @@ export const modules = {
   farmers: {
     title: 'Farmers',
     singular: 'farmer',
-    description: 'Your farming community, connected in one place.',
     search: 'Search name, phone, email or group…',
     columns: [
       col('name', 'Farmer'),
@@ -100,7 +99,6 @@ export const modules = {
   villages: {
     title: 'Villages',
     singular: 'village',
-    description: 'Organize your service area and local measurements.',
     search: 'Search village, district or state…',
     columns: [
       col('name', 'Village'),
@@ -187,7 +185,6 @@ export const modules = {
   fields: {
     title: 'Fields',
     singular: 'field',
-    description: 'Know every plot, its owner, and its service history.',
     search: 'Search field ID or landmark…',
     columns: [
       col('identifier', 'Field ID'),
@@ -275,7 +272,6 @@ export const modules = {
   equipment: {
     title: 'Equipment',
     singular: 'equipment',
-    description: 'A clear view of your fleet, from purchase to fieldwork.',
     search: 'Search name, ID or registration…',
     columns: [
       col('name', 'Equipment'),
@@ -392,7 +388,6 @@ export const modules = {
   'rental-services': {
     title: 'Rental services',
     singular: 'rental service',
-    description: 'Clear pricing today. Accurate records for every season.',
     search: 'Search service or description…',
     columns: [
       col('name', 'Service'),
@@ -472,7 +467,6 @@ export const modules = {
   users: {
     title: 'Team members',
     singular: 'team member',
-    description: 'Give your team the right access to get work done.',
     search: 'Search name or email…',
     columns: [
       col('name', 'Team member'),
@@ -480,10 +474,11 @@ export const modules = {
       col('phone', 'Phone', null, { optional: true }),
       col('role', 'Role', 'badge'),
       col('employee.name', 'Employee record', null, {
+        optional: true,
         render: (r) =>
           r.role === 'Owner' ? '—' : r.employee?.name || 'Not linked',
       }),
-      col('lastLoginAt', 'Last sign-in', 'datetime'),
+      col('lastLoginAt', 'Last sign-in', 'datetime', { optional: true }),
       col('registrationStatus', 'Registration', 'badge', {
         value: registration,
       }),

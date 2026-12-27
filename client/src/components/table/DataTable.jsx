@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
-  Columns3,
   Download,
   ListFilter,
   MoreHorizontal,
+  SlidersHorizontal,
   X,
 } from 'lucide-react';
 import { Button } from '../ui/button';
@@ -16,6 +16,7 @@ import {
   MenuCheck,
   MenuContent,
   MenuItem,
+  MenuSeparator,
   MenuTrigger,
   Popover,
   PopoverContent,
@@ -228,6 +229,8 @@ export function DataTable({
   const extra = filters.filter((f) => !f.quick);
   const activeExtra = extra.filter((f) => isSet(values[f.key])).length;
   const hasActions = Boolean(rowActions);
+  // Rows are ticked only where something can be done with several at once.
+  const selectable = bulkActions.length > 0;
   return (
     <section className="panel data-table" aria-label="Records">
       <div className="table-toolbar">
@@ -278,6 +281,7 @@ export function DataTable({
         )}
         <div className="toolbar-end">
           {toolbar}
+<<<<<<< Updated upstream
           {Card ? (
             <div className="quick-filter">
               <select
@@ -343,6 +347,42 @@ export function DataTable({
               <Download size={16} />
             </Button>
           </Tip>
+=======
+          <Menu>
+            <Tip label="Table options">
+              <MenuTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Table options">
+                  <SlidersHorizontal size={16} />
+                </Button>
+              </MenuTrigger>
+            </Tip>
+            <MenuContent>
+              <MenuItem
+                icon={Download}
+                disabled={exporting || !total}
+                onSelect={() => exportRows()}
+              >
+                Export to CSV
+              </MenuItem>
+              <MenuSeparator />
+              {columns.slice(1).map((c) => (
+                <MenuCheck
+                  key={c.key}
+                  checked={!hidden.includes(c.key)}
+                  onCheckedChange={(on) =>
+                    setTable(id, {
+                      hidden: on
+                        ? hidden.filter((k) => k !== c.key)
+                        : [...hidden, c.key],
+                    })
+                  }
+                >
+                  {c.label}
+                </MenuCheck>
+              ))}
+            </MenuContent>
+          </Menu>
+>>>>>>> Stashed changes
         </div>
       </div>
       <FilterChips
@@ -453,14 +493,16 @@ export function DataTable({
           <table>
             <thead>
               <tr>
-                <th className="check">
-                  <input
-                    type="checkbox"
-                    aria-label="Select this page"
-                    checked={everyRow}
-                    onChange={togglePage}
-                  />
-                </th>
+                {selectable && (
+                  <th className="check">
+                    <input
+                      type="checkbox"
+                      aria-label="Select this page"
+                      checked={everyRow}
+                      onChange={togglePage}
+                    />
+                  </th>
+                )}
                 {visible.map((c) => {
                   const dir = sort?.key === c.key ? sort.dir : null;
                   const Arrow = dir === 'desc' ? ArrowDown : ArrowUp;
@@ -494,16 +536,28 @@ export function DataTable({
               {rows.map((row) => (
                 <tr
                   key={row._id}
-                  className={selected.has(row._id) ? 'selected' : ''}
+                  className={[
+                    selected.has(row._id) && 'selected',
+                    onOpen && 'opens',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
+                  // The name is the button for keyboards; a click works anywhere.
+                  onClick={(e) => {
+                    if (onOpen && !e.target.closest('a, button, input'))
+                      onOpen(row);
+                  }}
                 >
-                  <td className="check">
-                    <input
-                      type="checkbox"
-                      aria-label={`Select ${rowName(row)}`}
-                      checked={selected.has(row._id)}
-                      onChange={() => toggle(row)}
-                    />
-                  </td>
+                  {selectable && (
+                    <td className="check">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select ${rowName(row)}`}
+                        checked={selected.has(row._id)}
+                        onChange={() => toggle(row)}
+                      />
+                    </td>
+                  )}
                   {visible.map((c, i) => (
                     <td
                       key={c.key}

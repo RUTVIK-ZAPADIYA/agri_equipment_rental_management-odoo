@@ -93,6 +93,9 @@
   font-weight: 600;
 }
 
+tr.opens {
+  cursor: pointer;
+}
 .bulk-bar {
   display: flex;
   flex-wrap: wrap;

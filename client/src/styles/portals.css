@@ -88,9 +88,6 @@
   max-width: 1500px;
   margin-inline: auto;
 }
-.portal-kpis {
-  grid-template-columns: repeat(5, 1fr);
-}
 .portal-kpis .kpi.alert strong {
   color: var(--danger-ink);
 }
@@ -99,39 +96,14 @@
   font-size: var(--text-lg);
   font-weight: 650;
 }
-.quick-start {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.quick-start :is(a, button) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 600;
-  text-align: left;
-}
-.quick-start :is(a, button):hover {
-  border-color: var(--brand);
-  background: var(--selected);
-}
-.quick-start svg {
-  flex-shrink: 0;
-  color: var(--link);
+section + .queues {
+  margin-top: 14px;
 }
 .queues {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 370px), 1fr));
   gap: 14px;
   align-items: start;
-  margin-top: 14px;
 }
 .queue li {
   display: flex;
@@ -637,14 +609,6 @@ body:has(.op-shell) .toast-container {
   width: 24px;
   height: 24px;
 }
-@media (max-width: 1100px) {
-  .portal-kpis {
-    grid-template-columns: 1fr 1fr;
-  }
-  .portal-kpis .kpi:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-}
 @media (max-width: 720px) {
   .tab-head > div {
     gap: 8px;
@@ -652,9 +616,6 @@ body:has(.op-shell) .toast-container {
   .tab-head .search-trigger span,
   .tab-head .search-trigger kbd {
     display: none;
-  }
-  .quick-start {
-    grid-template-columns: 1fr 1fr;
   }
 }
 @media (max-width: 360px) {

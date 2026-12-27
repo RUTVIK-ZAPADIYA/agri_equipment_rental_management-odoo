@@ -1,86 +1,47 @@
 import { Link } from 'react-router-dom';
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import { Sparkline } from '../../components/charts/Sparkline';
-import { money, number } from '../../utils/format';
-function Change({ now, before }) {
-  // A comparison is shown only when there is a real earlier period to compare with.
-  if (!before) return null;
-  const change = ((now - before) / before) * 100;
-  const Icon = change < 0 ? ArrowDownRight : ArrowUpRight;
-  return (
-    <span className={`change ${change < 0 ? 'down' : 'up'}`}>
-      <Icon size={14} />
-      {number(Math.abs(change), 1)}%
-      <span className="sr-only">
-        {' '}
-        {change < 0 ? 'lower' : 'higher'} than the previous period
-      </span>
-    </span>
-  );
-}
-export function Kpis({ stats, revenue, can }) {
+import { money, number, plural } from '../../utils/format';
+/** How the business stands right now. Money over time is in the revenue chart. */
+export function Kpis({ stats, can }) {
   const cards = [
-    revenue
-      ? {
-          label: 'Revenue received',
-          value: money(revenue.total),
-          note: revenue.previous ? 'vs last period' : revenue.name,
-          to: '/reports?report=revenue',
-          change: <Change now={revenue.total} before={revenue.previous} />,
-          spark: revenue.values,
-        }
-      : {
-          label: 'Revenue received',
-          value: money(stats.revenuePaise),
-          note: 'All time',
-          to: '/billing?tab=payments',
-        },
     {
       label: 'Outstanding',
       value: money(stats.pendingPaymentsPaise),
-      note: `${stats.pendingInvoiceCount} open ${stats.pendingInvoiceCount === 1 ? 'invoice' : 'invoices'}`,
+      note: plural(stats.pendingInvoiceCount, 'open invoice'),
       to: '/billing?status=open',
       permission: 'billing:write',
     },
     {
       label: 'Active jobs',
-      value: stats.activeJobs,
+      value: number(stats.activeJobs),
       note: 'In progress now',
       to: '/bookings?status=In+Progress',
+      permission: 'bookings:read',
     },
     {
       label: 'Upcoming bookings',
-      value: stats.upcomingBookings,
+      value: number(stats.upcomingBookings),
       note: 'Pending and confirmed',
       to: '/bookings',
+      permission: 'bookings:read',
     },
     {
       label: 'Free machines',
       value: number(stats.available),
-      note: 'Ready to work',
+      note: `of ${number(stats.equipment)} in the fleet`,
       to: '/equipment?status=Available',
-    },
-    {
-      label: 'Farmers',
-      value: number(stats.farmers),
-      note: 'Registered',
-      to: '/farmers',
+      permission: 'equipment:read',
     },
   ];
   return (
     <section className="kpis" aria-label="Key figures">
       {cards.map((c) => {
-        const open = !c.permission || can(c.permission);
+        const open = can(c.permission);
         const Tag = open ? Link : 'div';
         return (
           <Tag key={c.label} {...(open ? { to: c.to } : {})} className="kpi">
             <span className="kpi-label">{c.label}</span>
             <strong>{c.value}</strong>
-            <span className="kpi-note">
-              {c.change}
-              {c.note}
-            </span>
-            {c.spark && <Sparkline values={c.spark} />}
+            <span className="kpi-note">{c.note}</span>
           </Tag>
         );
       })}

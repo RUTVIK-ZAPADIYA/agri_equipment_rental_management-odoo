@@ -14,7 +14,7 @@ import {
   Users,
   MapPin,
 } from 'lucide-react';
-import { navigationFor, quickActions } from '../../navigation/nav';
+import { navigationFor, pagesOf, quickActions } from '../../navigation/nav';
 import { useAsync, useCollection } from '../../hooks/useApi';
 import { useDebounced } from '../../hooks/useDebounced';
 import { useAuth } from '../../store/auth';
@@ -131,7 +131,7 @@ export function CommandPalette({ onClose }) {
     const needle = typed.trim().toLowerCase();
     const pages = navigationFor(role, can)
       .flatMap((g) =>
-        g.items.map((i) => ({
+        g.items.flatMap(pagesOf).map((i) => ({
           id: i.to,
           label: i.label,
           detail: g.label,

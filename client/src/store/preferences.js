@@ -6,7 +6,6 @@ export const usePreferences = create(
     (set) => ({
       theme: 'light',
       collapsed: false,
-      groups: {},
       tables: {},
       set: (values) => set(values),
       setTable: (id, values) =>

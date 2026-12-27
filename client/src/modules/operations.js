@@ -173,6 +173,13 @@ export function jobActions(j, b) {
         ]
       : [];
 }
+const wageRate = (row) =>
+  command(
+    'wageRate',
+    'Set pay rate',
+    [cash('hourlyRatePaise', 'Hourly pay (₹)')],
+    { data: { employee: row._id }, permission: 'accounts:write' },
+  );
 export const areas = {
   tasks: {
     title: 'Tasks & inquiries',
@@ -222,9 +229,11 @@ export const areas = {
     tabs: ['partsAvailable', 'partRequests'],
   },
   accounts: {
-    title: 'Accounts & payroll',
+    title: 'Accounts & expenses',
     permission: 'accounts:write',
-    tabs: ['attendanceLog', 'employees', 'expenses'],
+    tabs: ['attendanceLog', 'expenses', 'employees'],
+    // One staff list: whoever plans the work finds it, with pay rates, under dispatch.
+    elsewhere: { employees: 'dispatch:write' },
     actions: [
       command(
         'expense',
@@ -257,14 +266,7 @@ export const areas = {
     ],
     rowActions: (tab, row) =>
       tab === 'employees'
-        ? [
-            command(
-              'wageRate',
-              'Set pay rate',
-              [cash('hourlyRatePaise', 'Hourly pay (₹)')],
-              { data: { employee: row._id } },
-            ),
-          ]
+        ? [wageRate(row)]
         : tab === 'attendanceLog' && !row.paidAt && row.wagesPaise > 0
           ? [
               command(
@@ -403,9 +405,9 @@ export const areas = {
   },
 
   inventory: {
-    title: 'Fuel & inventory',
+    title: 'Inventory & fuel',
     permission: 'stock:write',
-    tabs: ['parts', 'lowStock', 'partRequests', 'movements', 'fuelLog'],
+    tabs: ['parts', 'partRequests', 'movements', 'fuelLog'],
     actions: [
       command('fuel', 'Record diesel', [
         ref('equipment', 'Equipment', 'equipment'),
@@ -434,7 +436,7 @@ export const areas = {
               data: { request: row._id },
             }),
           ]
-        : ['parts', 'lowStock'].includes(tab)
+        : tab === 'parts'
           ? [
               command(
                 'stock',
@@ -485,7 +487,7 @@ export const areas = {
   },
 
   billing: {
-    title: 'Billing & invoices',
+    title: 'Billing & payments',
     permission: 'billing:write',
     tabs: ['invoices', 'payments'],
     rowActions: (tab, row) =>
@@ -529,9 +531,9 @@ export const areas = {
           : [],
   },
   dispatch: {
-    title: 'Dispatch & scheduling',
+    title: 'Dispatch & operators',
     permission: 'dispatch:write',
-    tabs: ['board', 'allocations', 'operators', 'employees'],
+    tabs: ['board', 'employees'],
     rowActions: (tab, row) =>
       tab === 'employees'
         ? [
@@ -553,6 +555,7 @@ export const areas = {
                 },
               },
             ),
+            wageRate(row),
           ]
         : [],
     actions: [

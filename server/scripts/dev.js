@@ -206,7 +206,7 @@ try {
     // `--run <file>` runs a script, such as the seeds, on the same database.
     const at = process.argv.indexOf('--run');
     const script =
-      at > 0 ? [process.argv[at + 1]] : ['--watch', 'src/server.js'];
+      at > 0 ? process.argv.slice(at + 1) : ['--watch', 'src/server.js'];
     api = spawn(process.execPath, script, {
       cwd: serverRoot,
       env: { ...process.env, MONGODB_URI: uri },

@@ -122,10 +122,7 @@ export function Reports() {
   };
   return (
     <>
-      <PageHeader
-        title="Reports"
-        description="Choose a report and period, then export it to a spreadsheet."
-      >
+      <PageHeader title="Reports">
         <DateRange
           value={range}
           onChange={(v) => {
@@ -147,186 +144,160 @@ export function Reports() {
           Export CSV
         </Button>
       </PageHeader>
-      <div className="report-layout">
-        <nav className="panel report-list" aria-label="Reports">
-          {groups.map((g) => (
-            <div key={g}>
-              <h2>{g}</h2>
-              {Object.entries(reports)
-                .filter(([, r]) => r.group === g)
-                .map(([key, r]) => (
-                  <button
-                    type="button"
-                    key={key}
-                    aria-current={key === id ? 'page' : undefined}
-                    onClick={() => pick(key)}
-                  >
-                    {r.label}
-                  </button>
-                ))}
+      <section className="panel">
+        <header className="panel-head">
+          <div>
+            <select
+              className="report-select"
+              aria-label="Report"
+              value={id}
+              onChange={(e) => pick(e.target.value)}
+            >
+              {groups.map((g) => (
+                <optgroup key={g} label={g}>
+                  {Object.entries(reports)
+                    .filter(([, r]) => r.group === g)
+                    .map(([key, r]) => (
+                      <option key={key} value={key}>
+                        {r.label}
+                      </option>
+                    ))}
+                </optgroup>
+              ))}
+            </select>
+            <p>
+              {rangeText(range)}. {report.note}
+            </p>
+          </div>
+          {report.periods && (
+            <Tabs
+              kind="segmented"
+              label="Group by"
+              value={period}
+              onChange={(v) => {
+                restart();
+                setPeriod(v);
+              }}
+              items={[
+                { id: 'day', label: 'Day' },
+                { id: 'week', label: 'Week' },
+                { id: 'month', label: 'Month' },
+                { id: 'season', label: 'Season' },
+              ]}
+            />
+          )}
+        </header>
+        {source.error ? (
+          <ErrorState message={source.error} retry={source.reload} />
+        ) : !rows ? (
+          <Loading />
+        ) : !rows.length ? (
+          <EmptyState
+            title="No activity in this period"
+            description="Try a wider date range."
+          />
+        ) : (
+          <>
+            <div className="panel-body">
+              <ReportChart
+                id={id}
+                report={report}
+                rows={rows}
+                period={period}
+                range={range}
+              />
             </div>
-          ))}
-        </nav>
-        <select
-          className="report-select"
-          aria-label="Report"
-          value={id}
-          onChange={(e) => pick(e.target.value)}
-        >
-          {groups.map((g) => (
-            <optgroup key={g} label={g}>
-              {Object.entries(reports)
-                .filter(([, r]) => r.group === g)
-                .map(([key, r]) => (
-                  <option key={key} value={key}>
-                    {r.label}
-                  </option>
-                ))}
-            </optgroup>
-          ))}
-        </select>
-        <section className="panel">
-          <header className="panel-head">
-            <div>
-              <h2>{report.label}</h2>
-              <p>
-                {rangeText(range)}. {report.note}
-              </p>
+            <div
+              className="table-scroll simple"
+              tabIndex={0}
+              role="group"
+              aria-label="Report table, scrollable"
+            >
+              <table>
+                <thead>
+                  <tr>
+                    {report.columns.map((c) => {
+                      const dir = sort?.key === c.key ? sort.dir : null;
+                      const Arrow = dir === 'desc' ? ArrowDown : ArrowUp;
+                      return (
+                        <th
+                          key={c.key}
+                          className={c.align}
+                          aria-sort={
+                            dir
+                              ? dir === 'asc'
+                                ? 'ascending'
+                                : 'descending'
+                              : undefined
+                          }
+                        >
+                          <button type="button" onClick={() => sortBy(c.key)}>
+                            {c.label}
+                            <Arrow size={13} className={dir ? 'on' : ''} />
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice((page - 1) * limit, page * limit).map((r, i) => (
+                    <tr key={r._id || i}>
+                      {report.columns.map((c, n) => (
+                        <td
+                          key={c.key}
+                          data-label={c.label}
+                          className={`${c.align || ''} ${n ? '' : 'primary-cell'}`}
+                        >
+                          {id === 'farmers' && !n && r._id ? (
+                            <Link to={`/farmers/${r._id}`}>{show(c, r)}</Link>
+                          ) : (
+                            show(c, r)
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+                {totals.length > 0 && (
+                  <tfoot>
+                    <tr>
+                      {report.columns.map((c, n) => (
+                        <td
+                          key={c.key}
+                          data-label={c.label}
+                          className={`${c.align || ''} ${n ? '' : 'primary-cell'}`}
+                        >
+                          {!n
+                            ? 'Total'
+                            : totals.includes(c)
+                              ? show(
+                                  {
+                                    ...c,
+                                    render: undefined,
+                                    value: () => total(c),
+                                  },
+                                  {},
+                                )
+                              : ''}
+                        </td>
+                      ))}
+                    </tr>
+                  </tfoot>
+                )}
+              </table>
             </div>
-            {report.periods && (
-              <Tabs
-                kind="segmented"
-                label="Group by"
-                value={period}
-                onChange={(v) => {
-                  restart();
-                  setPeriod(v);
-                }}
-                items={[
-                  { id: 'day', label: 'Day' },
-                  { id: 'week', label: 'Week' },
-                  { id: 'month', label: 'Month' },
-                  { id: 'season', label: 'Season' },
-                ]}
+            {rows.length > limit && (
+              <Pagination
+                page={page}
+                limit={limit}
+                total={rows.length}
+                onPage={setPage}
               />
             )}
-          </header>
-          {source.error ? (
-            <ErrorState message={source.error} retry={source.reload} />
-          ) : !rows ? (
-            <Loading />
-          ) : !rows.length ? (
-            <EmptyState
-              title="No activity in this period"
-              description="Try a wider date range."
-            />
-          ) : (
-            <>
-              <div className="panel-body">
-                <ReportChart
-                  id={id}
-                  report={report}
-                  rows={rows}
-                  period={period}
-                  range={range}
-                />
-              </div>
-              <div
-                className="table-scroll simple"
-                tabIndex={0}
-                role="group"
-                aria-label="Report table, scrollable"
-              >
-                <table>
-                  <thead>
-                    <tr>
-                      {report.columns.map((c) => {
-                        const dir = sort?.key === c.key ? sort.dir : null;
-                        const Arrow = dir === 'desc' ? ArrowDown : ArrowUp;
-                        return (
-                          <th
-                            key={c.key}
-                            className={c.align}
-                            aria-sort={
-                              dir
-                                ? dir === 'asc'
-                                  ? 'ascending'
-                                  : 'descending'
-                                : undefined
-                            }
-                          >
-                            <button type="button" onClick={() => sortBy(c.key)}>
-                              {c.label}
-                              <Arrow size={13} className={dir ? 'on' : ''} />
-                            </button>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows
-                      .slice((page - 1) * limit, page * limit)
-                      .map((r, i) => (
-                        <tr key={r._id || i}>
-                          {report.columns.map((c, n) => (
-                            <td
-                              key={c.key}
-                              data-label={c.label}
-                              className={`${c.align || ''} ${n ? '' : 'primary-cell'}`}
-                            >
-                              {id === 'farmers' && !n && r._id ? (
-                                <Link to={`/farmers/${r._id}`}>
-                                  {show(c, r)}
-                                </Link>
-                              ) : (
-                                show(c, r)
-                              )}
-                            </td>
-                          ))}
-                        </tr>
-                      ))}
-                  </tbody>
-                  {totals.length > 0 && (
-                    <tfoot>
-                      <tr>
-                        {report.columns.map((c, n) => (
-                          <td
-                            key={c.key}
-                            data-label={c.label}
-                            className={`${c.align || ''} ${n ? '' : 'primary-cell'}`}
-                          >
-                            {!n
-                              ? 'Total'
-                              : totals.includes(c)
-                                ? show(
-                                    {
-                                      ...c,
-                                      render: undefined,
-                                      value: () => total(c),
-                                    },
-                                    {},
-                                  )
-                                : ''}
-                          </td>
-                        ))}
-                      </tr>
-                    </tfoot>
-                  )}
-                </table>
-              </div>
-              {rows.length > limit && (
-                <Pagination
-                  page={page}
-                  limit={limit}
-                  total={rows.length}
-                  onPage={setPage}
-                />
-              )}
-            </>
-          )}
-        </section>
-      </div>
+          </>
+        )}
+      </section>
     </>
   );
 }

@@ -347,10 +347,7 @@ export function Settings() {
   const View = current.view;
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Your profile, the company and this app."
-      />
+      <PageHeader title="Settings" />
       <div className="settings-layout">
         <nav aria-label="Settings sections">
           {allowed.map((s) => (

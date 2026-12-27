@@ -5,7 +5,6 @@ import {
   Connection,
   Notifications,
   ProfileMenu,
-  QuickCreate,
 } from '../components/shell/Topbar';
 import {
   Menu,
@@ -25,7 +24,7 @@ const CommandPalette = lazy(() =>
   })),
 );
 /** One row of tabs instead of a sidebar, for people who work through a few queues all day. */
-export function TabLayout({ searchable, createLabel, className = '' }) {
+export function TabLayout({ searchable, className = '' }) {
   useWorkspaceTheme();
   const user = useAuth((s) => s.user);
   const can = useAuth((s) => s.can);
@@ -83,7 +82,6 @@ export function TabLayout({ searchable, createLabel, className = '' }) {
             )}
             <div className="topbar-right">
               <Connection />
-              {createLabel && <QuickCreate label={createLabel} />}
               <Notifications />
               <ProfileMenu />
             </div>

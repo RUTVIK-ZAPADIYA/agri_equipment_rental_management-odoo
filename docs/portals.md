@@ -4,7 +4,7 @@ One application and one sign-in serve every internal role. After sign-in each ro
 
 | Role     | Address       | Made for                                                                     |
 | -------- | ------------- | ---------------------------------------------------------------------------- |
-| Owner    | `/owner/*`    | The complete workspace, unchanged                                            |
+| Owner    | `/owner/*`    | The complete workspace                                                       |
 | Manager  | `/manager/*`  | Requests, dispatch, delays, verification, breakdowns and operational reports |
 | Staff    | `/staff/*`    | Farmers, requests, inquiries and collections from one page                   |
 | Operator | `/operator/*` | Own field jobs on a phone, with or without a connection                      |
@@ -66,4 +66,4 @@ A new job shows a banner in the operator portal until it is opened or put off. A
 
 Open pages receive new notifications live. Notifications are created from real events: new requests, assignments, instructions, delays, breakdowns, services due, part requests and approvals. Each API process checks for delayed jobs and services due every five minutes. Repeated checks do not create duplicates.
 
-The audit trail (**Administration → Audit trail**) records the person, role, action, record, previous and new values, and time. Entries cannot be changed or removed through the application. A database administrator still can.
+The audit trail (**Team → Audit trail**) records the person, role, action, record, previous and new values, and time. Entries cannot be changed or removed through the application. A database administrator still can.

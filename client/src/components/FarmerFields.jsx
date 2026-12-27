@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { modules } from '../modules/config';
 import { api } from '../services/api';
 import { useAuth } from '../store/auth';
@@ -46,23 +46,13 @@ export function FarmerFields({ farmer, rows, onChange }) {
           col('areaAcres', 'Area', 'acres'),
           col('crop', 'Crop'),
           col('location', 'Location'),
-          ...(canWrite || can('records:delete')
+          ...(can('records:delete')
             ? [
                 col('actions', '', null, {
                   value: () => '',
                   align: 'right',
                   render: (f) => (
                     <span className="row-actions">
-                      {canWrite && (
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          aria-label={`Edit ${f.identifier}`}
-                          onClick={() => setEditing(f)}
-                        >
-                          <Pencil size={15} />
-                        </button>
-                      )}
                       {can('records:delete') && (
                         <button
                           type="button"

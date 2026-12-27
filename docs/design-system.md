@@ -8,7 +8,7 @@ How the signed-in ERP is built. The public website and login are described in [w
 
 `base.css` loads in Tailwind's base layer, so utilities and component styles override it. Keep other files unlayered.
 
-Chart colours are `--chart-1` to `--chart-5`. They were checked for colour-blind separation in both themes. Every chart also has a table view.
+Chart colours are `--chart-1` to `--chart-5`. They were checked for colour-blind separation in both themes. Every chart has its numbers as a table, beside it or in the report it links to.
 
 ## Building a module
 
@@ -21,7 +21,22 @@ Chart colours are `--chart-1` to `--chart-5`. They were checked for colour-blind
 | Confirmation             | `components/ConfirmDialog.jsx`                                       |
 | Chart                    | `components/ChartPanel.jsx` with `TimeBars` or `RankBars`            |
 
-Master data is configured in `modules/config.js`, operational lists in `modules/views.js` and their actions in `modules/operations.js`. Reports are in `modules/reports.js`. Sidebar entries are in `navigation/nav.js`; several views of one module share its route through a query such as `/billing?tab=payments`.
+Master data is configured in `modules/config.js`, operational lists in `modules/views.js` and their actions in `modules/operations.js`. Reports are in `modules/reports.js`. Sidebar entries are in `navigation/nav.js`; several views of one module share its route through a query such as `/billing?tab=payments`. Related pages, such as farmers and villages, share one entry through its `tabs`.
+
+## Keeping it simple
+
+Everything has one place. Before adding something, check that it is not on screen already.
+
+- A page has a heading, its main button and its content. No introduction under the heading.
+- A list is not repeated as a tab when a filter shows the same rows.
+- Opening a record offers every action on it. A table row has at most the usual next step.
+- Waiting work is listed under **Needs attention** on the dashboard only. The bell shows messages.
+- A dashboard shows at most four figures, and none that the panels below repeat.
+- Columns that are rarely needed are `optional`. People switch them on under **Table options**, where the CSV export is too.
+
+## Schedule board
+
+`pages/operations/DispatchBoard.jsx` draws the board and `schedule.js` holds its rules. The week gives every booking a card in its day, whatever its length, so the time and farmer can always be read. Only the day view is drawn to scale. Rows without work are listed once below the board. Colour is never the only sign: late work, conflicts and finished work also have an icon or words.
 
 ## Table data
 

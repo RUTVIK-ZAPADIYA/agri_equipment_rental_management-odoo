@@ -14,7 +14,12 @@ import { TooltipProvider } from '../src/components/ui/menu';
 import { FormFields } from '../src/components/form/FormFields';
 import { BookingForm, suggestEnd } from '../src/components/BookingForm';
 import { validate } from '../src/components/form/rules';
-import { allowedGroups, currentItem } from '../src/navigation/nav';
+import {
+  allowedGroups,
+  currentItem,
+  navigationFor,
+  pagesOf,
+} from '../src/navigation/nav';
 import { groupExpenses } from '../src/modules/reports';
 import { usePreferences } from '../src/store/preferences';
 import { useAuth } from '../src/store/auth';
@@ -51,7 +56,7 @@ const names = () =>
   screen
     .getAllByRole('row')
     .slice(1)
-    .map((r) => within(r).getAllByRole('cell')[1].textContent);
+    .map((r) => within(r).getAllByRole('cell')[0].textContent);
 function table(props) {
   return render(
     <TooltipProvider>
@@ -124,6 +129,16 @@ test('bulk actions run only on eligible rows after confirmation', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
   await waitFor(() => expect(run).toHaveBeenCalledTimes(2));
   expect(run.mock.calls.map(([r]) => r.name)).toEqual(['Bina', 'Chetan']);
+});
+
+test('rows open with a click and are ticked only when that is useful', async () => {
+  respond(people);
+  const onOpen = jest.fn();
+  table({ onOpen });
+  fireEvent.click(await screen.findByText('Bina'));
+  fireEvent.click(screen.getAllByText('Active', { selector: 'td' })[0]);
+  expect(onOpen.mock.calls.map(([r]) => r.name)).toEqual(['Bina', 'Bina']);
+  expect(screen.queryByLabelText('Select this page')).toBeNull();
 });
 
 test('a failed load offers a retry instead of an empty table', async () => {
@@ -242,6 +257,22 @@ test('navigation matches module views and respects each role', () => {
   expect(at('/farmers/abc')).toBe('/farmers');
   const links = (role) =>
     allowedGroups((p) => can(role, p)).flatMap((g) => g.items.map((i) => i.to));
+  expect(at('/villages/abc')).toBe('/farmers');
+  // Every page appears once, whatever a person may open.
+  for (const role of ['Owner', 'Manager', 'Staff', 'Mechanic']) {
+    const allowed = role === 'Owner' ? () => true : (p) => can(role, p);
+    const pages = navigationFor(role, allowed)
+      .flatMap((g) => g.items.flatMap(pagesOf))
+      .map((i) => i.to.split('?')[0]);
+    expect(new Set(pages).size).toBe(pages.length);
+  }
+  const only = (permission) =>
+    navigationFor('Staff', (p) => p === permission)
+      .flatMap((g) => g.items)
+      .filter((i) => i.permission === permission);
+  expect(only('villages:read')).toMatchObject([
+    { to: '/villages', label: 'Villages' },
+  ]);
   expect(links('Mechanic')).not.toContain('/accounts');
   expect(links('Mechanic')).toContain('/maintenance');
   expect(links('Staff')).not.toContain('/reports');

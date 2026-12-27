@@ -1,14 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import {
-  CalendarDays,
-  CircleCheck,
-  ClipboardCheck,
-  Inbox,
-  Plus,
-  Rows3,
-  Route,
-} from 'lucide-react';
+import { CircleCheck, Plus } from 'lucide-react';
 import { col } from '../components/table/columns';
 import { DataTable } from '../components/table/DataTable';
 import { PageHeader } from '../components/common';
@@ -73,7 +65,6 @@ const shared = [
     key: 'dates',
     label: 'Booking dates',
     type: 'range',
-    quick: true,
     toParams: ({ from, to }) => ({
       ...(from ? { from: dayStart(from) } : {}),
       ...(to ? { to: dayStart(to, 1) } : {}),
@@ -113,47 +104,11 @@ const shared = [
     value: (b) => b.groupReference,
   },
 ];
-const allFilters = [statusFilter, ...shared];
 const views = {
-  all: {
-    label: 'All bookings',
-    icon: Rows3,
-    title: 'Bookings',
-    description: 'Agreed services, schedules and prices.',
-    filters: allFilters,
-  },
-  requests: {
-    label: 'Rental requests',
-    icon: Inbox,
-    title: 'Rental requests',
-    description: 'New requests waiting to be confirmed as bookings.',
-    filters: shared,
-    params: { status: 'Pending' },
-    empty: {
-      title: 'No requests are waiting',
-      description: 'New bookings start here until someone confirms them.',
-    },
-  },
-  queue: {
-    label: 'Waiting for machine',
-    icon: Route,
-    title: 'Waiting for a machine',
-    description:
-      'Confirmed bookings in dispatch order: priority, then start time.',
-    filters: shared,
-    params: { queue: 'true' },
-    empty: {
-      title: 'Everything is allocated',
-      description: 'Confirmed bookings without a machine appear here.',
-    },
-  },
+  all: { label: 'All bookings', filters: [statusFilter, ...shared] },
   check: {
     label: 'Work to check',
-    icon: ClipboardCheck,
     permission: 'jobs:verify',
-    title: 'Work to check',
-    description:
-      'Finished work that someone checks before the invoice is issued.',
     filters: shared,
     params: { work: 'Awaiting verification' },
     empty: {
@@ -161,12 +116,7 @@ const views = {
       description: 'Work that needs a second look before billing appears here.',
     },
   },
-  calendar: {
-    label: 'Calendar',
-    icon: CalendarDays,
-    title: 'Booking calendar',
-    description: 'Bookings by the day they start.',
-  },
+  calendar: { label: 'Calendar' },
 };
 export function Bookings() {
   const [params, setParams] = useSearchParams();
@@ -183,6 +133,9 @@ export function Bookings() {
     ? params.get('view')
     : 'all';
   const view = views[id];
+  // Requests used to be a view of their own.
+  const status =
+    params.get('view') === 'requests' ? 'Pending' : params.get('status');
   const group = params.get('group');
   const refresh = () => setRevision((r) => r + 1);
   const isNew = canWrite && params.get('new') === '1';
@@ -194,16 +147,13 @@ export function Bookings() {
   );
   return (
     <>
-      <PageHeader title={view.title} description={view.description}>
-        {canWrite && add}
-      </PageHeader>
+      <PageHeader title="Bookings">{canWrite && add}</PageHeader>
       <div className="page-tabs">
         <Tabs
           label="Booking views"
           items={allowed.map(([key, v]) => ({
             id: key,
             label: v.label,
-            icon: v.icon,
           }))}
           value={id}
           onChange={(next) => setParams(next === 'all' ? {} : { view: next })}
@@ -213,18 +163,14 @@ export function Bookings() {
         <BookingCalendar onOpen={setOpen} revision={revision} />
       ) : (
         <DataTable
-          key={id + group + params.get('find') + params.get('status')}
+          key={id + group + params.get('find') + status}
           id={'bookings-' + id}
           endpoint="/bookings"
           params={view.params}
           columns={columns}
           filters={view.filters}
           initial={
-            group
-              ? { groupReference: group }
-              : params.get('status')
-                ? { status: params.get('status') }
-                : undefined
+            group ? { groupReference: group } : status ? { status } : undefined
           }
           find={params.get('find') || ''}
           openId={params.get('open')}
@@ -232,10 +178,9 @@ export function Bookings() {
           onOpen={setOpen}
           revision={revision}
           rowActions={(b) =>
-            bookingActions(b, can).map((a) => ({
-              ...a,
-              onSelect: () => setAction(a.action),
-            }))
+            bookingActions(b, can)
+              .filter((a) => a.primary)
+              .map((a) => ({ ...a, onSelect: () => setAction(a.action) }))
           }
           bulkActions={
             can('bookings:approve')
@@ -259,7 +204,6 @@ export function Bookings() {
               title: 'No bookings yet',
               description:
                 'Take a request by phone, WhatsApp or in person and record it here.',
-              action: canWrite && add,
             }
           }
         />

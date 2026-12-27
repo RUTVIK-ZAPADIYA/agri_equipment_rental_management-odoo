@@ -2,18 +2,13 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
-  CalendarRange,
   ChevronDown,
-  ChevronRight,
+  ChevronLeft,
   CircleHelp,
   LogOut,
   Menu as MenuIcon,
-  Moon,
-  Plus,
   Search,
   Settings,
-  Sun,
-  UserRound,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
@@ -28,17 +23,14 @@ import {
   Tip,
 } from '../ui/menu';
 import { EmptyState, ErrorState, Loading } from '../common';
-import { AttentionList, NoticeList } from './Notices';
-import { currentItem, navigationFor, quickActions } from '../../navigation/nav';
+import { NoticeList } from './Notices';
+import { currentItem, navigationFor } from '../../navigation/nav';
 import { useApi } from '../../hooks/useApi';
-import { useAttention } from '../../hooks/useAttention';
 import { useLive, useLiveConnection } from '../../hooks/useLive';
 import { useAuth } from '../../store/auth';
 import { useToasts } from '../../store/toasts';
-import { usePreferences } from '../../store/preferences';
 import { errorMessage } from '../../utils/format';
 import { Avatar } from '../Avatar';
-import { useAppliedTheme } from '../../hooks/useTheme';
 
 const watchConnection = (notify) => {
   window.addEventListener('online', notify);
@@ -48,67 +40,53 @@ const watchConnection = (notify) => {
     window.removeEventListener('offline', notify);
   };
 };
+/** Says something only when the connection is lost. */
 export function Connection() {
   const online = useSyncExternalStore(watchConnection, () => navigator.onLine);
   return (
-    <span className={`connection ${online ? '' : 'offline'}`} role="status">
-      <i />
-      {online ? 'Main workspace' : 'You are offline'}
+    <span className="connection" role="status">
+      {!online && (
+        <>
+          <i />
+          You are offline
+        </>
+      )}
     </span>
   );
 }
-function Breadcrumbs() {
+/** The way back from a record to its list. Every other page is named by its heading. */
+function BackLink() {
   const location = useLocation();
   const can = useAuth((s) => s.can);
   const role = useAuth((s) => s.user.role);
-  const current = currentItem(location, navigationFor(role, can));
-  const nested = current && location.pathname !== current.to.split('?')[0];
-  if (!current)
-    return (
-      <nav className="breadcrumbs" aria-label="Breadcrumb">
-        <strong>AgriDesk</strong>
-      </nav>
-    );
+  const page = currentItem(location, navigationFor(role, can))?.page;
+  if (!page || location.pathname === page.to.split('?')[0]) return null;
   return (
-    <nav className="breadcrumbs" aria-label="Breadcrumb">
-      <span>{current.group.label}</span>
-      <ChevronRight size={14} aria-hidden="true" />
-      {nested ? (
-        <>
-          <Link to={current.to}>{current.label}</Link>
-          <ChevronRight size={14} aria-hidden="true" />
-          <strong aria-current="page">Details</strong>
-        </>
-      ) : (
-        <strong aria-current="page">{current.label}</strong>
-      )}
-    </nav>
+    <Link className="back-link" to={page.to}>
+      <ChevronLeft size={16} />
+      {page.label}
+    </Link>
   );
 }
 export function Notifications() {
   const [open, setOpen] = useState(false);
   const notices = useApi('/notifications');
-  const attention = useAttention();
   const refresh = notices.reload;
-  const refreshCounts = attention.reload;
   const toast = useToasts((s) => s.add);
   useLiveConnection();
   useLive((notice) => {
     refresh();
-    refreshCounts();
     if (notice && !document.hidden) toast(notice.title);
   });
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) {
         refresh();
-        refreshCounts();
       }
     }, 120000);
     return () => clearInterval(timer);
-  }, [refresh, refreshCounts]);
+  }, [refresh]);
   const unread = (notices.data || []).filter((n) => !n.readAt).length;
-  const waiting = (attention.data || []).filter((a) => a.count);
   const close = () => setOpen(false);
   return (
     <Popover
@@ -117,7 +95,6 @@ export function Notifications() {
         setOpen(next);
         if (next) {
           refresh();
-          refreshCounts();
         }
       }}
     >
@@ -130,11 +107,7 @@ export function Notifications() {
             aria-label={`Notifications, ${unread} unread`}
           >
             <Bell size={18} />
-            {unread > 0 ? (
-              <b>{unread > 9 ? '9+' : unread}</b>
-            ) : (
-              waiting.length > 0 && <i />
-            )}
+            {unread > 0 && <b>{unread > 9 ? '9+' : unread}</b>}
           </Button>
         </PopoverTrigger>
       </Tip>
@@ -145,9 +118,6 @@ export function Notifications() {
             View all
           </Link>
         </header>
-        {waiting.length > 0 && (
-          <AttentionList items={waiting} onNavigate={close} />
-        )}
         {notices.error ? (
           <ErrorState message={notices.error} retry={refresh} />
         ) : !notices.data ? (
@@ -159,48 +129,21 @@ export function Notifications() {
             onNavigate={close}
           />
         ) : (
-          !waiting.length && (
-            <EmptyState
-              title="You’re all caught up"
-              description="Job, stock and payment updates will appear here."
-            />
-          )
+          <EmptyState
+            title="You’re all caught up"
+            description="Job, stock and payment updates will appear here."
+          />
         )}
       </PopoverContent>
     </Popover>
   );
 }
-export function QuickCreate({ label = 'Create' }) {
-  const navigate = useNavigate();
-  const can = useAuth((s) => s.can);
-  const actions = quickActions.filter((a) => can(a.permission));
-  if (!actions.length) return null;
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <Button className="quick-create">
-          <Plus size={16} />
-          <span>{label}</span>
-        </Button>
-      </MenuTrigger>
-      <MenuContent label="Quick create">
-        {actions.map((a) => (
-          <MenuItem key={a.to} icon={a.icon} onSelect={() => navigate(a.to)}>
-            {a.label}
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
-}
-export function ProfileMenu() {
+export function ProfileMenu({ onHelp }) {
   const navigate = useNavigate();
   const user = useAuth((s) => s.user);
   const logout = useAuth((s) => s.logout);
   const toast = useToasts((s) => s.add);
-  const set = usePreferences((s) => s.set);
   const [leaving, setLeaving] = useState(false);
-  const dark = useAppliedTheme() === 'dark';
   async function signOut() {
     setLeaving(true);
     try {
@@ -228,21 +171,14 @@ export function ProfileMenu() {
         </button>
       </MenuTrigger>
       <MenuContent label={user.email}>
-        <MenuItem icon={UserRound} onSelect={() => navigate('/settings')}>
-          Your profile
-        </MenuItem>
-        <MenuItem
-          icon={Settings}
-          onSelect={() => navigate('/settings?section=appearance')}
-        >
+        <MenuItem icon={Settings} onSelect={() => navigate('/settings')}>
           Settings
         </MenuItem>
-        <MenuItem
-          icon={dark ? Sun : Moon}
-          onSelect={() => set({ theme: dark ? 'light' : 'dark' })}
-        >
-          {dark ? 'Light theme' : 'Dark theme'}
-        </MenuItem>
+        {onHelp && (
+          <MenuItem icon={CircleHelp} onSelect={onHelp}>
+            Help
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem icon={LogOut} onSelect={signOut}>
           Sign out
@@ -264,7 +200,7 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
       >
         <MenuIcon size={20} />
       </button>
-      <Breadcrumbs />
+      <BackLink />
       <button type="button" className="search-trigger" onClick={onSearch}>
         <Search size={16} />
         <span>Search records</span>
@@ -272,20 +208,8 @@ export function Topbar({ onMenu, menuOpen, onSearch, onHelp }) {
       </button>
       <div className="topbar-right">
         <Connection />
-        <QuickCreate />
         <Notifications />
-        <Tip label="Help">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="help-button"
-            aria-label="Help and keyboard shortcuts"
-            onClick={onHelp}
-          >
-            <CircleHelp size={18} />
-          </Button>
-        </Tip>
-        <ProfileMenu />
+        <ProfileMenu onHelp={onHelp} />
       </div>
     </header>
   );

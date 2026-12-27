@@ -20,14 +20,14 @@ const checks = [
     id: 'requests',
     label: 'Rental requests to confirm',
     icon: Inbox,
-    to: '/bookings?view=requests',
+    to: '/bookings?status=Pending',
     tone: 'info',
   },
   {
     id: 'decisions',
     label: 'Bookings without a machine',
     icon: Route,
-    to: '/bookings?view=queue',
+    to: '/dispatch',
     tone: 'warning',
   },
   {
@@ -76,7 +76,7 @@ const checks = [
     id: 'stock',
     label: 'Parts low on stock',
     icon: Boxes,
-    to: '/inventory?tab=lowStock',
+    to: '/inventory?status=low',
     tone: 'warning',
   },
   {

@@ -1,29 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Boxes,
-  CalendarClock,
-  CircleCheck,
-  OctagonAlert,
-  Siren,
-  TimerOff,
-  Wrench,
-} from 'lucide-react';
+import { Boxes, CalendarClock, CircleCheck, Siren } from 'lucide-react';
 import { Badge, EmptyState, Panel } from '../components/common';
 import { Button } from '../components/ui/button';
 import { areas, breakdownForm, ref } from '../modules/operations';
 import { useAuth } from '../store/auth';
 import { ago, date, number } from '../utils/format';
 import { OperationSheet } from './operations/RecordSheets';
-import { Figures, PortalPage } from './portalParts';
+import { PortalPage } from './portalParts';
 import { more } from './dashboard/widgets';
-const figures = [
-  ['reports', 'Breakdown reports', '/maintenance?status=Reported', Siren, true],
-  ['assigned', 'My repairs', '/maintenance', Wrench],
-  ['overdue', 'Overdue service', '/maintenance?tab=serviceDue', TimerOff, true],
-  ['machines', 'Machines down', '/equipment', OctagonAlert],
-  ['lowParts', 'Parts running low', '/parts', Boxes],
-].map(([key, label, to, icon, alert]) => ({ key, label, to, icon, alert }));
 export function MechanicDashboard() {
   const can = useAuth((s) => s.can);
   const role = useAuth((s) => s.user.role);
@@ -39,7 +24,6 @@ export function MechanicDashboard() {
     <PortalPage
       path="/portal/mechanic"
       title="Workshop"
-      description="New breakdowns first, then your repairs in order."
       actions={(run) =>
         can('maintenance:report') && (
           <Button
@@ -115,7 +99,6 @@ export function MechanicDashboard() {
                 cannot be assigned to you. Ask the business owner to link it.
               </p>
             )}
-            <Figures items={figures} counts={counts} />
             {lists.reports.length > 0 && (
               <section>
                 <h2 className="section-title">New breakdown reports</h2>
@@ -137,7 +120,17 @@ export function MechanicDashboard() {
               )}
             </section>
             <div className="queues">
-              <Panel title="Upcoming service" flush>
+              <Panel
+                title="Upcoming service"
+                flush
+                actions={
+                  counts.overdue > 0 &&
+                  more(
+                    '/maintenance?tab=serviceDue',
+                    `${counts.overdue} overdue`,
+                  )
+                }
+              >
                 {lists.upcoming.length ? (
                   <ul className="queue">
                     {lists.upcoming.map((r) => (

@@ -1,15 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowDownRight,
   ArrowRight,
-  Boxes,
+  ArrowUpRight,
   CalendarDays,
-  ClipboardList,
-  HandCoins,
-  Tractor,
-  Users,
-  Wrench,
-  Activity as ActivityIcon,
+  CircleCheck,
 } from 'lucide-react';
 import {
   EmptyState,
@@ -17,18 +13,23 @@ import {
   Loading,
   Panel,
 } from '../../components/common';
+import { DateRange, useDateRange } from '../../components/DateRange';
+import { AttentionList } from '../../components/shell/Notices';
 import { SimpleTable } from '../../components/table/DataTable';
 import { col, periodColumn } from '../../components/table/columns';
 import { ChartPanel } from '../../components/ChartPanel';
 import { TimeBars } from '../../components/charts/TimeBars';
 import { Tabs } from '../../components/ui/tabs';
-import { Button } from '../../components/ui/button';
-import { useApi, useCollection, useReport } from '../../hooks/useApi';
-import { ago, date, money, plural, shortMoney } from '../../utils/format';
-import { daysBetween, fillPeriods, today } from '../../utils/period';
-import { describeActivity } from '../../modules/activity';
-import { equipmentStatuses } from '../../modules/config';
-import { isOpenInvoice, outstanding } from '../../modules/views';
+import { useApi, useReport } from '../../hooks/useApi';
+import { useAttention } from '../../hooks/useAttention';
+import { useLive } from '../../hooks/useLive';
+import { money, number, shortMoney } from '../../utils/format';
+import {
+  daysBetween,
+  fillPeriods,
+  previousRange,
+  today,
+} from '../../utils/period';
 
 export const more = (to, label = 'View all') => (
   <Link className="text-link more" to={to}>
@@ -36,85 +37,102 @@ export const more = (to, label = 'View all') => (
     <ArrowRight size={14} />
   </Link>
 );
-const received = [{ key: 'receivedPaise', label: 'Received' }];
-const revenueColumns = [
-  periodColumn,
-  col('payments', 'Payments', 'number'),
-  col('receivedPaise', 'Received', 'money'),
-];
-
-export function Revenue({ range }) {
-  const length = daysBetween(range.from, range.to);
-  const [chosen, setChosen] = useState(null);
-  const period =
-    chosen || (length <= 45 ? 'day' : length <= 190 ? 'week' : 'month');
-  const { data, error, reload, loading, params } = useReport({
-    report: 'revenue',
-    period,
-    from: range.from,
-    to: range.to,
-  });
-  const any = data?.length > 0;
-  const rows =
-    data &&
-    (any
-      ? fillPeriods(data, params.period, params, {
-          payments: 0,
-          receivedPaise: 0,
-        })
-      : []);
+/** The only list of waiting work. It keeps itself up to date. */
+export function Attention() {
+  const { data, error, reload } = useAttention();
+  useLive(reload);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (!document.hidden) reload();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [reload]);
+  const waiting = data?.filter((a) => a.count);
   return (
-    <ChartPanel
-      title="Revenue"
-      description="Payments received from farmers"
-      file={`revenue-${range.from}-${range.to}`}
-      rows={rows}
-      loading={loading}
-      columns={revenueColumns}
-      error={error}
-      retry={reload}
-      actions={
-        <Tabs
-          kind="segmented"
-          label="Group revenue by"
-          value={period}
-          onChange={setChosen}
-          items={[
-            { id: 'day', label: 'Daily' },
-            { id: 'week', label: 'Weekly' },
-            { id: 'month', label: 'Monthly' },
-            { id: 'season', label: 'Season' },
-          ]}
+    <Panel title="Needs attention">
+      {waiting?.length ? (
+        <AttentionList items={waiting} />
+      ) : error ? (
+        <ErrorState message={error} retry={reload} />
+      ) : !waiting ? (
+        <Loading rows={3} />
+      ) : (
+        <EmptyState
+          title="Nothing is waiting"
+          description="Requests, due services and low stock will show here."
+          icon={CircleCheck}
         />
+      )}
+    </Panel>
+  );
+}
+const received = [{ key: 'receivedPaise', label: 'Received' }];
+const total = (rows) => rows?.reduce((sum, r) => sum + r.receivedPaise, 0);
+function Change({ now, before }) {
+  // A comparison is shown only when there is a real earlier period to compare with.
+  if (!before) return null;
+  const change = ((now - before) / before) * 100;
+  const Icon = change < 0 ? ArrowDownRight : ArrowUpRight;
+  return (
+    <span>
+      <b className={`change ${change < 0 ? 'down' : 'up'}`}>
+        <Icon size={14} aria-hidden="true" />
+        {number(Math.abs(change), 1)}%
+      </b>{' '}
+      {change < 0 ? 'less' : 'more'} than the period before
+    </span>
+  );
+}
+export function Revenue() {
+  const [range, setRange] = useDateRange('month');
+  const length = daysBetween(range.from, range.to);
+  const report = (dates) => ({
+    report: 'revenue',
+    period: length <= 45 ? 'day' : length <= 190 ? 'week' : 'month',
+    from: dates.from,
+    to: dates.to,
+  });
+  const { data, error, reload, loading, params } = useReport(report(range));
+  const previous = useReport(report(previousRange(range)));
+  return (
+    <Panel
+      title="Revenue received"
+      actions={
+        <div className="panel-tools">
+          <DateRange value={range} onChange={setRange} />
+          {more('/reports?report=revenue', 'Open report')}
+        </div>
       }
-      summary={
-        any && (
-          <p className="figure">
-            {money(data.reduce((sum, r) => sum + r.receivedPaise, 0))}
-            <span>
-              from{' '}
-              {plural(
-                data.reduce((sum, r) => sum + r.payments, 0),
-                'payment',
-              )}
-            </span>
-          </p>
-        )
-      }
-      empty={
+    >
+      {error ? (
+        <ErrorState message={error} retry={reload} />
+      ) : !data ? (
+        <Loading rows={5} />
+      ) : !data.length ? (
         <EmptyState
           title="No payments in this period"
           description="Choose a wider date range, or collect a payment from an open invoice."
         />
-      }
-    >
-      <TimeBars
-        data={rows}
-        series={received}
-        format={money}
-        axis={shortMoney}
-      />
-    </ChartPanel>
+      ) : (
+        <div className={`refreshable ${loading ? 'stale' : ''}`}>
+          <p className="figure">
+            {money(total(data))}
+            {/* Compare only once both periods have arrived. */}
+            {!loading && !previous.loading && (
+              <Change now={total(data)} before={total(previous.data)} />
+            )}
+          </p>
+          <TimeBars
+            data={fillPeriods(data, params.period, params, {
+              receivedPaise: 0,
+            })}
+            series={received}
+            format={money}
+            axis={shortMoney}
+          />
+        </div>
+      )}
+    </Panel>
   );
 }
 // Roles without access to accounts see the fixed six-month series the dashboard API gives them.
@@ -125,11 +143,11 @@ export function RevenueTrend({ trend }) {
   }));
   return (
     <ChartPanel
-      title="Revenue"
-      description="Payments received, last six months"
+      title="Revenue received"
+      description="Last six months"
       file="revenue"
       rows={rows}
-      columns={[revenueColumns[0], revenueColumns[2]]}
+      columns={[periodColumn, col('receivedPaise', 'Received', 'money')]}
       empty={
         <EmptyState
           title="No payments yet"
@@ -146,42 +164,6 @@ export function RevenueTrend({ trend }) {
     </ChartPanel>
   );
 }
-export function Fleet({ stats, equipmentStatus }) {
-  const count = (status) =>
-    equipmentStatus.find((s) => s._id === status)?.count || 0;
-  const slug = (status) => status.toLowerCase().replaceAll(' ', '-');
-  return (
-    <Panel
-      title="Fleet status"
-      description="Every machine, right now"
-      actions={more('/equipment', 'Equipment')}
-    >
-      <p className="figure">
-        {stats.available}
-        <span>
-          of {stats.equipment} {stats.equipment === 1 ? 'machine' : 'machines'}{' '}
-          available
-        </span>
-      </p>
-      <div className="fleet-bar" aria-hidden="true">
-        {equipmentStatuses.filter(count).map((s) => (
-          <i key={s} className={slug(s)} style={{ flexGrow: count(s) }} />
-        ))}
-      </div>
-      <ul className="fleet-list">
-        {equipmentStatuses.map((s) => (
-          <li key={s}>
-            <Link to={`/equipment?status=${encodeURIComponent(s)}`}>
-              <i className={slug(s)} />
-              {s}
-              <strong>{count(s)}</strong>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Panel>
-  );
-}
 const bookingColumns = [
   col('number', 'Booking'),
   col('farmer.name', 'Farmer'),
@@ -189,69 +171,38 @@ const bookingColumns = [
   col('startAt', 'Start', 'datetime'),
   col('status', 'Status', 'badge'),
 ];
-const confirmedAt = (b) =>
-  b.history?.findLast((h) => h.action === 'confirm')?.at || '';
 function dayBounds(day = today()) {
   const from = new Date(day + 'T00:00:00');
   const to = new Date(from);
   to.setDate(to.getDate() + 1);
   return { from: from.toISOString(), to: to.toISOString() };
 }
-export const useTodaysBookings = (enabled = true) => {
-  const [bounds] = useState(() => dayBounds());
-  return useApi(enabled ? '/bookings' : null, { ...bounds, limit: 50 });
-};
 export function BookingActivity({ upcoming, onOpen }) {
   const [tab, setTab] = useState('today');
-  const now = useTodaysBookings(tab === 'today');
-  const pending = useApi(tab === 'pending' ? '/bookings' : null, {
-    status: 'Pending',
-    limit: 8,
-  });
-  const confirmed = useCollection(
-    tab === 'confirmed' ? '/bookings' : null,
-    { status: 'Confirmed' },
-    { max: 300 },
-  );
-  const source = {
-    today: {
-      ...now,
-      rows: now.data?.items.filter((b) => b.status !== 'Cancelled').slice(0, 8),
-      empty: 'No bookings today',
-    },
-    upcoming: { rows: upcoming, empty: 'Nothing scheduled ahead' },
-    pending: {
-      ...pending,
-      rows: pending.data?.items,
-      empty: 'No requests are waiting',
-    },
-    confirmed: {
-      ...confirmed,
-      rows: confirmed.data?.items
-        .filter(confirmedAt)
-        .sort((a, b) => confirmedAt(b).localeCompare(confirmedAt(a)))
-        .slice(0, 8),
-      empty: 'No recently confirmed bookings',
-    },
-  }[tab];
+  const [bounds] = useState(() => dayBounds());
+  const now = useApi('/bookings', { ...bounds, limit: 50 });
+  // The day’s list has to follow what is confirmed or cancelled from here.
+  useLive(now.reload);
+  const source =
+    tab === 'today'
+      ? {
+          ...now,
+          rows: now.data?.items
+            .filter((b) => b.status !== 'Cancelled')
+            .slice(0, 6),
+          empty: 'No bookings today',
+        }
+      : { rows: upcoming.slice(0, 6), empty: 'Nothing scheduled ahead' };
   return (
-    <Panel
-      title="Bookings"
-      flush
-      actions={more(
-        tab === 'pending' ? '/bookings?view=requests' : '/bookings',
-      )}
-    >
+    <Panel title="Bookings" flush actions={more('/bookings')}>
       <div className="panel-tabs">
         <Tabs
-          label="Booking activity"
+          label="Bookings"
           value={tab}
           onChange={setTab}
           items={[
             { id: 'today', label: 'Today' },
             { id: 'upcoming', label: 'Upcoming' },
-            { id: 'pending', label: 'Pending requests' },
-            { id: 'confirmed', label: 'Recently confirmed' },
           ]}
         />
       </div>
@@ -268,123 +219,6 @@ export function BookingActivity({ upcoming, onOpen }) {
             title: source.empty,
             description: 'New bookings appear here as they are created.',
             icon: CalendarDays,
-          }}
-        />
-      )}
-    </Panel>
-  );
-}
-const activityIcons = [
-  [/farmer|user/i, Users],
-  [/booking/i, CalendarDays],
-  [/job/i, ClipboardList],
-  [/payment|invoice|expense|deposit/i, HandCoins],
-  [/maintenance|repair/i, Wrench],
-  [/equipment/i, Tractor],
-  [/stock|part|fuel|inventory/i, Boxes],
-];
-export function RecentActivity({ activities }) {
-  return (
-    <Panel title="Recent activity" description="Latest changes by your team">
-      {activities.length ? (
-        <ul className="activity">
-          {activities.map((a) => {
-            const Icon =
-              activityIcons.find(([match]) =>
-                match.test(a.resource + ' ' + a.action),
-              )?.[1] || ActivityIcon;
-            return (
-              <li key={a._id}>
-                <span className="notice-icon">
-                  <Icon size={15} />
-                </span>
-                <div>
-                  <p>{describeActivity(a)}</p>
-                  <small>
-                    {a.actor?.name || 'System'} · {ago(a.createdAt)}
-                  </small>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <EmptyState
-          title="No activity yet"
-          description="Changes in your workspace will appear here."
-          icon={ActivityIcon}
-        />
-      )}
-    </Panel>
-  );
-}
-function dueText(row) {
-  if (row.dueAt)
-    return new Date(row.dueAt) < new Date()
-      ? `Overdue since ${date(row.dueAt)}`
-      : `Due ${date(row.dueAt)}`;
-  return row.issuedAt ? `Issued ${ago(row.issuedAt).toLowerCase()}` : '—';
-}
-export function Outstanding({ detailed }) {
-  const invoices = useCollection('/operations/invoices');
-  // Invoices carry only the farmer; the balances report adds the village.
-  const farmers = useApi(detailed ? '/operations/reports' : null, {
-    report: 'farmers',
-    period: 'month',
-    from: '2000-01-01',
-    to: today(),
-  });
-  const villages = new Map((farmers.data || []).map((f) => [f._id, f.village]));
-  const rows = invoices.data?.items
-    .filter(isOpenInvoice)
-    .sort((a, b) => outstanding(b) - outstanding(a))
-    .slice(0, 6);
-  const columns = [
-    col('farmer.name', 'Farmer', null, {
-      render: (r) => (
-        <Link to={`/farmers/${r.farmer?._id}`}>
-          {r.farmer?.name || 'Archived farmer'}
-        </Link>
-      ),
-    }),
-    ...(detailed
-      ? [
-          col('village', 'Village', null, {
-            value: (r) => villages.get(r.farmer?._id),
-          }),
-        ]
-      : []),
-    col('outstanding', 'Outstanding', 'money', { value: outstanding }),
-    col('due', 'Due', null, { value: dueText }),
-    col('status', 'Status', 'badge'),
-    col('collect', '', null, {
-      value: () => '',
-      render: (r) => (
-        <Button size="sm" variant="outline" asChild>
-          <Link to={`/billing?find=${r.number}&open=${r._id}`}>Collect</Link>
-        </Button>
-      ),
-    }),
-  ];
-  return (
-    <Panel
-      title="Outstanding payments"
-      description="Largest balances first"
-      flush
-      actions={more('/billing?status=open')}
-    >
-      {invoices.error ? (
-        <ErrorState message={invoices.error} retry={invoices.reload} />
-      ) : !rows ? (
-        <Loading rows={4} />
-      ) : (
-        <SimpleTable
-          columns={columns}
-          rows={rows}
-          empty={{
-            title: 'Nothing is outstanding',
-            description: 'Every issued invoice has been paid.',
-            icon: HandCoins,
           }}
         />
       )}

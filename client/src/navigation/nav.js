@@ -1,28 +1,18 @@
 import {
   Banknote,
-  Bell,
   Boxes,
   Briefcase,
   CalendarDays,
   ChartColumn,
-  ChartPie,
-  ClipboardList,
   Clock,
   FileClock,
-  Fuel,
-  Gauge,
   HandCoins,
-  HardHat,
-  Inbox,
   LayoutDashboard,
   ListTodo,
   MapPin,
   Receipt,
   Route,
-  Settings,
   Shield,
-  ShieldCheck,
-  SlidersHorizontal,
   Tags,
   Tractor,
   Users,
@@ -30,66 +20,61 @@ import {
   Wrench,
 } from 'lucide-react';
 const item = (to, label, icon, permission) => ({ to, label, icon, permission });
-// One entry per page; views of a page are tabs or filters on it.
-const dispatchLabel = 'Dispatch & operators';
+// Closely related lists share one entry and open as tabs of the same page.
+const farmers = {
+  label: 'Farmers',
+  icon: Users,
+  tabs: [
+    item('/farmers', 'Farmers', Users, 'farmers:read'),
+    item('/villages', 'Villages', MapPin, 'villages:read'),
+  ],
+};
+const equipment = {
+  label: 'Equipment',
+  icon: Tractor,
+  tabs: [
+    item('/equipment', 'Equipment', Tractor, 'equipment:read'),
+    item('/rental-services', 'Rental services', Tags, 'rental-services:read'),
+  ],
+};
+const team = {
+  label: 'Team',
+  icon: Shield,
+  tabs: [
+    item('/users', 'Team members', Shield, 'users:read'),
+    item('/audit', 'Audit trail', FileClock, 'audit:read'),
+  ],
+};
 export const groups = [
   {
-    id: 'workspace',
-    label: 'Workspace',
-    icon: LayoutDashboard,
+    id: 'work',
+    label: 'Daily work',
     items: [
       item('/', 'Dashboard', LayoutDashboard, 'dashboard:read'),
       item('/tasks', 'Tasks & inquiries', ListTodo, 'tasks:work'),
-    ],
-  },
-  {
-    id: 'operations',
-    label: 'Rentals',
-    icon: CalendarDays,
-    items: [
       item('/bookings', 'Bookings', CalendarDays, 'bookings:read'),
-      item('/dispatch', dispatchLabel, Route, 'dispatch:write'),
-    ],
-  },
-  {
-    id: 'customers',
-    label: 'Customers',
-    icon: Users,
-    items: [
-      item('/farmers', 'Farmers', Users, 'farmers:read'),
-      item('/villages', 'Villages', MapPin, 'villages:read'),
+      item('/dispatch', 'Dispatch & operators', Route, 'dispatch:write'),
+      farmers,
     ],
   },
   {
     id: 'fleet',
-    label: 'Fleet and workshop',
-    icon: Tractor,
+    label: 'Fleet',
     items: [
-      item('/equipment', 'Equipment', Tractor, 'equipment:read'),
-      item('/rental-services', 'Rental services', Tags, 'rental-services:read'),
+      equipment,
       item('/maintenance', 'Maintenance', Wrench, 'maintenance:work'),
       item('/inventory', 'Inventory & fuel', Boxes, 'stock:write'),
       item('/tools', 'Tools & deposits', Briefcase, 'billing:write'),
     ],
   },
   {
-    id: 'financials',
-    label: 'Money',
-    icon: Wallet,
+    id: 'office',
+    label: 'Office',
     items: [
       item('/billing', 'Billing & payments', Receipt, 'billing:write'),
       item('/accounts', 'Accounts & expenses', Wallet, 'accounts:write'),
       item('/reports', 'Reports', ChartColumn, 'reports:read'),
-    ],
-  },
-  {
-    id: 'administration',
-    label: 'Administration',
-    icon: Settings,
-    items: [
-      item('/users', 'Team members', Shield, 'users:read'),
-      item('/audit', 'Audit trail', FileClock, 'audit:read'),
-      item('/settings', 'Settings', Settings),
+      team,
     ],
   },
 ];
@@ -98,26 +83,24 @@ const manager = [
     ...groups[0],
     items: [
       item('/dashboard', 'Dashboard', LayoutDashboard),
-      groups[0].items[1],
+      ...groups[0].items.slice(1),
     ],
   },
   ...groups.slice(1),
 ];
 // Short lists for people who work through one queue at a time.
-const flat = (label, items) => [
-  { id: 'work', label, icon: LayoutDashboard, items },
-];
+const flat = (label, items) => [{ id: 'work', label, items }];
 const staff = flat('Workspace', [
   item('/dashboard', 'My day', LayoutDashboard),
   item('/tasks', 'Tasks', ListTodo, 'tasks:work'),
   item('/bookings', 'Bookings', CalendarDays, 'bookings:read'),
-  item('/farmers', 'Farmers', Users, 'farmers:read'),
+  farmers,
   item('/billing?status=open', 'Collect payment', HandCoins, 'billing:write'),
 ]);
 const mechanic = flat('Workshop', [
   item('/dashboard', 'Workshop', LayoutDashboard),
   item('/maintenance', 'Repairs & history', Wrench, 'maintenance:work'),
-  item('/equipment', 'Equipment', Tractor, 'equipment:read'),
+  equipment,
   item('/parts', 'Spare parts', Boxes, 'parts:read'),
   item('/engine-hours', 'Engine hours', Clock, 'maintenance:work'),
 ]);
@@ -128,58 +111,73 @@ const byRole = {
   Mechanic: mechanic,
 };
 const pathOf = (to) => to.split('?')[0];
+/** The pages behind an entry: its tabs, or the entry itself. */
+export const pagesOf = (entry) => entry.tabs || [entry];
 /** One portal's navigation, plus whatever else the Owner opened up for this person. */
 export function navigationFor(role, can) {
   const own = allowedGroups(can, byRole[role]);
   const known = new Set(
-    (byRole[role] || []).flatMap((g) => g.items.map((i) => pathOf(i.to))),
+    (byRole[role] || []).flatMap((g) =>
+      g.items.flatMap(pagesOf).map((i) => pathOf(i.to)),
+    ),
   );
-  const extra = groups
+  const extra = allowedGroups(can)
     .flatMap((g) => g.items)
-    .filter(
-      (i) =>
-        i.permission &&
-        i.to !== '/' &&
-        can(i.permission) &&
-        !i.to.includes('?') &&
-        !known.has(i.to),
-    );
+    .filter((i) => i.to !== '/' && !known.has(i.to));
   return extra.length
-    ? [...own, { id: 'more', label: 'More', icon: Boxes, items: extra }]
+    ? [...own, { id: 'more', label: 'More', items: extra }]
     : own;
 }
+/** Leaves out what this person may not open. An entry with tabs opens the first one left. */
 export const allowedGroups = (can, list = groups) =>
   list
     .map((g) => ({
       ...g,
-      items: g.items.filter((i) => !i.permission || can(i.permission)),
+      items: g.items
+        .map((entry) => {
+          const pages = pagesOf(entry).filter(
+            (i) => !i.permission || can(i.permission),
+          );
+          if (!pages.length) return null;
+          if (!entry.tabs) return entry;
+          // A single page left needs no tabs and goes by its own name.
+          return pages.length > 1
+            ? { ...entry, to: pages[0].to, tabs: pages }
+            : pages[0];
+        })
+        .filter(Boolean),
     }))
     .filter((g) => g.items.length);
-/** The navigation item for an address; the most specific match wins. */
-export function currentItem({ pathname, search }, list = groups) {
+/** The navigation entry and page for an address; the most specific match wins. */
+export function currentItem(
+  { pathname, search },
+  list = allowedGroups(() => true),
+) {
   const params = new URLSearchParams(search);
   let best = null;
   let bestScore = -1;
   for (const group of list)
-    for (const entry of group.items) {
-      const [path, query] = entry.to.split('?');
-      if (
-        path === '/'
-          ? pathname !== '/'
-          : pathname !== path && !pathname.startsWith(path + '/')
-      )
-        continue;
-      const wanted = Array.from(new URLSearchParams(query));
-      if (!wanted.every(([k, v]) => params.get(k) === v)) continue;
-      // A longer address first, then more matching filters.
-      const score = path.length * 10 + wanted.length;
-      if (score > bestScore) {
-        best = { ...entry, group };
-        bestScore = score;
+    for (const entry of group.items)
+      for (const page of pagesOf(entry)) {
+        const [path, query] = page.to.split('?');
+        if (
+          path === '/'
+            ? pathname !== '/'
+            : pathname !== path && !pathname.startsWith(path + '/')
+        )
+          continue;
+        const wanted = Array.from(new URLSearchParams(query));
+        if (!wanted.every(([k, v]) => params.get(k) === v)) continue;
+        // A longer address first, then more matching filters.
+        const score = path.length * 10 + wanted.length;
+        if (score > bestScore) {
+          best = { ...entry, group, page };
+          bestScore = score;
+        }
       }
-    }
   return best;
 }
+// Only things that can be created; pages are one click away in the menu.
 export const quickActions = [
   {
     label: 'Add farmer',
@@ -198,18 +196,6 @@ export const quickActions = [
     to: '/tasks?action=task',
     icon: ListTodo,
     permission: 'tasks:work',
-  },
-  {
-    label: 'Allocate a machine',
-    to: '/dispatch',
-    icon: ClipboardList,
-    permission: 'dispatch:write',
-  },
-  {
-    label: 'Record a payment',
-    to: '/billing?status=open',
-    icon: HandCoins,
-    permission: 'billing:write',
   },
   {
     label: 'Add equipment',

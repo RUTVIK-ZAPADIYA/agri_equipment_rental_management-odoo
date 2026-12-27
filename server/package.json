@@ -9,6 +9,7 @@
     "push:keys": "node scripts/push-env.js",
     "seed": "node scripts/dev.js --run src/seed.js",
     "seed:demo": "node scripts/dev.js --run src/seed-demo.js",
+    "seed:demo:replace": "node scripts/dev.js --run src/seed-demo.js --replace",
     "test": "node --experimental-vm-modules ../node_modules/jest/bin/jest.js --runInBand"
   },
   "dependencies": {

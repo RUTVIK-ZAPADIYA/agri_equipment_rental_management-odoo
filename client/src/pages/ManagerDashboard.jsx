@@ -1,33 +1,18 @@
-import { Link } from 'react-router-dom';
-import {
-  CalendarDays,
-  CircleCheck,
-  ClipboardCheck,
-  ClipboardList,
-  HardHat,
-  Inbox,
-  Route,
-  TriangleAlert,
-} from 'lucide-react';
-import { AttentionList } from '../components/shell/Notices';
-import { EmptyState, Panel } from '../components/common';
+import { useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import { Panel } from '../components/common';
+import { QuickCreate } from '../components/shell/QuickCreate';
 import { SimpleTable } from '../components/table/DataTable';
 import { col } from '../components/table/columns';
-import { Button } from '../components/ui/button';
+import { Tabs } from '../components/ui/tabs';
 import { useAttention } from '../hooks/useAttention';
 import { useBookingSheet } from '../hooks/useBookingSheet';
 import { Figures, PortalPage } from './portalParts';
-import { more } from './dashboard/widgets';
+import { Attention, more } from './dashboard/widgets';
 const figures = [
-  ['todaysBookings', 'Today', '/bookings?view=calendar'],
-  ['pendingRequests', 'Requests', '/bookings?view=requests'],
-  ['confirmedBookings', 'Confirmed', '/bookings?status=Confirmed'],
-  ['pendingDispatch', 'Without machine', '/bookings?view=queue'],
   ['delayedJobs', 'Running late', '/dispatch', true],
   ['activeOperators', 'Operators at work', '/bookings?status=In+Progress'],
-  ['upcomingJobs', 'Planned work', '/dispatch'],
   ['availableEquipment', 'Free machines', '/equipment?status=Available'],
-  ['equipmentInUse', 'Machines in use', '/equipment?status=In+Use'],
   ['equipmentDown', 'Under repair', '/maintenance', true],
 ].map(([key, label, to, alert]) => ({ key, label, to, alert }));
 const bookingColumns = [
@@ -44,157 +29,63 @@ const jobColumns = [
   col('booking.startAt', 'Planned start', 'datetime'),
   col('status', 'Status', 'badge'),
 ];
-function JobPanel({ title, rows, empty, size = 'half', icon, onOpen, to }) {
+// Requests, unallocated bookings and work to check are listed under “Needs attention”.
+const lists = [
+  ['delayedJobs', 'Running late', '/dispatch'],
+  ['todaysBookings', 'Today’s bookings', '/bookings', bookingColumns],
+  ['activeJobs', 'In the field', '/bookings?status=In+Progress'],
+  ['upcomingJobs', 'Planned', '/dispatch'],
+].map(([id, label, to, columns]) => ({ id, label, to, columns }));
+function Work({ data, onOpen }) {
+  const [chosen, setChosen] = useState('todaysBookings');
+  const shown = lists.filter(
+    (l) => data[l.id] && (l.id !== 'delayedJobs' || data[l.id].length),
+  );
+  const list = shown.find((l) => l.id === chosen) || shown[0];
+  if (!list) return null;
   return (
-    <div className={`widget ${size}`}>
-      <Panel title={title} flush actions={more(to)}>
-        <SimpleTable
-          rows={rows}
-          columns={jobColumns}
-          onOpen={(r) => onOpen(r.booking)}
-          empty={{ title: empty, description: 'Nothing needs you here.', icon }}
+    <Panel title="Work" flush actions={more(list.to)}>
+      <div className="panel-tabs">
+        <Tabs
+          label="Work"
+          value={list.id}
+          onChange={setChosen}
+          items={shown.map(({ id, label }) => ({ id, label }))}
         />
-      </Panel>
-    </div>
+      </div>
+      <SimpleTable
+        rows={data[list.id]}
+        columns={list.columns || jobColumns}
+        onOpen={(r) => onOpen(list.columns ? r : r.booking)}
+        empty={{
+          icon: CalendarDays,
+          title: 'Nothing here',
+          description: 'Choose another list, or open the dispatch board.',
+        }}
+      />
+    </Panel>
   );
 }
 export function ManagerDashboard() {
   const attention = useAttention();
   // The dashboard refreshes itself; only the counts need asking again.
   const [open, sheet] = useBookingSheet(attention.reload);
-  const waiting = attention.data?.filter((a) => a.count);
   return (
     <PortalPage
       path="/portal/manager"
       title="Operations today"
-      description="Bookings, machines and people that need a decision."
-      actions={() => (
-        <Button asChild>
-          <Link to="/dispatch">
-            <Route size={16} />
-            Open dispatch board
-          </Link>
-        </Button>
-      )}
+      actions={() => <QuickCreate />}
     >
-      {({ data: { counts, lists } }) => (
+      {({ data }) => (
         <>
-          <Figures items={figures} counts={counts} />
+          <Figures items={figures} counts={data.counts} />
           <div className="widgets">
             <div className="widget small">
-              <Panel title="Operational alerts">
-                {waiting?.length ? (
-                  <AttentionList items={waiting} />
-                ) : (
-                  <EmptyState
-                    icon={CircleCheck}
-                    title="No alerts"
-                    description="Requests, breakdowns and approvals show here."
-                  />
-                )}
-              </Panel>
+              <Attention />
             </div>
-            {lists.requests && (
-              <div className="widget large">
-                <Panel
-                  title="Pending rental requests"
-                  flush
-                  actions={more('/bookings?view=requests')}
-                >
-                  <SimpleTable
-                    rows={lists.requests}
-                    columns={bookingColumns.slice(0, 4)}
-                    onOpen={open}
-                    empty={{
-                      icon: Inbox,
-                      title: 'No requests are waiting',
-                      description: 'New requests appear here.',
-                    }}
-                  />
-                </Panel>
-              </div>
-            )}
-            {lists.delayedJobs?.length > 0 && (
-              <JobPanel
-                size=""
-                title="Running late"
-                to="/dispatch"
-                onOpen={open}
-                rows={lists.delayedJobs}
-                icon={TriangleAlert}
-              />
-            )}
-            {lists.dispatch && (
-              <div className="widget half">
-                <Panel
-                  title="Waiting for a machine"
-                  description="Highest priority first"
-                  flush
-                  actions={more('/dispatch', 'Dispatch')}
-                >
-                  <SimpleTable
-                    rows={lists.dispatch}
-                    columns={bookingColumns.slice(0, 4)}
-                    onOpen={open}
-                    empty={{
-                      icon: Route,
-                      title: 'Everything is allocated',
-                      description: 'Confirmed bookings without a machine.',
-                    }}
-                  />
-                </Panel>
-              </div>
-            )}
-            {lists.verification && (
-              <JobPanel
-                title="Work to check"
-                to="/bookings?view=check"
-                onOpen={open}
-                rows={lists.verification}
-                empty="Nothing to check"
-                icon={ClipboardCheck}
-              />
-            )}
-            {lists.activeJobs && (
-              <JobPanel
-                title="In the field now"
-                to="/bookings?status=In+Progress"
-                onOpen={open}
-                rows={lists.activeJobs}
-                empty="No work is running"
-                icon={HardHat}
-              />
-            )}
-            {lists.upcomingJobs && (
-              <JobPanel
-                title="Planned work"
-                to="/dispatch"
-                onOpen={open}
-                rows={lists.upcomingJobs}
-                empty="Nothing is planned"
-                icon={ClipboardList}
-              />
-            )}
-            {lists.todaysBookings && (
-              <div className="widget">
-                <Panel
-                  title="Today’s bookings"
-                  flush
-                  actions={more('/bookings')}
-                >
-                  <SimpleTable
-                    rows={lists.todaysBookings}
-                    columns={bookingColumns}
-                    onOpen={open}
-                    empty={{
-                      icon: CalendarDays,
-                      title: 'No bookings today',
-                      description: 'Bookings that run today are listed here.',
-                    }}
-                  />
-                </Panel>
-              </div>
-            )}
+            <div className="widget large">
+              <Work data={data.lists} onOpen={open} />
+            </div>
           </div>
           {sheet}
         </>

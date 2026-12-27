@@ -25,7 +25,7 @@ export function Figures({ items, counts }) {
   );
 }
 /** Loads one portal's data, keeps it fresh and hosts the forms opened from it. */
-export function PortalPage({ path, title, description, actions, children }) {
+export function PortalPage({ path, title, actions, children }) {
   const { data, error, reload } = useApi(path);
   const [action, setAction] = useState(null);
   const user = useAuth((s) => s.user);
@@ -44,10 +44,7 @@ export function PortalPage({ path, title, description, actions, children }) {
     );
   return (
     <>
-      <PageHeader
-        title={typeof title === 'function' ? title(user) : title}
-        description={description}
-      >
+      <PageHeader title={typeof title === 'function' ? title(user) : title}>
         {actions?.(setAction)}
       </PageHeader>
       {children({ data, reload, run: setAction })}

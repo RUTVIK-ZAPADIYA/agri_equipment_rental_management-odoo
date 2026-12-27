@@ -43,7 +43,7 @@ const kinds = [
     label: 'Inventory',
     match: /reorder|stock/i,
     icon: Boxes,
-    to: '/inventory?tab=lowStock',
+    to: '/inventory?status=low',
   },
   {
     id: 'maintenance',
