@@ -4,7 +4,7 @@ import { indiaTime, notify } from '../../services/notify.js';
 import { reference } from '../automation/auditManager.js';
 import { Disruption } from '../automation/models.js';
 import { dutyFacts, related } from '../automation/describe.js';
-import { overlaps, windowFor } from './availability.js';
+import { closedAccounts, overlaps, windowFor } from './availability.js';
 import { create, one } from './shared.js';
 /**
  * Reserves machines, and an operator with a field job when the work needs one.
@@ -55,6 +55,7 @@ export async function reserve(b, d, s) {
         active: true,
         deletedAt: null,
         jobTitle: 'Operator',
+        user: { $nin: await closedAccounts(s) },
       },
       { $inc: { scheduleVersion: 1 } },
       { session: s },

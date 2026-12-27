@@ -32,7 +32,7 @@ Default access that differs from earlier versions:
 
 ## Accounts and employees
 
-Operators and mechanics need an employee record before work can be assigned to them. An active operator or mechanic account gets one by itself: the unlinked record with the same phone number, or a new one. **Enroll staff** can also link a chosen one. An employee record is linked to one account at most. Like all operations, this needs a MongoDB replica set.
+Operators and mechanics need an employee record before work can be assigned to them. An active operator or mechanic account gets one by itself: the unlinked record with the same phone number, or a new one. **Enroll staff** can also link a chosen one. An employee record is linked to one account at most. Someone whose account is inactive or removed gets no new jobs or repairs. Like all operations, this needs a MongoDB replica set.
 
 ## From job to invoice
 

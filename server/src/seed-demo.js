@@ -5,16 +5,19 @@ import { env } from './config/env.js';
 import { connectDatabase } from './config/db.js';
 import * as M from './models/index.js';
 import * as A from './modules/automation/models.js';
+import { FarmerAccess } from './modules/farmer/model.js';
 import { Attendance } from './modules/operations/accounts.js';
 import { seedCatalog } from './seed-catalog.js';
 
 /**
- * Fills a local development database with about 250 believable records and the
+ * Fills a local development database with about 550 believable records and the
  * jobs, bills and payments that belong to them. Nobody here exists: the email
  * addresses cannot receive mail and no Indian mobile number starts with 5.
+ * With --add, everything already in the database stays and this comes on top.
  * With --replace, the previous business records are removed first.
  */
 const replace = process.argv.includes('--replace');
+const alongside = !replace && process.argv.includes('--add');
 const minute = 60000;
 const hour = 60 * minute;
 const day = 24 * hour;
@@ -40,6 +43,14 @@ function add(model, key, data) {
   rows.get(model).push(record);
   return record;
 }
+/** What --add finds and continues to use, so nothing exists twice. */
+const known = { users: new Map(), employees: new Map(), villages: new Map() };
+const adopted = [];
+function adopt(record, data) {
+  adopted.push(record.set(data));
+  return record;
+}
+const placeKey = (name, district) => `${name}/${district}`.toLowerCase();
 const phone = (key) =>
   `5${8 - (key % 4)}${String(parseInt(digest('phone' + key).slice(0, 10), 16)).slice(-8)}`;
 const email = (name) => name.toLowerCase().replace(' ', '.') + '@example.com';
@@ -54,6 +65,9 @@ const team = [
   ['Mahesh Thakor', 'Operator', 12500],
   ['Imran Malek', 'Mechanic', 13000],
   ['Pooja Trivedi', 'Staff', 9500],
+  ['Hardik Rana', 'Operator', 12000],
+  ['Jignesh Bhoi', 'Operator', 11800],
+  ['Farida Vohra', 'Staff', 9800],
 ];
 // The first five keep the IDs of the earlier sample team: the audit trail,
 // which nobody can change, refers to them.
@@ -64,23 +78,27 @@ async function buildTeam() {
   const people = await Promise.all(
     team.map(async ([name, role, hourlyRatePaise], i) => {
       const contact = { name, phone: phone(900 + i), jobTitle: role };
-      const user = add(M.User, i, {
+      const active = { active: true, deletedAt: null };
+      const account = {
         ...contact,
-        _id: userId(i),
+        ...active,
         email: email(name),
         role,
         // Nobody knows these passwords.
         passwordHash: await bcrypt.hash(randomUUID(), 12),
         city: 'Anand',
         state: 'Gujarat',
-        createdAt: at(-700 + i * 25, 11),
-      });
-      return add(M.Employee, i, {
-        ...contact,
-        user,
-        hourlyRatePaise,
-        createdAt: user.createdAt,
-      });
+      };
+      const createdAt = at(-700 + i * 25, 11);
+      const before = known.users.get(userId(i));
+      const user = before
+        ? adopt(before, account)
+        : add(M.User, i, { ...account, _id: userId(i), createdAt });
+      const work = { ...contact, ...active, hourlyRatePaise };
+      const employee = known.employees.get(userId(i));
+      return employee
+        ? adopt(employee, work)
+        : add(M.Employee, i, { ...work, user, createdAt });
     }),
   );
   const having = (role) => people.filter((p) => p.jobTitle === role);
@@ -107,13 +125,17 @@ const villages = [
   ['Chikhodra', 'Anand', 4],
   ['Vaso', 'Kheda', 22],
   ['Alina', 'Kheda', 31],
+  ['Valasan', 'Anand', 12],
+  ['Sojitra', 'Anand', 27],
+  ['Petlad', 'Anand', 21],
+  ['Mahudha', 'Kheda', 35],
 ];
 const firstNames =
-  'Kiran Ramesh Gita Jayesh Hansa Dinesh Bhavesh Kanti Manisha Suresh Alpesh Lalji Ranjan Naresh Hitesh Kokila Mukesh Prakash Savita Ashok Girish Daksha Rajesh Natvar'.split(
+  'Kiran Ramesh Gita Jayesh Hansa Dinesh Bhavesh Kanti Manisha Suresh Alpesh Lalji Ranjan Naresh Hitesh Kokila Mukesh Prakash Savita Ashok Girish Daksha Rajesh Natvar Vipul Chetan Jyoti Nilesh Hasmukh Ila Paresh Bharti Sanjay Kalpesh Urmila Mansukh Dipak Rekha Ketan Arvind Jagdish Varsha Chandrakant Tejal Mahendra Pravin Sarla Vinod Kamlesh Ramila Dahya Jitendra Nayna Ghanshyam Yogesh'.split(
     ' ',
   );
 const surnames =
-  'Patel Solanki Parmar Chauhan Thakor Rathod Vaghela Makwana Shah Gohil Padhiyar'.split(
+  'Patel Solanki Parmar Chauhan Thakor Rathod Vaghela Makwana Shah Gohil Padhiyar Desai Dabhi Raval Prajapati Panchal Bhatt Zala Jadeja Amin Chavda Parekh'.split(
     ' ',
   );
 const crops = [
@@ -126,25 +148,28 @@ const crops = [
   'Castor',
 ];
 
+const farmerCount = 110;
 function buildFarms() {
-  const places = villages.map(([name, district, distanceKm], i) =>
-    add(M.Village, i, {
-      name,
-      district,
-      state: 'Gujarat',
-      distanceKm,
-      acresPerBigha: 0.4,
-      createdAt: at(-500 + i, 11),
-    }),
+  const places = villages.map(
+    ([name, district, distanceKm], i) =>
+      known.villages.get(placeKey(name, district)) ||
+      add(M.Village, i, {
+        name,
+        district,
+        state: 'Gujarat',
+        distanceKm,
+        acresPerBigha: 0.4,
+        createdAt: at(-500 + i, 11),
+      }),
   );
-  const farmers = Array.from({ length: 48 }, (_, i) => {
-    const name = `${pick(firstNames, i)} ${pick(surnames, i * 3 + Math.floor(i / 24))}`;
+  const farmers = Array.from({ length: farmerCount }, (_, i) => {
+    const name = `${pick(firstNames, i)} ${pick(surnames, i * 3 + Math.floor(i / firstNames.length))}`;
     const village = pick(places, i * 5);
     return add(M.Farmer, i, {
       name,
       village,
       phone: phone(i),
-      alternatePhone: i % 4 === 1 ? phone(100 + i) : undefined,
+      alternatePhone: i % 4 === 1 ? phone(1000 + i) : undefined,
       email: i % 3 === 0 ? email(name) : undefined,
       language: i % 3 === 2 ? 'Hindi' : 'English',
       groupName:
@@ -159,9 +184,9 @@ function buildFarms() {
       createdAt: at(-480 + i * 2, 10 + (i % 7)),
     });
   });
-  const fields = Array.from({ length: 60 }, (_, i) => {
-    // Every fourth farmer has a second field.
-    const farmer = farmers[i < 48 ? i : (i - 48) * 4];
+  // Every fourth farmer has a second field.
+  const owners = [...farmers, ...farmers.filter((_, i) => i % 4 === 0)];
+  const fields = owners.map((farmer, i) => {
     return add(M.Field, i, {
       identifier: `Survey ${112 + ((i * 37) % 420)}${i % 3 ? '' : '/' + (1 + (i % 4))}`,
       farmer,
@@ -181,6 +206,15 @@ function buildFarms() {
       createdAt: farmer.createdAt,
     });
   });
+  // Some have already looked at their bookings on the phone.
+  for (const [i, farmer] of farmers.entries())
+    if (i % 8 === 2)
+      add(FarmerAccess, i, {
+        farmer,
+        version: 0,
+        lastLoginAt: at(-1 - (i % 23), 20),
+        createdAt: at(-60 - i, 12),
+      });
   return { farmers, fields };
 }
 
@@ -206,6 +240,16 @@ const machines = [
   ['WP-01', 'Water Pump', 'Kirloskar 5 HP diesel pump', 28000, 0],
   ['WP-02', 'Water Pump', 'Honda WB30 3 inch pump', 32000, 0],
   ['PW-01', 'Other', 'VST power weeder', 55000, 0],
+  ['TR-06', 'Tractor', 'Mahindra 475 DI', 655000, 1204],
+  ['TR-07', 'Tractor', 'Massey Ferguson 241 DI', 690000, 887],
+  ['TR-08', 'Tractor', 'Eicher 485', 640000, 1533],
+  ['RT-05', 'Rotavator', 'Sonalika Smart 6 ft', 109000, 0],
+  ['RT-06', 'Rotavator', 'Landforce Supremo 7 ft', 128000, 0],
+  ['SD-04', 'Seed Drill', 'Dasmesh 9-row seed drill', 71000, 334],
+  ['CH-03', 'Combine Harvester', 'Dasmesh 9100', 2250000, 932],
+  ['SP-03', 'Battery Sprayer', 'Kisankraft 16 L sprayer', 4800, 0],
+  ['WP-03', 'Water Pump', 'Kirloskar 3 HP diesel pump', 23500, 0],
+  ['PW-02', 'Other', 'Honda F300 power tiller', 62000, 0],
 ];
 const buildFleet = (categories) =>
   new Map(
@@ -219,13 +263,15 @@ const buildFleet = (categories) =>
           ? `GJ-23-ZZ-${4100 + i * 137}`
           : undefined,
         currentLocation: 'Anand yard',
-        purchaseDate: at(-1500 + i * 55, 12),
+        purchaseDate: at(-1800 + i * 44, 12),
         purchaseCostPaise: rupees * 100,
         engineHours,
         serviceIntervalHours: /^(TR|CH)/.test(number) ? 250 : undefined,
-        status: { 'SR-01': 'Out of Service', 'WP-01': 'Under Maintenance' }[
-          number
-        ],
+        status: {
+          'SR-01': 'Out of Service',
+          'WP-01': 'Under Maintenance',
+          'TR-08': 'Under Maintenance',
+        }[number],
         createdAt: at(-490, 12),
       }),
     ]),
@@ -234,15 +280,20 @@ const buildFleet = (categories) =>
 const kinds = {
   tractor: [
     'Tractor + Rotavator',
-    ['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05'],
+    ['TR-01', 'TR-02', 'TR-03', 'TR-04', 'TR-05', 'TR-06', 'TR-07', 'TR-08'],
     1,
     3.2,
   ],
-  drill: ['Seed Drill', ['SD-01', 'SD-02', 'SD-03'], 1.2, 2.8],
-  combine: ['Combine Harvester', ['CH-01', 'CH-02'], 2, 8.5],
-  tool: ['Small Tools', ['SP-01', 'WP-02', 'SP-02', 'PW-01'], 0, 0],
+  drill: ['Seed Drill', ['SD-01', 'SD-02', 'SD-03', 'SD-04'], 1.2, 2.8],
+  combine: ['Combine Harvester', ['CH-01', 'CH-02', 'CH-03'], 2, 8.5],
+  tool: [
+    'Small Tools',
+    ['SP-01', 'WP-02', 'SP-02', 'PW-01', 'SP-03', 'WP-03', 'PW-02'],
+    0,
+    0,
+  ],
 }; // service, machines, acres per hour, litres per hour
-const rotavators = ['RT-01', 'RT-02', 'RT-03', 'RT-04'];
+const rotavators = ['RT-01', 'RT-02', 'RT-03', 'RT-04', 'RT-05', 'RT-06'];
 /** What farmers around Anand ask for in each month. */
 function kindFor(date, i) {
   const month = new Date(+date + india).getUTCMonth() + 1;
@@ -261,7 +312,7 @@ function seasonOf(date) {
   return `Rabi ${month <= 3 ? year - 1 : year}`;
 }
 
-/** 75 bookings: this week's work first, then a year of history. */
+/** 144 bookings: this week's work first, then a year of history. */
 function plans() {
   const soon = (kind, minutesAgo) => ({
     kind,
@@ -275,8 +326,14 @@ function plans() {
     soon('tractor', 60),
     soon('drill', 45),
     soon('tool', 120),
+    soon('tractor', 90),
+    soon('tool', 45),
     { kind: 'tractor', state: 'unconfirmed', startAt: at(-1, 8) },
     { kind: 'drill', state: 'unconfirmed', startAt: at(-1, 13) },
+    { kind: 'tractor', state: 'unconfirmed', startAt: at(-1, 9) },
+    // Sent late from the field, so a manager looks at it before it is billed.
+    { kind: 'drill', state: 'unverified', startAt: at(-2, 8) },
+    { kind: 'tractor', state: 'unverified', startAt: at(-2, 10) },
   ];
   for (const [i, kind] of [
     'tractor',
@@ -285,19 +342,31 @@ function plans() {
     'tool',
     'tractor',
     'drill',
+    'tractor',
+    'tool',
+    'drill',
+    'tractor',
   ].entries())
     list.push({ kind, state: 'planned', startAt: at(1 + i, 8 + (i % 3) * 2) });
-  for (const [i, kind] of ['tractor', 'drill', 'tool', 'tractor'].entries())
+  for (const [i, kind] of [
+    'tractor',
+    'drill',
+    'tool',
+    'tractor',
+    'drill',
+    'tractor',
+  ].entries())
     list.push({ kind, state: 'requested', startAt: at(4 + i * 2, 9) });
-  for (const [i, ago] of [6, 41, 97, 190].entries())
+  for (const [i, ago] of [6, 23, 41, 68, 97, 144, 190].entries())
     list.push({
       kind: pick(['drill', 'tractor'], i),
       state: 'cancelled',
       startAt: at(-ago, 9),
     });
-  for (let i = 0; i < 56; i++) {
+  const finished = 111;
+  for (let i = 0; i < finished; i++) {
     const startAt = at(
-      -Math.round(2 + 338 * (i / 56) ** 1.9),
+      -Math.round(2 + 338 * (i / finished) ** 1.6),
       7 + ((i * 3) % 8),
     );
     list.push({ kind: kindFor(startAt, i), state: 'done', startAt });
@@ -315,6 +384,14 @@ function buildRentals({ fields }, fleet, services, staff) {
     );
   const hold = (key, startAt, endAt) =>
     calendar.set(key, [...(calendar.get(key) || []), [+startAt, +endAt]]);
+  // Work the team already has, days off, and machines in the workshop.
+  for (const duty of known.duties || [])
+    hold(String(duty.employee), duty.startAt, duty.endAt);
+  hold(operators[1].id, at(-20, 0), at(-18, 0));
+  for (const [machine, , , status, ago] of repairs)
+    if (['Completed', 'In Progress', 'Awaiting approval'].includes(status))
+      hold(machine, at(-ago, 9), at(status === 'Completed' ? -ago : 30, 16));
+    else if (machine === 'SR-01') hold(machine, at(-ago, 0), at(30, 0));
   const byArea = fields.filter((f) => f.areaAcres <= 10);
   const grain = fields.filter((f) => ['Wheat', 'Paddy'].includes(f.crop));
   const jobs = [];
@@ -330,9 +407,11 @@ function buildRentals({ fields }, fleet, services, staff) {
     let endAt;
     let chosen;
     // An earlier day when everything is taken; planned work goes later instead.
-    const step = ['done', 'cancelled'].includes(plan.state) ? -1 : 1;
+    const step = ['planned', 'requested', 'running'].includes(plan.state)
+      ? 1
+      : -1;
     for (let tries = 0; !chosen; tries++) {
-      if (tries > 30) throw new Error(`No free machine for booking ${i}.`);
+      if (tries > 60) throw new Error(`No free machine for booking ${i}.`);
       if (tries) startAt = new Date(+startAt + step * day);
       endAt = new Date(+startAt + hours * hour);
       if (plan.state === 'done' && endAt > now - day) continue;
@@ -372,12 +451,16 @@ function buildRentals({ fields }, fleet, services, staff) {
     const { farmer } = field;
     const machine = fleet.get(p.machine);
     const allocated = !['cancelled', 'requested'].includes(state);
-    const worked = ['done', 'unconfirmed'].includes(state);
+    const worked = ['done', 'unconfirmed', 'unverified'].includes(state);
     const requestedAt = new Date(
       Math.min(+startAt - (2 + (i % 4)) * day, now - (3 + i) * hour),
     );
     const confirmedAt = past(+requestedAt + (1 + (i % 5)) * hour);
     const discountPaise = state === 'done' && !tool && i % 11 === 5 ? 20000 : 0;
+    const source = pick(
+      ['Phone', 'WhatsApp', 'Phone', 'Walk-in', 'Website', 'Missed call'],
+      i,
+    );
     const booking = add(M.Booking, i, {
       number: `BK-${code('booking' + i, 8)}-${code('b' + i, 3)}`,
       farmer,
@@ -388,6 +471,7 @@ function buildRentals({ fields }, fleet, services, staff) {
       status: {
         running: 'In Progress',
         unconfirmed: 'In Progress',
+        unverified: 'In Progress',
         planned: 'Confirmed',
         requested: 'Pending',
         cancelled: 'Cancelled',
@@ -398,20 +482,19 @@ function buildRentals({ fields }, fleet, services, staff) {
       rateVersion: service.rateVersion,
       quantity: hours,
       estimatedHours: hours,
-      estimatePaise: Math.round(hours * service.currentRatePaise),
+      estimatePaise:
+        Math.round(hours * service.currentRatePaise) - discountPaise,
       toolHire: tool,
       discountPaise,
       pricingReason: discountPaise ? 'Regular customer' : undefined,
-      source: pick(
-        ['Phone', 'WhatsApp', 'Phone', 'Walk-in', 'Website', 'Missed call'],
-        i,
-      ),
+      source,
       priority: pick([2, 2, 1, 2, 3], i),
       season: seasonOf(startAt),
-      allocated: allocated && state !== 'done',
+      allocated: allocated && !worked,
       requestedAt,
       createdAt: requestedAt,
-      createdBy: clerk,
+      // Farmers confirm website requests themselves.
+      createdBy: source === 'Website' ? undefined : clerk,
       history: [
         ...(allocated
           ? [{ action: 'confirm', actor: manager, at: confirmedAt }]
@@ -509,12 +592,17 @@ function buildRentals({ fields }, fleet, services, staff) {
         status: {
           running: 'In Progress',
           unconfirmed: 'Awaiting confirmation',
+          unverified: 'Awaiting verification',
           planned: 'Scheduled',
           done: 'Completed',
         }[state],
         instructions:
           i % 5 === 0 ? 'Call the farmer before leaving the yard.' : undefined,
         createdAt: confirmedAt,
+        ...(state === 'unverified' && {
+          recordedOffline: true,
+          requiresVerification: true,
+        }),
         ...(state !== 'planned' && { startedAt: startAt, startReading }),
         ...(worked && {
           completedAt: endAt,
@@ -558,7 +646,7 @@ function buildRentals({ fields }, fleet, services, staff) {
         recordedBy: p.operator.user,
         recordedAt: endAt,
         createdAt: endAt,
-        ...(state === 'done' && {
+        ...(state !== 'unconfirmed' && {
           confirmedAt: new Date(+endAt + hour),
           confirmedByName: farmer.name,
         }),
@@ -584,8 +672,8 @@ function buildRentals({ fields }, fleet, services, staff) {
     const issuedAt = new Date(+endAt + 2 * hour);
     // Newest first: recent bills are often open, and three old ones are overdue.
     const position = bill++;
-    const open = [0, 2, 5, 17, 24, 33].includes(position);
-    const partly = [3, 8, 20].includes(position);
+    const open = [0, 2, 5, 17, 24, 33, 47, 62].includes(position);
+    const partly = [3, 8, 20, 41, 55].includes(position);
     const fromDeposit = invoice.chargesPaise;
     const paid = open
       ? 0
@@ -620,22 +708,38 @@ function buildRentals({ fields }, fleet, services, staff) {
         createdAt: issuedAt,
       });
     if (paid) {
-      const method = pick(['UPI', 'Cash', 'UPI', 'Bank Transfer', 'Cash'], i);
+      const online = i % 9 === 4;
+      const method = online
+        ? 'Online'
+        : pick(['UPI', 'Cash', 'UPI', 'Bank Transfer', 'Cash'], i);
+      const paymentId = `pay_Sample${code('pay' + i, 8)}`;
       const paidAt = past(+issuedAt + ((i * 5) % 13) * day + 3 * hour);
       add(M.Payment, i, {
         ...receipt,
+        ...(online && { receivedBy: undefined }),
         amountPaise: paid,
         method,
         reference: {
+          Online: paymentId,
           UPI: String(parseInt(digest('upi' + i).slice(0, 12), 16))
             .padStart(12, '4')
             .slice(0, 12),
           'Bank Transfer': `NEFT${code('neft' + i, 10)}`,
         }[method],
-        idempotencyKey: `sample-${i}`,
+        idempotencyKey: online ? `razorpay:${paymentId}` : `sample-${i}`,
         paidAt,
         createdAt: paidAt,
       });
+      if (online)
+        add(M.PaymentOrder, i, {
+          orderId: `order_Sample${code('order' + i, 8)}`,
+          invoice: row,
+          amountPaise: paid,
+          paymentId,
+          status: 'Paid',
+          checks: 1,
+          createdAt: paidAt,
+        });
     }
   }
   return jobs;
@@ -685,7 +789,7 @@ const repairs = [
   [
     'TR-05',
     'Preventive',
-    'First regular service',
+    'Regular service and oil filter',
     'Completed',
     112,
     500,
@@ -764,6 +868,68 @@ const repairs = [
   ],
   ['SR-01', 'Breakdown', 'Replace blower shaft bearing', 'Planned', 3, 0],
   ['TR-05', 'Preventive', 'Engine oil and filter change', 'Planned', -12, 0],
+  [
+    'TR-08',
+    'Breakdown',
+    'Repair hydraulic lift leak',
+    'Awaiting approval',
+    2,
+    1850,
+    'SEL-HYD',
+    2,
+  ],
+  ['SD-04', 'Breakdown', 'Seed tube blocked on two rows', 'Reported', 1, 0],
+  [
+    'TR-06',
+    'Preventive',
+    'Regular service and air filter',
+    'Completed',
+    54,
+    700,
+    'FLT-AIR',
+    1,
+  ],
+  [
+    'TR-07',
+    'Preventive',
+    'Regular service and diesel filter',
+    'Completed',
+    76,
+    750,
+    'FLT-DSL',
+    1,
+  ],
+  [
+    'CH-03',
+    'Preventive',
+    'Pre-harvest service',
+    'Completed',
+    98,
+    3900,
+    'BLT-B68',
+    1,
+  ],
+  [
+    'RT-04',
+    'Breakdown',
+    'Replace gearbox oil seal',
+    'Completed',
+    33,
+    650,
+    'SEL-GBX',
+    1,
+  ],
+  [
+    'TR-02',
+    'Breakdown',
+    'Replace fan belt',
+    'Completed',
+    119,
+    400,
+    'BLT-FAN',
+    1,
+  ],
+  ['TR-06', 'Preventive', 'Brake adjustment and greasing', 'Planned', -9, 0],
 ];
 const parts = [
   // code, name, rupees, in stock, reorder at
@@ -779,8 +945,14 @@ const parts = [
   ['SEL-PMP', 'Pump mechanical seal', 320, 5, 2],
   ['BRG-6206', 'Ball bearing 6206', 260, 0, 4],
   ['GRS-EP2', 'Grease EP2, 1 kg', 380, 11, 5],
+  ['SEL-HYD', 'Hydraulic lift seal kit', 690, 3, 2],
+  ['SEL-GBX', 'Gearbox oil seal', 240, 6, 3],
+  ['BLT-FAN', 'Fan belt', 360, 5, 3],
+  ['OIL-HYD', 'Hydraulic oil, 20 L', 4200, 2, 2],
+  ['TUB-1328', 'Tractor tube 13.6-28', 1650, 4, 2],
+  ['NZL-SPR', 'Sprayer nozzle set', 180, 14, 6],
 ];
-function buildWorkshop(fleet, jobs, { manager, mechanics, clerk }) {
+function buildWorkshop(fleet, jobs, { manager, mechanics, clerk, operators }) {
   const stock = new Map(
     parts.map(([sku, name, rupees, left, reorderLevel]) => [
       sku,
@@ -808,24 +980,51 @@ function buildWorkshop(fleet, jobs, { manager, mechanics, clerk }) {
     const equipment = fleet.get(machine);
     const mechanic = pick(mechanics, i);
     const done = status === 'Completed';
-    const startedAt = status === 'Planned' ? undefined : at(-ago, 10);
+    const submitted = status === 'Awaiting approval';
+    const reported = status === 'Reported';
+    const startedAt = ['Planned', 'Reported'].includes(status)
+      ? undefined
+      : at(-ago, 10);
     const completedAt = done ? at(-ago, 15) : undefined;
     const record = add(M.MaintenanceRecord, i, {
       equipment,
-      mechanic,
+      mechanic: reported ? undefined : mechanic,
       kind,
       description,
       status,
       costPaise: rupees * 100,
-      machineDown: kind === 'Breakdown' && !done,
+      machineDown: kind === 'Breakdown' && !done && !reported,
+      ...(reported || submitted
+        ? { reportedBy: operators[0].user, requiresApproval: true }
+        : {}),
+      submittedAt: submitted ? at(-ago, 17) : undefined,
+      activity: startedAt && [
+        {
+          kind: 'Inspection',
+          note: `Checked before the work: ${description.toLowerCase()}.`,
+          by: mechanic.user,
+          at: startedAt,
+        },
+        ...(done || submitted
+          ? [
+              {
+                kind: 'Repair',
+                note: 'Work done, test run without problems.',
+                by: mechanic.user,
+                at: at(-ago, 14),
+              },
+            ]
+          : []),
+      ],
       // The bearing has to be ordered first.
-      dueAt: ago === 3 ? at(4, 10) : at(-ago, 10),
+      dueAt: reported ? undefined : ago === 3 ? at(4, 10) : at(-ago, 10),
       startedAt,
       completedAt,
       completedHours: done ? meter(machine, completedAt) : undefined,
       downtimeMinutes: done ? 300 : 0,
-      work: done ? `${description}. Tested and returned.` : undefined,
-      createdAt: at(-Math.abs(ago) - 2, 11),
+      work:
+        done || submitted ? `${description}. Tested and returned.` : undefined,
+      createdAt: at(reported ? -ago : -Math.abs(ago) - 2, 11),
     });
     if (sku) {
       const part = stock.get(sku);
@@ -1031,6 +1230,19 @@ function buildDesk({ farmers }, { people, manager, clerk, operators }, owners) {
     dueAt: at(9, 12),
     createdAt: at(-3, 10),
   });
+  buildWebsiteRequests(clerk);
+  buildProposals(manager);
+  add(A.Disruption, 'rain', {
+    kind: 'Rain',
+    startAt: at(-168, 6),
+    endAt: at(-166, 20),
+    reason: 'Heavy rain, fields too wet to enter',
+    status: 'Ended',
+    recordedBy: manager,
+    endedBy: manager,
+    endedAt: at(-166, 18),
+    createdAt: at(-168, 7),
+  });
   add(A.Disruption, 'leave', {
     kind: 'Absence',
     employee: operators[1],
@@ -1074,6 +1286,117 @@ function buildDesk({ farmers }, { people, manager, clerk, operators }, owners) {
         readAt: i > 2 ? at(-1, 20) : undefined,
         createdAt: past(at(-i, 6)),
       });
+}
+
+/** Requests from the public website: some became bookings, some wait for a call. */
+function buildWebsiteRequests(clerk) {
+  const booked = rows
+    .get(M.Booking)
+    .filter((b) => b.source === 'Website' && b.status !== 'Cancelled')
+    .slice(0, 12);
+  for (const [i, booking] of booked.entries()) {
+    const { farmer, service, startAt } = booking;
+    const createdAt = new Date(booking.requestedAt - 3 * hour);
+    const task = add(M.Task, 'website-' + i, {
+      kind: 'Farmer inquiry',
+      title: `Website request: ${service.name}`,
+      details: `${farmer.name}, ${farmer.phone} · ${farmer.village.name}`,
+      channel: 'Website',
+      farmer,
+      booking,
+      assignee: clerk,
+      status: 'Done',
+      outcome: `The farmer confirmed online: ${booking.number}`,
+      completedAt: booking.requestedAt,
+      createdAt,
+    });
+    add(A.PublicRequest, 'booked-' + i, {
+      name: farmer.name,
+      phone: farmer.phone,
+      village: farmer.village.name,
+      service,
+      startAt,
+      farmer,
+      booking,
+      task,
+      status: 'Booked',
+      createdAt,
+    });
+  }
+  // People who are not customers yet.
+  for (const [i, [name, village, machine, notes]] of [
+    ['Hiren Savaliya', 'Tarapur', 'Combine Harvester', 'About 14 acres paddy.'],
+    ['Sangita Vasava', 'Borsad', 'Rotavator', 'Two fields near the canal.'],
+    ['Yusuf Malek', 'Umreth', 'Water Pump', 'Needs it for three days.'],
+    ['Mitesh Brahmbhatt', 'Khambhat', 'Seed Drill', 'What is the hourly rate?'],
+  ].entries()) {
+    const createdAt = past(at(-i, 7));
+    const task = add(M.Task, 'website-new-' + i, {
+      kind: 'Farmer inquiry',
+      title: `Website request: ${machine}`,
+      details: `${name}, ${phone(1200 + i)} · ${village} · ${notes}`,
+      channel: 'Website',
+      createdAt,
+    });
+    add(A.PublicRequest, 'new-' + i, {
+      name,
+      phone: phone(1200 + i),
+      village,
+      machine,
+      notes,
+      task,
+      status: 'Inquiry',
+      createdAt,
+    });
+  }
+}
+
+/** Times that automation proposed for finished work, and what became of them. */
+function buildProposals(manager) {
+  const jobs = rows
+    .get(M.Job)
+    .filter((j) => j.status === 'Completed')
+    .slice(12, 15);
+  for (const [i, job] of jobs.entries()) {
+    const { booking } = job;
+    const status = ['Accepted', 'Rejected', 'Expired'][i];
+    const accepted = status === 'Accepted';
+    const other = (date) => new Date(+date + (accepted ? -day : day));
+    const current = { startAt: booking.startAt, endAt: booking.endAt };
+    const moved = {
+      startAt: other(current.startAt),
+      endAt: other(current.endAt),
+    };
+    const [from, to] = accepted ? [moved, current] : [current, moved];
+    const decidedAt = new Date(from.startAt - 20 * hour);
+    add(A.RescheduleProposal, i, {
+      number: `RP-${code('proposal' + i, 8)}-${code('p' + i, 3)}`,
+      booking,
+      job,
+      cause: 'Rain',
+      reason: 'Rain is recorded for the village at that time.',
+      currentStart: from.startAt,
+      currentEnd: from.endAt,
+      startAt: to.startAt,
+      endAt: to.endAt,
+      machines: [job.equipment],
+      employee: job.employee,
+      status,
+      ...(status !== 'Expired' && { decidedBy: manager }),
+      decisionNote: { Rejected: 'The farmer kept the first time.' }[status],
+      decidedAt,
+      createdAt: new Date(decidedAt - 3 * hour),
+    });
+    if (accepted)
+      booking.history.push({
+        action: 'reschedule',
+        reason: 'Rain is recorded for the village at that time.',
+        actor: manager,
+        at: decidedAt,
+        previousStart: from.startAt,
+        previousEnd: from.endAt,
+      });
+  }
 }
 
 /**
@@ -1122,6 +1445,7 @@ async function clear(session, keptServices) {
     A.RescheduleProposal,
     A.PublicRequest,
     A.Disruption,
+    FarmerAccess,
   ])
     await drop(model);
   await drop(M.Employee, { user: { $nin: kept } });
@@ -1129,6 +1453,20 @@ async function clear(session, keptServices) {
   await drop(M.RentalService, { _id: { $nin: keptServices } });
   await drop(M.RentalRate, { service: { $nin: keptServices } });
   return removed;
+}
+
+async function findKnown() {
+  const ids = team.map((_, i) => userId(i));
+  for (const user of await M.User.find({ _id: { $in: ids } }))
+    known.users.set(user.id, user);
+  for (const employee of await M.Employee.find({ user: { $in: ids } }))
+    known.employees.set(String(employee.user), employee);
+  for (const village of await M.Village.find({ deletedAt: null }))
+    known.villages.set(placeKey(village.name, village.district), village);
+  known.duties = await M.OperatorAssignment.find({
+    employee: { $in: [...known.employees.values()] },
+    duty: { $nin: ['Cancelled', 'Reassigned'] },
+  });
 }
 
 try {
@@ -1142,9 +1480,9 @@ try {
   await connectDatabase();
   if (!mongoose.connection.supportsTransactions)
     throw new Error('Sample data needs a replica set. Use npm run seed:demo.');
-  if (!replace && (await M.Farmer.exists({})))
+  if (!replace && !alongside && (await M.Farmer.exists({})))
     throw new Error(
-      'This database already has farmers. "npm run seed:demo:replace" removes the current business records first; back them up if you need them.',
+      'This database already has farmers. "npm run seed:demo:add" keeps them and adds the sample. "npm run seed:demo:replace" removes the current business records first; back them up if you need them.',
     );
   const owners = await M.User.find({
     role: 'Owner',
@@ -1165,6 +1503,7 @@ try {
       })
     ).map((s) => [s.name, s]),
   );
+  if (alongside) await findKnown();
   const staff = await buildTeam();
   const farms = buildFarms();
   const fleet = buildFleet(categories);
@@ -1173,14 +1512,32 @@ try {
   buildAccounts(fleet, staff);
   buildDesk(farms, staff, owners);
 
+  if (
+    alongside &&
+    (await M.Farmer.exists({ _id: { $in: farms.farmers.map((f) => f._id) } }))
+  )
+    throw new Error('This sample was already added. Nothing was changed.');
+
   let removed = 0;
   await mongoose.connection.transaction(async (session) => {
     if (replace) removed = await clear(session, [...services.values()]);
+    for (const record of adopted) await record.save({ session });
     for (const [model, list] of rows)
       await model.insertMany(
         list.map((row) => row.toObject({ depopulate: true })),
         { session },
       );
+    // The trail says once that this data is invented; it never pretends more.
+    await M.AuditLog.create(
+      [
+        {
+          action: 'seed demo',
+          resource: 'system',
+          summary: 'Loaded sample farms, rentals and financial records.',
+        },
+      ],
+      { session },
+    );
   });
   if (replace) console.log(`Removed ${removed} previous records.`);
   const count = (model) => rows.get(model).length;

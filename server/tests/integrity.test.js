@@ -2,7 +2,14 @@ import { afterAll, beforeAll, expect, test } from '@jest/globals';
 import * as M from '../src/models/index.js';
 import { processQueue } from '../src/modules/automation/allocationEngine.js';
 import { repairRecords } from '../src/modules/upkeep.js';
-import { buildWorld, call, closeWorld, get, post } from './helpers/world.js';
+import {
+  buildWorld,
+  call,
+  closeWorld,
+  get,
+  op,
+  post,
+} from './helpers/world.js';
 const replica =
   process.env.AGRI_EXPECT_TRANSACTIONS === 'true' ? test : test.skip;
 let w;
@@ -133,6 +140,62 @@ replica('an operator account always gets an employee record', async () => {
     role: 'Staff',
   }).expect(200);
   expect((await M.Employee.findById(known._id)).user).toBeUndefined();
+});
+replica('nobody can be given work they would never see', async () => {
+  const { operator, mechanic } = Object.fromEntries(
+    await Promise.all(
+      ['Operator', 'Mechanic'].map(async (role) => {
+        const email = `left.${role.toLowerCase()}@automation.test`;
+        const { body } = await post(w.as.owner, '/users', {
+          name: 'Left ' + role,
+          email,
+          phone: role === 'Operator' ? '9666666661' : '9666666662',
+          password: 'Automation-test-2026',
+          role,
+        }).expect(201);
+        const employee = await M.Employee.findOne({ user: body.data._id });
+        return [role.toLowerCase(), { user: body.data._id, employee }];
+      }),
+    ),
+  );
+  const machine = await w.machine();
+  const b = await w.book(w.at(8, 10), w.at(8, 12));
+  await change(w.as.manager, b, { action: 'confirm' }).expect(200);
+  const free = async () =>
+    (
+      await get(
+        w.as.manager,
+        `/operations/available?booking=${b._id}&travelMinutes=0&kind=operator`,
+      ).expect(200)
+    ).body.data.map((p) => p._id);
+  const allocate = () =>
+    op(w.as.manager, 'allocate', {
+      booking: b.id,
+      equipment: machine.id,
+      employee: operator.employee.id,
+      travelMinutes: 0,
+    });
+  const repair = () =>
+    op(w.as.manager, 'maintenance', {
+      equipment: machine.id,
+      mechanic: mechanic.employee.id,
+      description: 'Oil change',
+      kind: 'Preventive',
+      dueAt: w.at(9, 10).toISOString(),
+    });
+  expect(await free()).toContain(operator.employee.id);
+  // One account is switched off, the other one removed.
+  await call(w.as.owner, 'patch', '/users/' + operator.user, {
+    active: false,
+  }).expect(200);
+  await call(w.as.owner, 'delete', '/users/' + mechanic.user).expect(200);
+  expect(await free()).not.toContain(operator.employee.id);
+  await allocate().expect(409);
+  await repair().expect(409);
+  await call(w.as.owner, 'patch', '/users/' + operator.user, {
+    active: true,
+  }).expect(200);
+  await allocate().expect(201);
 });
 replica(
   'a service with a tractor asks for its implements by itself',

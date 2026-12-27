@@ -22,6 +22,7 @@
     "start": "npm run start -w server",
     "seed": "npm run seed -w server",
     "seed:demo": "npm run seed:demo -w server",
+    "seed:demo:add": "npm run seed:demo:add -w server",
     "seed:demo:replace": "npm run seed:demo:replace -w server",
     "setup": "node server/scripts/setup-local.js",
     "push:keys": "npm run push:keys -w server",

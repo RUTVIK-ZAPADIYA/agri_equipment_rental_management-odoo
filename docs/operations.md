@@ -2,7 +2,7 @@
 
 ## Local setup and deployment
 
-`npm.cmd run dev` works with any database in `server/.env`. A replica set or Atlas is used directly. For a standalone MongoDB on this computer, `server/scripts/dev.js` starts a private replica set on 127.0.0.1 port 27029 and copies the records into `server/.local-data` on the first start. The original database is only read. `npm.cmd run seed` and `npm.cmd run seed:demo` use the same working database. Back up `server/.local-data` while the server is stopped; it is Git-ignored. To start again from the original database, stop the server and move that folder away.
+`npm.cmd run dev` works with any database in `server/.env`. A replica set or Atlas is used directly. For a standalone MongoDB on this computer, `server/scripts/dev.js` starts a private replica set on 127.0.0.1 port 27029 and copies the records into `server/.local-data` on the first start. The original database is only read. `npm.cmd run seed`, `npm.cmd run seed:demo` and `npm.cmd run seed:demo:add` use the same working database. Back up `server/.local-data` while the server is stopped; it is Git-ignored. To start again from the original database, stop the server and move that folder away.
 
 The launcher uses the newest installed `mongod` on Windows, or `MONGOD_BINARY`. `LOCAL_DATA_PORT` and `LOCAL_DATA_DIR` change the port and folder. `node server/scripts/dev.js --check` prepares the database and stops.
 

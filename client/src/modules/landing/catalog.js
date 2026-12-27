@@ -1,11 +1,12 @@
 export const photo = (name) => '/agri/' + name + '.webp';
 
+// Same order as the sections on the page, so the highlight moves left to right.
 export const navLinks = [
   ['home', 'Home'],
+  ['about', 'About Us'],
   ['services', 'Services'],
   ['equipment', 'Equipment'],
   ['how', 'How It Works'],
-  ['about', 'About Us'],
   ['contact', 'Contact'],
 ];
 

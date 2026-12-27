@@ -15,6 +15,7 @@ import { allows } from '../../config/permissions.js';
 import { notify, notifyHolders } from '../../services/notify.js';
 import { emit } from '../automation/eventDispatcher.js';
 import { active, getSettings } from '../automation/settings.js';
+import { closedAccounts } from './availability.js';
 const permission = 'maintenance:work';
 async function start(record, s) {
   const machine = await one(
@@ -68,10 +69,16 @@ async function complete(record, s) {
   await emit('resources.freed', machine, { session: s });
   return record;
 }
-const activeMechanic = (mechanic, s) =>
+const activeMechanic = async (mechanic, s) =>
   one(
     M.Employee,
-    { _id: mechanic, active: true, jobTitle: 'Mechanic', deletedAt: null },
+    {
+      _id: mechanic,
+      active: true,
+      jobTitle: 'Mechanic',
+      deletedAt: null,
+      user: { $nin: await closedAccounts(s) },
+    },
     s,
   );
 async function tellMechanic(

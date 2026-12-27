@@ -10,6 +10,14 @@ export const overlaps = ({ startAt, endAt }) => ({
   startAt: { $lt: endAt },
   endAt: { $gt: startAt },
 });
+/**
+ * Accounts that were switched off or removed. Their employee records stay, but
+ * new work given to them would never appear in anyone's portal.
+ */
+export const closedAccounts = (session = null) =>
+  M.User.distinct('_id', {
+    $or: [{ active: false }, { deletedAt: { $ne: null } }],
+  }).session(session);
 export async function availability(query) {
   const { booking, travelMinutes, kind, search, limit } = form({
     booking: id,
@@ -41,6 +49,7 @@ export async function availability(query) {
       _id: { $nin: taken },
       active: true,
       jobTitle: 'Operator',
+      user: { $nin: await closedAccounts() },
     })
       .select('name phone')
       .sort({ name: 1 })
